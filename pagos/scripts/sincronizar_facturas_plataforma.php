@@ -85,6 +85,7 @@ $contadores = [
     'pagos_ligados' => 0,
     'mensualidades_pagadas' => 0,
     'mensualidades_reabiertas' => 0,
+    'en_conflicto' => 0,
     'para_revision' => 0,
 ];
 $revision = [];
@@ -107,6 +108,10 @@ try {
         ? 'cargo_reconexion, no_cobro_motivo'
         : '0 AS cargo_reconexion, NULL AS no_cobro_motivo';
 
+    // Mensualidades ligadas a una factura de UISP (2026-12-01_facturas_uisp.sql, opcional).
+    $tieneUispInvoice = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'uisp_invoice_id'")->num_rows > 0;
+    $colUisp = $tieneUispInvoice ? 'uisp_invoice_id' : 'NULL AS uisp_invoice_id';
+
     echo $confirmar
         ? "MODO: CONFIRMAR (se guardarán los cambios)\n\n"
         : "MODO: SIMULACIÓN (no se guardará nada)\n\n";
@@ -114,11 +119,23 @@ try {
     $plataforma = conectarPlataformaCli();
     $facturas = $plataforma->query("
         SELECT f.id_factura, f.folio, s.id_cliente, f.id_servicio, f.periodo_inicio, f.periodo_fin,
-               f.total, f.saldo, f.estado, f.fecha_limite_pago, f.es_prueba
+               f.total, f.saldo, f.estado, f.fecha_limite_pago, f.es_prueba, s.uisp_service_id
         FROM facturas f
         INNER JOIN servicios s ON s.id_servicio = f.id_servicio
         WHERE s.factura_en_plataforma = 1
           AND COALESCE(s.sin_cobro, 0) = 0  -- sin cobro: no generan mensualidad
+        ORDER BY f.periodo_inicio, f.id_factura
+    ")->fetch_all(MYSQLI_ASSOC);
+
+    // Facturas de la plataforma para servicios que cobra UISP: no se toman (una sola fuente
+    // por servicio), pero se reportan para que no queden cobrando por fuera.
+    $facturasAjenas = $plataforma->query("
+        SELECT f.folio, f.id_servicio, f.periodo_inicio, f.total, f.estado, f.es_prueba
+        FROM facturas f
+        INNER JOIN servicios s ON s.id_servicio = f.id_servicio
+        WHERE COALESCE(s.factura_en_plataforma, 0) = 0
+          AND COALESCE(s.sin_cobro, 0) = 0
+          AND f.estado <> 'CANCELADA'
         ORDER BY f.periodo_inicio, f.id_factura
     ")->fetch_all(MYSQLI_ASSOC);
     $plataforma->close();
@@ -215,7 +232,7 @@ try {
          * aplique. Se conservan su referencia y los pagos ya aplicados.
          */
         $stmt = $conexion->prepare("
-            SELECT id_obligacion, referencia_cobro, monto, estado, id_factura, $colCorte
+            SELECT id_obligacion, referencia_cobro, monto, estado, id_factura, $colCorte, $colUisp
             FROM obligaciones_pago
             WHERE id_servicio = ? AND periodo = ? AND concepto = 'MENSUALIDAD'
             ORDER BY id_obligacion
@@ -263,9 +280,15 @@ try {
                 $montoTexto = pesosFp($totalChoque);
                 $observaciones = "Factura $folio de la plataforma (periodo {$f['periodo_inicio']} a {$f['periodo_fin']}). "
                     . 'Antes mensualidad por plan de ' . pesosFp(centavosFp($choque['monto'])) . '.';
+                // Si venía de una factura de UISP se suelta de ella (queda en observaciones):
+                // si no, mensualidades_desde_uisp.php la regresaría al total de UISP.
+                if ($tieneUispInvoice && $choque['uisp_invoice_id'] !== null) {
+                    $observaciones .= " Se soltó de la factura UISP {$choque['uisp_invoice_id']}.";
+                }
                 $stmt = $conexion->prepare("
                     UPDATE obligaciones_pago
-                    SET id_factura = ?, monto = ?, estado = ?, observaciones = ?
+                    SET id_factura = ?, monto = ?, estado = ?, observaciones = ?"
+                    . ($tieneUispInvoice ? ', uisp_invoice_id = NULL' : '') . "
                     WHERE id_obligacion = ? AND id_factura IS NULL
                 ");
                 $stmt->bind_param('isssi', $idFactura, $montoTexto, $nuevoEstado, $observaciones, $idChoque);
@@ -424,6 +447,46 @@ try {
         }
     }
 
+    /* ===== 4. Avisos de cobro en las dos fuentes (solo reporta, no cambia nada) ===== */
+
+    // a) Factura de la plataforma para un servicio que cobra UISP.
+    foreach ($facturasAjenas as $f) {
+        $periodo = str_replace('-', '', substr((string)$f['periodo_inicio'], 0, 7));
+        $revision[] = "{$f['folio']} (servicio {$f['id_servicio']}, $periodo, " . pesosFp(centavosFp($f['total']))
+            . ", {$f['estado']}" . ((int)$f['es_prueba'] === 1 ? ', prueba' : '') . ') es de un servicio que cobra UISP '
+            . '(factura_en_plataforma = 0): no se tomó. Si la cobra la plataforma, marca el servicio; si no, cancélala en la plataforma.';
+        $contadores['en_conflicto']++;
+    }
+
+    // b) Mismo servicio y mes facturado en la plataforma y en UISP.
+    if ($conexion->query("SHOW TABLES LIKE 'uisp_facturas'")->num_rows > 0) {
+        $stmtUisp = $conexion->prepare("
+            SELECT numero, uisp_invoice_id, total, estado FROM uisp_facturas
+            WHERE uisp_service_id = ? AND proforma = 0
+              AND estado IN ('PENDIENTE', 'PARCIAL', 'PAGADA')
+              AND DATE_FORMAT(periodo_inicio, '%Y%m') = ?
+        ");
+
+        foreach ($facturas as $f) {
+            if ($f['estado'] === 'CANCELADA' || $f['uisp_service_id'] === null) {
+                continue;
+            }
+
+            $idUisp = (int)$f['uisp_service_id'];
+            $periodo = str_replace('-', '', substr((string)$f['periodo_inicio'], 0, 7));
+            $stmtUisp->bind_param('is', $idUisp, $periodo);
+            $stmtUisp->execute();
+
+            foreach ($stmtUisp->get_result()->fetch_all(MYSQLI_ASSOC) as $u) {
+                $revision[] = "Servicio {$f['id_servicio']}, $periodo: facturado en la plataforma ({$f['folio']}, "
+                    . pesosFp(centavosFp($f['total'])) . ') y en UISP (' . ($u['numero'] ?: $u['uisp_invoice_id']) . ', '
+                    . pesosFp(centavosFp($u['total'])) . ", {$u['estado']}). Lo cobra la plataforma: cancela la de UISP.";
+                $contadores['en_conflicto']++;
+            }
+        }
+        $stmtUisp->close();
+    }
+
     if ($confirmar) {
         $conexion->commit();
     }
@@ -439,6 +502,7 @@ try {
     echo "Sin cambios:                 {$contadores['sin_cambios']}\n";
     echo "Pagos ligados a su factura:  {$contadores['pagos_ligados']} ({$contadores['mensualidades_pagadas']} mensualidades pagadas)\n";
     echo "Mensualidades reabiertas:    {$contadores['mensualidades_reabiertas']}\n";
+    echo "Cobro en las dos fuentes:    {$contadores['en_conflicto']}\n";
 
     if ($revision) {
         echo "\nPara revisión ({$contadores['para_revision']}):\n";
