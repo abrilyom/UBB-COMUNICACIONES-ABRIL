@@ -30,6 +30,30 @@ class ConciliacionException extends RuntimeException
  *
  * @return array{mensuales: string[], permanentes: array<int, array{cliente:int, servicio:int, referencia:string}>}
  */
+/**
+ * ¿Existe la columna? (p. ej. id_factura, que llega con la migración 2026-12-03).
+ * Se consulta una vez por tabla y columna; así la conciliación funciona igual en
+ * una base que todavía no tiene la migración.
+ */
+function columnaPagosExiste(mysqli $conexion, string $tabla, string $columna): bool
+{
+    static $cache = [];
+    $clave = "$tabla.$columna";
+
+    if (!isset($cache[$clave])) {
+        $stmt = $conexion->prepare("
+            SELECT COUNT(*) FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?
+        ");
+        $stmt->bind_param('ss', $tabla, $columna);
+        $stmt->execute();
+        $cache[$clave] = (int)$stmt->get_result()->fetch_row()[0] > 0;
+        $stmt->close();
+    }
+
+    return $cache[$clave];
+}
+
 function extraerReferenciasUBB(string $texto): array
 {
     $texto = strtoupper($texto);
@@ -191,9 +215,11 @@ function conciliarMovimientoBancario(
         }
 
         // 3. Bloquear la obligación mensual.
+        // id_factura: mensualidad creada desde una factura de la plataforma (Jamileth).
         $stmt = $conexion->prepare("
             SELECT id_obligacion, id_cliente, id_servicio, periodo,
-                   fecha_vencimiento, monto, estado, referencia_cobro
+                   fecha_vencimiento, monto, estado, referencia_cobro"
+            . (columnaPagosExiste($conexion, 'obligaciones_pago', 'id_factura') ? ', id_factura' : '') . "
             FROM obligaciones_pago
             WHERE referencia_cobro = ?
             FOR UPDATE
@@ -363,6 +389,18 @@ function conciliarMovimientoBancario(
             "Conciliación bancaria ($origen). Movimiento: $idMovimiento. " .
             "Referencia mensual: $referencia. Banco: " . ($movimiento['banco'] ?? 'No especificado');
 
+        // Si la mensualidad viene de una factura de la plataforma, el pago lleva su
+        // id_factura: con ese campo la plataforma de Jamileth marca su factura pagada.
+        $idFactura = isset($obligacion['id_factura']) ? (int)$obligacion['id_factura'] : null;
+        $usaIdFactura = $idFactura !== null && columnaPagosExiste($conexion, 'pagos', 'id_factura');
+
+        if ($idPagoPendiente !== null && $usaIdFactura) {
+            $stmt = $conexion->prepare("UPDATE pagos SET id_factura = COALESCE(id_factura, ?) WHERE id_pago = ?");
+            $stmt->bind_param('ii', $idFactura, $idPagoPendiente);
+            $stmt->execute();
+            $stmt->close();
+        }
+
         if ($idPagoPendiente !== null) {
             $idPago = $idPagoPendiente;
 
@@ -391,11 +429,10 @@ function conciliarMovimientoBancario(
             $stmt = $conexion->prepare("
                 INSERT INTO pagos (
                     id_cliente, id_servicio, monto, fecha_pago, metodo_pago,
-                    referencia, estado_pago, observaciones
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    referencia, estado_pago, observaciones" . ($usaIdFactura ? ', id_factura' : '') . "
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?" . ($usaIdFactura ? ', ?' : '') . ")
             ");
-            $stmt->bind_param(
-                'iidsssss',
+            $parametros = [
                 $idClienteObl,
                 $idServicioObl,
                 $monto,
@@ -403,8 +440,14 @@ function conciliarMovimientoBancario(
                 $metodo,
                 $referencia,
                 $estadoPago,
-                $observaciones
-            );
+                $observaciones,
+            ];
+            $tipos = 'iidsssss';
+            if ($usaIdFactura) {
+                $parametros[] = $idFactura;
+                $tipos .= 'i';
+            }
+            $stmt->bind_param($tipos, ...$parametros);
             $stmt->execute();
             $idPago = (int)$conexion->insert_id;
             $stmt->close();
