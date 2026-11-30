@@ -340,13 +340,55 @@ Confirmadas el 30/11/2026 (`procesador_grezz.php`):
 - **PPPoE:** el corte tira la sesión activa; al reconectarse ve la página de adeudo. En DHCP pasa a la lista de deudores al momento. Al reactivar, vuelve a su plan.
 - **MAC:** viene en `mac` (la de la última conexión; `null` si nunca se conectó). Las respuestas de suspender y reactivar también traen `usuario` y `mac`.
 - **Grupo piloto:** `UBB_SERVICIOS_PILOTO` en `includes/automatizacion_servicios.php`. Con una lista, solo esos servicios se cortan o reactivan solos; `null` = todos.
+- **Telegram:** solo se avisa cuando Grezz responde `APLICADO`. Con `SIN_CAMBIOS` el servicio ya estaba así y el aviso saldría repetido.
+
+### Modo real y variables
+
+`GREZZ_SIMULAR` (en `api/cliente_grezz.php`) es simulación **siempre**, salvo que el proceso se ejecute con `UBB_GREZZ_REAL=1`. Así se puede hacer la prueba real sin cambiar el modo del cron ni de la página.
+
+| Variable | Uso | Por defecto |
+|---|---|---|
+| `UBB_GREZZ_REAL=1` | Corta y reactiva de verdad | simulación |
+| `UBB_GREZZ_TOKEN_FILE` | Llave para suspender y reactivar | `/etc/ubb-grezz.token` |
+| `UBB_GREZZ_URL` | Dirección de la API (solo para pruebas locales) | `http://192.168.100.223/api-radius/v1` |
+
+### Prueba real con Grezz
+
+Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el servicio de prueba, y el script se niega a correr con la llave de producción, sin `UBB_GREZZ_REAL=1` en los pasos reales o con los servicios protegidos.
+
+1. Guardar la llave de prueba (en dns-server, como dns-root):
+
+   ```bash
+   sudo install -m 600 /dev/null /etc/ubb-grezz-prueba.token && sudo nano /etc/ubb-grezz-prueba.token
+   sudo docker cp /etc/ubb-grezz-prueba.token servidor-aviso-yomyom:/etc/ubb-grezz-prueba.token
+   sudo docker exec servidor-aviso-yomyom sh -c 'chown root:www-data /etc/ubb-grezz-prueba.token && chmod 640 /etc/ubb-grezz-prueba.token'
+   ```
+
+2. Correr un paso a la vez, coordinado con Grezz (`N` = servicio de prueba). Avisar antes a Christian: los pasos 3 y 6 mandan un aviso real a Telegram.
+
+   ```bash
+   P="sudo docker exec -e UBB_GREZZ_TOKEN_FILE=/etc/ubb-grezz-prueba.token servidor-aviso-yomyom php /var/www/html/pagos/scripts/prueba_real_grezz.php --servicio=N"
+   R="sudo docker exec -e UBB_GREZZ_TOKEN_FILE=/etc/ubb-grezz-prueba.token -e UBB_GREZZ_REAL=1 servidor-aviso-yomyom php /var/www/html/pagos/scripts/prueba_real_grezz.php --servicio=N"
+   $P --paso=1                      # consultar: ACTIVO, tipo, IP y MAC
+   $P --paso=2                      # suspender en simulación: SIMULADO
+   $R --paso=3                      # suspender real: APLICADO + Telegram (imprime el solicitud_id)
+   $R --paso=4 --solicitud=<id>     # mismo solicitud_id: REPETIDO
+   $R --paso=5                      # suspender otra vez: SIN_CAMBIOS, sin Telegram
+   $R --paso=6                      # reactivar real: APLICADO + Telegram
+   $R --paso=7                      # después de que Grezz lo suspende desde su panel: NO_APLICADO
+   $P --paso=8 --otro=<otro id>     # la llave de prueba con otro servicio: rechazada
+   ```
+
+   Cada paso termina con `PASO k: CORRECTO` o explica qué no salió como se esperaba. Si el script no encuentra el cliente del servicio en la plataforma, pide `--cliente=N`.
+
+3. Al terminar, borrar la llave de prueba del servidor y del contenedor.
 
 ## Pendiente
 
 - **Grezz en modo real:** `cliente_grezz.php` envía `simular: true`. Los resultados ya están acordados (ver *Respuestas de Grezz*). Pasos para activarlo:
   1. Probar con `"simular": true` un servicio PPPoE para ver la respuesta nueva.
-  2. Primer corte y reactivación reales, junto con Grezz, en su servicio de prueba (DHCP, módem de prueba).
-  3. Llenar `UBB_SERVICIOS_PILOTO` con un grupo chico de servicios ya revisados y poner `GREZZ_SIMULAR = false`.
+  2. Prueba real junto con Grezz en su módem de prueba PPPoE (cuenta `PRUEBA-PPPOE`), con una llave de prueba que solo funciona para ese servicio. Se hace paso a paso con `scripts/prueba_real_grezz.php` (ver *Prueba real con Grezz*).
+  3. Grezz entrega la llave de producción. Llenar `UBB_SERVICIOS_PILOTO` con un grupo chico de servicios ya revisados y activar el modo real con `UBB_GREZZ_REAL=1` en los procesos que cortan y reactivan.
   4. Ampliar el grupo conforme se asignan módems y se corrigen las relaciones; al final, `null` (todos).
   Mientras tanto, todo pago que se cobre por fuera debe quedar también en UBB Pagos, para que no se vuelva a cortar.
 - **API de BBVA:** cuando esté disponible, sus movimientos se guardan en `movimientos_bancarios` con `fuente_datos = 'API'` y siguen exactamente el mismo proceso.

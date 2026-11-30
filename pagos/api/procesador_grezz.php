@@ -189,9 +189,10 @@ function procesarSolicitudGrezz(
         $stmtGuardar->close();
 
         // Corte o reactivación real: avisar al monitoreo (Telegram) para que
-        // lo reporte como corte por pago. Solo una vez por solicitud y sin
-        // detener el flujo si el aviso falla.
-        if ($actualizada && $estado === 'COMPLETADA') {
+        // lo reporte como corte por pago. Solo una vez por solicitud, solo si
+        // Grezz de verdad hizo el cambio (APLICADO; con SIN_CAMBIOS ya estaba
+        // así y el aviso saldría repetido) y sin detener el flujo si falla.
+        if ($actualizada && $estado === 'COMPLETADA' && ($resultadoGrezz ?? '') === 'APLICADO') {
             try {
                 avisarMonitoreo(
                     (string)($solicitud['accion'] ?? ''),

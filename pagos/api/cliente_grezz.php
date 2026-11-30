@@ -5,18 +5,49 @@ declare(strict_types=1);
  * Cliente HTTP para la API privada de Grezz.
  *
  * IMPORTANTE:
- * Este cliente trabaja exclusivamente en modo simulación.
- * No ejecuta cambios reales en RADIUS, MikroTik ni UISP.
+ * Trabaja en modo simulación salvo que el proceso se ejecute con
+ * UBB_GREZZ_REAL=1 (ver GREZZ_SIMULAR). UBB Pagos nunca toca RADIUS,
+ * MikroTik ni UISP directamente: solo le pide el cambio a Grezz.
  */
 
 /**
  * Modo de las solicitudes a Grezz. true = simulación (no corta ni reconecta).
- * Cambiar a false solo cuando se acuerde operar en real.
+ *
+ * Por defecto siempre es simulación. Solo es real si el proceso se ejecuta con
+ * la variable de entorno UBB_GREZZ_REAL=1 (por ejemplo
+ * "docker exec -e UBB_GREZZ_REAL=1 ..."). Así la prueba real con Grezz
+ * (scripts/prueba_real_grezz.php) no cambia el modo del cron ni de la página.
  */
-const GREZZ_SIMULAR = true;
+define('GREZZ_SIMULAR', getenv('UBB_GREZZ_REAL') !== '1');
 
-function llamarApiGrezz(array $solicitud): array
+/** Dirección base de la API RADIUS de Grezz (UBB_GREZZ_URL, solo para pruebas). */
+function urlApiGrezz(): string
 {
+    $url = getenv('UBB_GREZZ_URL');
+
+    return rtrim(is_string($url) && $url !== '' ? $url : 'http://192.168.100.223/api-radius/v1', '/');
+}
+
+/**
+ * Llave para suspender y reactivar. Por defecto /etc/ubb-grezz.token; con
+ * UBB_GREZZ_TOKEN_FILE se usa otra (por ejemplo, la llave de prueba de Grezz,
+ * que solo funciona para el servicio de prueba).
+ */
+function archivoTokenGrezz(): string
+{
+    $archivo = getenv('UBB_GREZZ_TOKEN_FILE');
+
+    return is_string($archivo) && $archivo !== '' ? $archivo : '/etc/ubb-grezz.token';
+}
+
+/**
+ * @param bool|null $simular null = GREZZ_SIMULAR. true fuerza la simulación
+ *                           (nunca fuerza el modo real si GREZZ_SIMULAR es true).
+ */
+function llamarApiGrezz(array $solicitud, ?bool $simular = null): array
+{
+    $simular = GREZZ_SIMULAR || ($simular ?? false);
+
     $idServicio = (string)($solicitud['id_servicio'] ?? '');
     $idSolicitud = (string)($solicitud['id_solicitud'] ?? '');
     $accion = strtoupper(trim((string)($solicitud['accion'] ?? '')));
@@ -42,10 +73,10 @@ function llamarApiGrezz(array $solicitud): array
         throw new InvalidArgumentException('El motivo es obligatorio.');
     }
 
-    $archivoToken = '/etc/ubb-grezz.token';
+    $archivoToken = archivoTokenGrezz();
 
     if (!is_readable($archivoToken)) {
-        throw new RuntimeException('Token de Grezz no disponible.');
+        throw new RuntimeException("Token de Grezz no disponible ($archivoToken).");
     }
 
     $token = trim((string)file_get_contents($archivoToken));
@@ -55,14 +86,14 @@ function llamarApiGrezz(array $solicitud): array
     }
 
     $accionUrl = strtolower($accion);
-    $url = 'http://192.168.100.223/api-radius/v1/servicios/'
+    $url = urlApiGrezz() . '/servicios/'
         . rawurlencode($idServicio) . '/' . $accionUrl;
 
     $datos = [
         'solicitud_id' => $idSolicitud,
         'motivo' => $motivo,
         'referencia' => $referencia,
-        'simular' => GREZZ_SIMULAR
+        'simular' => $simular
     ];
 
     $json = json_encode(
@@ -135,7 +166,7 @@ function consultarServicioGrezz(int $idServicio): array
         throw new RuntimeException("Token de consulta vacío.");
     }
 
-    $url = 'http://192.168.100.223/api-radius/v1/servicios/' . $idServicio;
+    $url = urlApiGrezz() . '/servicios/' . $idServicio;
     $ch = curl_init($url);
 
     curl_setopt_array($ch, [
@@ -222,7 +253,7 @@ function listarServiciosGrezz(): array
             throw new RuntimeException('Token de consulta vacío.');
         }
 
-        $url = 'http://192.168.100.223/api-radius/v1/servicios';
+        $url = urlApiGrezz() . '/servicios';
         $ch = curl_init($url);
 
         if ($ch === false) {
