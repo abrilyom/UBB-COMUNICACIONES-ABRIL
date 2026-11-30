@@ -432,3 +432,16 @@ Variables opcionales: `UBB_CARGO_RECONEXION` (39) y `UBB_CORTES_DIAS` (62, días
 - Modo real: `resultado = "APLICADO"` (ya quedó hecho) o `"SIN_CAMBIOS"` (ya estaba así): las dos son `COMPLETADA`. El POST ejecuta antes de responder. `procesador_grezz.php` ya lo interpreta; el modo sigue en simulación (`GREZZ_SIMULAR` en `api/cliente_grezz.php`).
 - PPPoE: la consulta (GET) ya está publicada (confirmado el 27/11: 484 servicios PPPoE); suspender/reactivar PPPoE se habilita después de probarlo.
 - Fechas de corte: su API solo guarda cortes desde el 24/11 hechos por su panel o API. **La fuente más completa del historial de suspensiones es UISP** (estado de cada servicio en el CRM: 745 activos, 231 suspendidos, 105 terminados el 26/11). Usarla para la regla de "no cobrar meses sin servicio".
+
+## Zona horaria
+
+El servidor y MariaDB usan la hora de México, pero el contenedor `servidor-aviso-yomyom` venía en UTC: PHP iba 6 horas adelantado y de 6 pm a medianoche creía que ya era el día siguiente.
+
+`docker/php/zona-horaria.ini` fija `date.timezone = America/Mexico_City` para todo PHP (páginas y cron). Como el repositorio ya está montado en el contenedor, se enlaza sin recrearlo:
+
+```bash
+sudo docker exec servidor-aviso-yomyom ln -sf /var/www/html/docker/php/zona-horaria.ini /usr/local/etc/php/conf.d/zz-zona-horaria.ini
+sudo docker exec servidor-aviso-yomyom apachectl -k graceful
+```
+
+Si algún día se recrea el contenedor, `docker-compose.yml` ya monta ese archivo y pone `TZ=America/Mexico_City`.
