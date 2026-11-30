@@ -412,7 +412,7 @@ Acordado con Jamileth el 26/11/2026:
 2. Liga los pagos `PAGADO` con `id_factura` a su mensualidad.
 3. Si el pago de una factura se cancela, su mensualidad vuelve a `PENDIENTE`.
 
-No toca mensualidades por plan existentes: si una choca con una factura (mismo servicio y mes) la reporta. `simular_obligaciones.php` ya no genera mensualidades por plan para estos servicios, y **Registrar pago** llena `id_factura` (y la referencia de la mensualidad, si no se capturó otra) al elegir la mensualidad. Los pagos de estos clientes que aparezcan en UISP van a Revisión UISP.
+Si ya había una mensualidad por plan del mismo servicio y mes (p. ej. generada con el precio del plan antes de que el servicio pasara a la plataforma), **la convierte en la de la factura**: monto = total de la factura, `id_factura`, conserva su referencia, y los pagos ya aplicados a ella reciben el `id_factura` para que la plataforma los aplique (lo que falte queda como saldo). Solo la reporta para revisión si hay más de una mensualidad ese mes, si ya es de otra factura, si está cancelada o si lo pagado supera el total de la factura. `simular_obligaciones.php` ya no genera mensualidades por plan para estos servicios, y **Registrar pago** llena `id_factura` al elegir la mensualidad. En cualquier mensualidad (de factura o por plan), si no se capturó referencia (en efectivo el campo no se muestra), el pago y el ticket llevan la referencia de la mensualidad. Los pagos de estos clientes que aparezcan en UISP van a Revisión UISP.
 
 ```bash
 mariadb ubb_pagos < db/migraciones/2026-12-03_facturas_plataforma.sql

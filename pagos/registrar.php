@@ -702,15 +702,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $periodo_obligacion = (string)($filaObligacion["periodo"] ?? "");
                 $concepto_obligacion = (string)($filaObligacion["concepto"] ?? "");
 
-                // Mensualidad que viene de una factura de la plataforma: el pago se liga a esa
-                // factura y, si no se capturó referencia, se usa la de la mensualidad
-                // (UBBC…S…M<fecha>; las anteriores a 2026-11-30 tienen el folio FAC-…).
+                // Mensualidad que viene de una factura de la plataforma: el pago se liga a esa factura.
                 if ($filaObligacion["id_factura"] !== null) {
                     $id_factura = (int)$filaObligacion["id_factura"];
+                }
 
-                    if ($referencia === "") {
-                        $referencia = (string)$filaObligacion["referencia_cobro"];
-                    }
+                // Si no se capturó referencia (p. ej. en efectivo), el pago y el ticket llevan la
+                // de la mensualidad (UBBC…S…M<fecha>; las de factura anteriores a 2026-11-30
+                // tienen el folio FAC-…).
+                if ($referencia === "") {
+                    $referencia = trim((string)($filaObligacion["referencia_cobro"] ?? ""));
                 }
 
                 /*

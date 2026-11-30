@@ -78,6 +78,7 @@ $inicio = new DateTimeImmutable();
 $contadores = [
     'facturas' => 0,
     'creadas' => 0,
+    'convertidas' => 0,
     'montos_actualizados' => 0,
     'canceladas' => 0,
     'sin_cambios' => 0,
@@ -206,19 +207,83 @@ try {
             continue;
         }
 
-        // ¿Ya hay una mensualidad por plan para ese servicio y mes? No se toca: revisión.
+        /*
+         * ¿Ya hay una mensualidad por plan para ese servicio y mes? (p. ej. se generó con el
+         * precio del plan antes de que el servicio pasara a la plataforma). Lo que debe el
+         * cliente es la factura: esa mensualidad se convierte en la de la factura (monto =
+         * total, id_factura) y sus pagos se ligan a la factura, para que la plataforma los
+         * aplique. Se conservan su referencia y los pagos ya aplicados.
+         */
         $stmt = $conexion->prepare("
-            SELECT id_obligacion, referencia_cobro FROM obligaciones_pago
+            SELECT id_obligacion, referencia_cobro, monto, estado, id_factura, $colCorte
+            FROM obligaciones_pago
             WHERE id_servicio = ? AND periodo = ? AND concepto = 'MENSUALIDAD'
+            ORDER BY id_obligacion
         ");
         $stmt->bind_param('is', $idServicio, $periodo);
         $stmt->execute();
-        $choque = $stmt->get_result()->fetch_assoc();
+        $choques = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
         $stmt->close();
 
-        if ($choque) {
-            $revision[] = "$folio (servicio $idServicio, $periodo) choca con la mensualidad UBB "
-                . "{$choque['id_obligacion']} ({$choque['referencia_cobro']}).";
+        if ($choques) {
+            $choque = $choques[0];
+            $idChoque = (int)$choque['id_obligacion'];
+            $motivo = null;
+
+            if (count($choques) > 1) {
+                $motivo = 'hay ' . count($choques) . ' mensualidades UBB de ese mes';
+            } elseif ($choque['id_factura'] !== null) {
+                $motivo = "la mensualidad UBB $idChoque ya es de otra factura ({$choque['id_factura']})";
+            } elseif ($choque['estado'] === 'CANCELADA') {
+                $motivo = "la mensualidad UBB $idChoque está cancelada"
+                    . ($choque['no_cobro_motivo'] !== null ? ' (mes sin servicio)' : '');
+            }
+
+            $aplicado = $motivo === null ? aplicadoMensualidad($conexion, $idChoque) : 0;
+            $totalChoque = $total + centavosFp($choque['cargo_reconexion']);
+
+            if ($motivo === null && $totalChoque < $aplicado) {
+                $motivo = "la mensualidad UBB $idChoque ya tiene " . pesosFp($aplicado)
+                    . ' pagados y la factura es de ' . pesosFp($totalChoque);
+            }
+
+            if ($motivo !== null) {
+                $revision[] = "$folio (servicio $idServicio, $periodo) choca con la mensualidad UBB "
+                    . "$idChoque ({$choque['referencia_cobro']}): $motivo.";
+                continue;
+            }
+
+            $nuevoEstado = $aplicado >= $totalChoque ? 'PAGADA' : 'PENDIENTE';
+            echo "  ⇄ $folio → mensualidad por plan $idChoque ({$choque['referencia_cobro']}) pasa a ser la de la factura: "
+                . pesosFp(centavosFp($choque['monto'])) . ' → ' . pesosFp($totalChoque)
+                . ', pagado ' . pesosFp($aplicado) . " ($nuevoEstado)\n";
+            $contadores['convertidas']++;
+
+            if ($confirmar) {
+                $montoTexto = pesosFp($totalChoque);
+                $observaciones = "Factura $folio de la plataforma (periodo {$f['periodo_inicio']} a {$f['periodo_fin']}). "
+                    . 'Antes mensualidad por plan de ' . pesosFp(centavosFp($choque['monto'])) . '.';
+                $stmt = $conexion->prepare("
+                    UPDATE obligaciones_pago
+                    SET id_factura = ?, monto = ?, estado = ?, observaciones = ?
+                    WHERE id_obligacion = ? AND id_factura IS NULL
+                ");
+                $stmt->bind_param('isssi', $idFactura, $montoTexto, $nuevoEstado, $observaciones, $idChoque);
+                $stmt->execute();
+                $stmt->close();
+
+                // Los pagos ya aplicados a esa mensualidad quedan ligados a la factura.
+                $stmt = $conexion->prepare("
+                    UPDATE pagos p
+                    INNER JOIN pagos_obligaciones po ON po.id_pago = p.id_pago
+                    SET p.id_factura = ?
+                    WHERE po.id_obligacion = ? AND p.id_factura IS NULL
+                ");
+                $stmt->bind_param('ii', $idFactura, $idChoque);
+                $stmt->execute();
+                $contadores['pagos_ligados'] += $stmt->affected_rows;
+                $stmt->close();
+            }
             continue;
         }
 
@@ -368,6 +433,7 @@ try {
     echo "\n===== RESUMEN =====\n";
     echo "Facturas:                    {$contadores['facturas']}\n";
     echo "Mensualidades creadas:       {$contadores['creadas']}\n";
+    echo "Por plan → factura:          {$contadores['convertidas']}\n";
     echo "Montos actualizados:         {$contadores['montos_actualizados']}\n";
     echo "Canceladas:                  {$contadores['canceladas']}\n";
     echo "Sin cambios:                 {$contadores['sin_cambios']}\n";
