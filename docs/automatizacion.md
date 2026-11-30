@@ -212,7 +212,7 @@ Base para que "lo que debe el cliente" salga de la factura y no del precio del p
 - Clientes nuevos que se facturan en la **plataforma de Jamileth** → `ubb_plataforma.vw_facturas_pendientes` (`total` = importe completo, `saldo` = lo que falta).
 - Nunca tomar el mismo mes de un cliente de las dos fuentes.
 
-Pendiente de definir con Jamileth: cómo identificar a qué fuente pertenece cada cliente, dónde pagan los clientes nuevos y quién marca sus facturas como pagadas.
+Cada servicio se asigna a una fuente con `servicios.factura_en_plataforma` (acordado con Jamileth el 26/11/2026, ver *Clientes que se facturan en la plataforma*).
 
 ```bash
 mariadb ubb_pagos < db/migraciones/2026-12-01_facturas_uisp.sql
