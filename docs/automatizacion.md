@@ -340,11 +340,11 @@ Acordado con Jamileth el 26/11/2026:
 
 `scripts/sincronizar_facturas_plataforma.php` (solo lectura en `ubb_plataforma`):
 
-1. Crea una mensualidad por factura (`obligaciones_pago.id_factura`): monto = total (incluye reconexión y otros cargos), periodo = mes de `periodo_inicio`, vencimiento = `periodo_inicio`, referencia = folio. Si la factura cambia de total, actualiza el monto; si se cancela, la mensualidad pasa a `CANCELADA` (si no tiene pagos).
+1. Crea una mensualidad por factura (`obligaciones_pago.id_factura`): monto = total (incluye reconexión y otros cargos), periodo = mes de `periodo_inicio`, vencimiento = `periodo_inicio`, referencia = `UBBC<cliente>S<servicio>M<AAAAMMDD>` como las mensualidades por plan, para que la conciliación bancaria la reconozca (el folio queda en observaciones; las creadas antes del 2026-11-30 conservan el folio `FAC-…`). Si la factura cambia de total, actualiza el monto; si se cancela, la mensualidad pasa a `CANCELADA` (si no tiene pagos).
 2. Liga los pagos `PAGADO` con `id_factura` a su mensualidad.
 3. Si el pago de una factura se cancela, su mensualidad vuelve a `PENDIENTE`.
 
-No toca mensualidades por plan existentes: si una choca con una factura (mismo servicio y mes) la reporta. `simular_obligaciones.php` ya no genera mensualidades por plan para estos servicios, y **Registrar pago** llena `id_factura` (y el folio como referencia) al elegir la mensualidad. Los pagos de estos clientes que aparezcan en UISP van a Revisión UISP.
+No toca mensualidades por plan existentes: si una choca con una factura (mismo servicio y mes) la reporta. `simular_obligaciones.php` ya no genera mensualidades por plan para estos servicios, y **Registrar pago** llena `id_factura` (y la referencia de la mensualidad, si no se capturó otra) al elegir la mensualidad. Los pagos de estos clientes que aparezcan en UISP van a Revisión UISP.
 
 ```bash
 mariadb ubb_pagos < db/migraciones/2026-12-03_facturas_plataforma.sql

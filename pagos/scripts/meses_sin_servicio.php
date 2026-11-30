@@ -674,7 +674,7 @@ try {
             if ($o['uisp_invoice_id'] !== null) {
                 $anularUisp[] = "Mensualidad $idObligacion ({$o['periodo']}) del servicio $idServicio: factura UISP id {$o['uisp_invoice_id']}";
             } elseif ($o['id_factura'] !== null) {
-                $anularPlataforma[] = "Mensualidad $idObligacion ({$o['periodo']}) del servicio $idServicio: folio {$o['referencia_cobro']}";
+                $anularPlataforma[] = "Mensualidad $idObligacion ({$o['periodo']}) del servicio $idServicio: factura de la plataforma id {$o['id_factura']} (referencia {$o['referencia_cobro']})";
             }
 
             if ($confirmar) {

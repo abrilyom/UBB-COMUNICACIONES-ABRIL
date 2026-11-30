@@ -572,7 +572,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $concepto_obligacion = (string)($filaObligacion["concepto"] ?? "");
 
                 // Mensualidad que viene de una factura de la plataforma: el pago se liga a esa
-                // factura y, si no se capturó referencia, se usa su folio (FAC-000001).
+                // factura y, si no se capturó referencia, se usa la de la mensualidad
+                // (UBBC…S…M<fecha>; las anteriores a 2026-11-30 tienen el folio FAC-…).
                 if ($filaObligacion["id_factura"] !== null) {
                     $id_factura = (int)$filaObligacion["id_factura"];
 

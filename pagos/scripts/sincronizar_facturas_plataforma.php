@@ -10,7 +10,10 @@ declare(strict_types=1);
  *
  * Este script lee esas facturas (solo lectura en ubb_plataforma) y mantiene en
  * UBB Pagos una mensualidad por factura (obligaciones_pago.id_factura):
- *   - monto = total de la factura          - referencia_cobro = folio (FAC-000001)
+ *   - monto = total de la factura
+ *   - referencia_cobro = UBBC<cliente>S<servicio>M<AAAAMMDD>, igual que las mensualidades
+ *     por plan, para que la conciliación bancaria la reconozca (el folio FAC-… queda en
+ *     observaciones y la factura se liga por id_factura)
  *   - periodo = mes de periodo_inicio      - fecha_vencimiento = periodo_inicio
  *     (prepago: con los 10 días de gracia vence en fecha_limite_pago)
  * Así vencidos, suspensiones, avisos y Registrar pago funcionan igual que hoy.
@@ -218,8 +221,11 @@ try {
             continue;
         }
 
+        // Misma referencia que las mensualidades por plan: el banco solo reconoce UBBC…S…M<fecha>.
+        $referencia = 'UBBC' . $idCliente . 'S' . $idServicio . 'M' . str_replace('-', '', $vencimiento);
+
         echo "  + $folio → mensualidad $periodo del servicio $idServicio por " . pesosFp($total)
-            . " (vence $vencimiento, límite {$f['fecha_limite_pago']})"
+            . " ($referencia, vence $vencimiento, límite {$f['fecha_limite_pago']})"
             . ((int)$f['es_prueba'] === 1 ? ' [prueba]' : '') . "\n";
         $contadores['creadas']++;
 
@@ -233,7 +239,7 @@ try {
                 VALUES (?, ?, ?, 'MENSUALIDAD', ?, ?, ?, 'PENDIENTE', ?, ?)
             ");
             $stmt->bind_param('iisssssi', $idCliente, $idServicio, $periodo, $montoTexto,
-                $vencimiento, $folio, $observaciones, $idFactura);
+                $vencimiento, $referencia, $observaciones, $idFactura);
             $stmt->execute();
             $stmt->close();
         }
