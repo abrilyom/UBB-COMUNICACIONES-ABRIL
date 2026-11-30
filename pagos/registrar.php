@@ -391,8 +391,95 @@ $folio_pago = "";
 $monto_registrado = 0;
 $fecha_registrada = "";
 $metodo_registrado = "";
+$estadoPago = "";
+
+/*
+ * Pagos duplicados: cada formulario lleva una ficha de un solo uso
+ * (pagos.token_registro, índice único). Si el navegador reenvía el mismo
+ * formulario (recargar, doble clic), no se registra otra vez: se muestra el
+ * pago ya guardado. Después de guardar se redirige a ?registrado=<id_pago>,
+ * así recargar la confirmación ya no reenvía nada.
+ * Si todavía no se aplica la migración 2026-12-07, todo funciona como antes.
+ */
+$usaTokenRegistro = false;
+try {
+    $usaTokenRegistro = $conexion->query("SHOW COLUMNS FROM pagos LIKE 'token_registro'")->num_rows > 0;
+} catch (Throwable $e) {
+    error_log("Registrar pago: no se pudo revisar token_registro: " . $e->getMessage());
+}
+
+/** Datos de un pago ya guardado, para mostrar su confirmación. */
+function cargarPagoRegistrado(int $idPago): ?array
+{
+    global $conexion;
+
+    $stmt = $conexion->prepare("
+        SELECT id_pago, monto, fecha_pago, metodo_pago, estado_pago, comprobante
+        FROM pagos WHERE id_pago = ?
+    ");
+    $stmt->bind_param("i", $idPago);
+    $stmt->execute();
+    $pago = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    return $pago ?: null;
+}
+
+/** Pago que ya usó esta ficha, si existe. */
+function pagoConToken(string $token): ?int
+{
+    global $conexion;
+
+    $stmt = $conexion->prepare("SELECT id_pago FROM pagos WHERE token_registro = ? LIMIT 1");
+    $stmt->bind_param("s", $token);
+    $stmt->execute();
+    $fila = $stmt->get_result()->fetch_row();
+    $stmt->close();
+
+    return $fila ? (int)$fila[0] : null;
+}
+
+/** Redirige a la confirmación de un pago (evita reenviar el formulario al recargar). */
+function irAConfirmacion(int $idPago, string $aviso = ""): void
+{
+    header("Location: registrar.php?registrado=" . $idPago . ($aviso !== "" ? "&aviso=" . urlencode($aviso) : ""), true, 303);
+    exit;
+}
+
+// Confirmación después de guardar (o de un reenvío detectado).
+if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["registrado"])) {
+    $pagoRegistrado = cargarPagoRegistrado((int)$_GET["registrado"]);
+
+    if ($pagoRegistrado) {
+        $id_pago = (int)$pagoRegistrado["id_pago"];
+        $folio_pago = "PAG-" . str_pad((string)$id_pago, 6, "0", STR_PAD_LEFT);
+        $monto_registrado = $pagoRegistrado["monto"];
+        $fecha_registrada = (string)$pagoRegistrado["fecha_pago"];
+        $metodo_registrado = (string)$pagoRegistrado["metodo_pago"];
+        $estadoPago = (string)$pagoRegistrado["estado_pago"];
+        $enlace_comprobante = (string)($pagoRegistrado["comprobante"] ?? "");
+
+        $aviso = (string)($_GET["aviso"] ?? "");
+        if ($aviso === "duplicado") {
+            $error = "Este pago ya se había registrado ($folio_pago). No se volvió a guardar.";
+        } elseif ($aviso === "comprobante") {
+            $error = "El pago se guardó, pero no se pudo generar o guardar su comprobante PDF.";
+        }
+    }
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    $token_registro = (string)($_POST["token_registro"] ?? "");
+
+    if ($usaTokenRegistro) {
+        if (!preg_match('/^[a-f0-9]{32}$/', $token_registro)) {
+            $error = "El formulario expiró. Recarga la página y vuelve a capturar el pago.";
+        } elseif (($idRepetido = pagoConToken($token_registro)) !== null) {
+            // El mismo formulario ya registró un pago: no se guarda otra vez.
+            irAConfirmacion($idRepetido, "duplicado");
+        }
+    }
 
     $id_cliente = $_POST["id_cliente"] ?? "";
     $id_servicio = $_POST["id_servicio"] ?? "";
@@ -417,7 +504,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 && $erroresFecha["error_count"] === 0))
     );
 
-    if (!in_array($metodo_pago, $metodos_permitidos, true)) {
+    if ($error !== "") {
+        // La ficha del formulario no es válida: no se registra nada.
+
+    } elseif (!in_array($metodo_pago, $metodos_permitidos, true)) {
         $error = "Selecciona un método de pago válido.";
 
     } elseif ($id_cliente === "" || $montoTexto === "" || $fechaTexto === "") {
@@ -663,6 +753,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 true
             ) ? "PENDIENTE" : "PAGADO";
 
+            // La ficha del formulario se guarda con el pago: el índice único
+            // impide que el mismo formulario registre dos pagos.
+            $tokenGuardar = $usaTokenRegistro ? $token_registro : null;
+
             $sqlPago = "
                 INSERT INTO pagos
                     (
@@ -674,9 +768,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         referencia,
                         observaciones,
                         estado_pago,
-                        id_factura
+                        id_factura"
+                . ($usaTokenRegistro ? ", token_registro" : "") . "
                     )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?" . ($usaTokenRegistro ? ", ?" : "") . ")
             ";
 
             $stmtPago = $conexion->prepare($sqlPago);
@@ -685,8 +780,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 throw new RuntimeException("No se pudo preparar el registro del pago.");
             }
 
-            $stmtPago->bind_param(
-                "iissssssi",
+            $parametrosPago = [
                 $id_cliente,
                 $id_servicio,
                 $monto,
@@ -696,10 +790,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $observaciones,
                 $estadoPago,
                 $id_factura
-            );
+            ];
+            $tiposPago = "iissssssi";
+
+            if ($usaTokenRegistro) {
+                $parametrosPago[] = $tokenGuardar;
+                $tiposPago .= "s";
+            }
+
+            $stmtPago->bind_param($tiposPago, ...$parametrosPago);
 
             if (!$stmtPago->execute()) {
+                $errnoPago = $stmtPago->errno;
                 $stmtPago->close();
+
+                if ($errnoPago === 1062) {
+                    // Ficha repetida: el mismo formulario ya registró este pago.
+                    throw new mysqli_sql_exception("Ficha de registro repetida.", 1062);
+                }
                 throw new RuntimeException("No se pudo registrar el pago.");
             }
 
@@ -833,6 +941,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $id_pago = 0;
             $registro_ok = false;
 
+            // Doble envío casi simultáneo: el otro ya guardó el pago con esta ficha.
+            if (
+                $usaTokenRegistro
+                && $e instanceof mysqli_sql_exception
+                && $e->getCode() === 1062
+                && ($idRepetido = pagoConToken($token_registro)) !== null
+            ) {
+                irAConfirmacion($idRepetido, "duplicado");
+            }
+
             if ($e instanceof DomainException) {
                 $error = $e->getMessage();
             } else {
@@ -957,6 +1075,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $error = "El pago se guardó, pero no se pudo "
                         . "generar o guardar su comprobante PDF.";
                 }
+
+                // Mostrar la confirmación con una petición GET: recargar ya no reenvía el pago.
+                irAConfirmacion($id_pago, $error !== "" ? "comprobante" : "");
 
         }
     }
@@ -1094,7 +1215,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <section class="tarjeta-formulario registro-ui" id="formularioRegistro">
 
-    <form class="formulario registro-ui__form" method="POST">
+    <form class="formulario registro-ui__form" method="POST" action="registrar.php">
+
+        <?php // Ficha de un solo uso: evita registrar dos veces el mismo pago. ?>
+        <input type="hidden" name="token_registro" value="<?php echo bin2hex(random_bytes(16)); ?>">
 
         <div class="registro-ui__pasos">
             <div class="registro-ui__paso registro-ui__paso-activo">
