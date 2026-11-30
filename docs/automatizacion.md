@@ -299,7 +299,7 @@ Si las reglas se borran o cambia la IP de dns-server, la sincronización falla c
 
 Desde el 26/11/2026 la API de Grezz (RADIUS) expone servicios **DHCP y PPPoE**, con el campo `tipo`. Revisión del 27/11/2026: **926 servicios** (484 PPPoE, 287 DHCP y 155 que no pudo resolver, con `error = SIN_RELACION` y sin estado); por estado, 755 activos y 16 suspendidos. Antes (25/11) solo devolvía 344 servicios DHCP.
 
-El tablero ya cuenta los dos tipos. La automatización todavía **solo corta y reactiva DHCP** (`UBB_TIPOS_AUTOMATICOS` en `includes/automatizacion_servicios.php`): los PPPoE vencidos se listan para corte manual, y si un PPPoE suspendido paga, la conciliación avisa que hay que reactivarlo a mano. Para habilitar PPPoE, una vez probado en Grezz, se agrega `'PPPOE'` a esa constante.
+El tablero ya cuenta los dos tipos. La automatización todavía **solo corta y reactiva DHCP** (`UBB_TIPOS_AUTOMATICOS` en `includes/automatizacion_servicios.php`): los PPPoE vencidos se listan para corte manual, y si un PPPoE suspendido paga, la conciliación avisa que hay que reactivarlo a mano. Desde el 30/11/2026 la API de Grezz ya suspende y reactiva PPPoE; para habilitarlo aquí, después de probarlo (primero con `"simular": true`), se agrega `'PPPOE'` a esa constante.
 
 ### Verificación de identidad del servicio
 
@@ -318,11 +318,37 @@ El tablero (`index.php`, sección `#cc-reactivar`, función `reactivacionesFalli
 
 Cada caso sale solo de la lista cuando Grezz lo reporta `ACTIVO`, cuando vuelve a deber o cuando una nueva solicitud lo resuelve.
 
-Límite conocido (27/11/2026): los servicios con `SIN_RELACION` llegan sin estado, así que si se pagaron por UISP o a mano (sin solicitud de reactivación) no aparecen. Para cubrirlos, Grezz tiene que incluir `estado_actual` también en esos servicios.
+Tampoco aparecen los que Grezz reporta con `suspendido_por = PANEL`: se cortaron a propósito desde el panel de RADIUS (equipo por revisar) y los reactivan allá.
+
+Límite conocido: los servicios con `SIN_RELACION` llegan sin estado, así que si se pagaron por UISP o a mano (sin solicitud de reactivación) no aparecen. Grezz no puede darles estado (30/11/2026): no se sabe cuál equipo es el del servicio y se podría cortar a otro cliente. Se resuelven solos cuando la plataforma deja un solo equipo por servicio.
+
+### Respuestas de Grezz
+
+Confirmadas el 30/11/2026 (`procesador_grezz.php`):
+
+| `resultado` | HTTP | Estado en UBB Pagos |
+|---|---|---|
+| `APLICADO` (hizo el cambio) | 200 | `COMPLETADA` + aviso a Telegram |
+| `SIN_CAMBIOS` (ya estaba así) | 200 | `COMPLETADA` en real, `SIMULADA` en simulación |
+| `SIMULADO` | 200 | `SIMULADA` |
+| `REPETIDO` (ese `solicitud_id` ya se usó) | 200 | Lo que diga `resultado_original` |
+| `SIN_RELACION`, `NO_APLICADO` | 409 | `RECHAZADA` |
+| `DATOS_INVALIDOS`, `NO_AUTORIZADO`, `SOLO_LECTURA`, `NO_EXISTE` | 400, 401, 403, 404 | `RECHAZADA` |
+| `ROUTER_SIN_RESPUESTA`, `ERROR_INTERNO` | 502, 500 | `PENDIENTE`: `recuperar_pendientes.php` reintenta con el mismo `solicitud_id` |
+
+- **Cortes del panel:** lo suspendido desde el panel de RADIUS no se reactiva por la API (`NO_APLICADO`). La consulta del servicio trae `suspendido_por` (`PANEL`, `PAGOS` o `UISP`); con `PANEL`, Pagos ni siquiera envía la reactivación.
+- **PPPoE:** el corte tira la sesión activa; al reconectarse ve la página de adeudo. En DHCP pasa a la lista de deudores al momento. Al reactivar, vuelve a su plan.
+- **MAC:** viene en `mac` (la de la última conexión; `null` si nunca se conectó). Las respuestas de suspender y reactivar también traen `usuario` y `mac`.
+- **Grupo piloto:** `UBB_SERVICIOS_PILOTO` en `includes/automatizacion_servicios.php`. Con una lista, solo esos servicios se cortan o reactivan solos; `null` = todos.
 
 ## Pendiente
 
-- **Grezz en modo real:** `cliente_grezz.php` envía `simular: true`. Para operar en real hay que acordar con la plataforma de Grezz qué valor devuelve `resultado` cuando ejecuta la acción, y aceptarlo en `procesador_grezz.php`.
+- **Grezz en modo real:** `cliente_grezz.php` envía `simular: true`. Los resultados ya están acordados (ver *Respuestas de Grezz*). Pasos para activarlo:
+  1. Probar con `"simular": true` un servicio PPPoE para ver la respuesta nueva.
+  2. Primer corte y reactivación reales, junto con Grezz, en su servicio de prueba (DHCP, módem de prueba).
+  3. Llenar `UBB_SERVICIOS_PILOTO` con un grupo chico de servicios ya revisados y poner `GREZZ_SIMULAR = false`.
+  4. Ampliar el grupo conforme se asignan módems y se corrigen las relaciones; al final, `null` (todos).
+  Mientras tanto, todo pago que se cobre por fuera debe quedar también en UBB Pagos, para que no se vuelva a cortar.
 - **API de BBVA:** cuando esté disponible, sus movimientos se guardan en `movimientos_bancarios` con `fuente_datos = 'API'` y siguen exactamente el mismo proceso.
 
 ## Clientes que se facturan en la plataforma (Jamileth)

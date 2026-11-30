@@ -397,15 +397,18 @@ function reactivacionesFallidasTablero(
             $grezz[(int)$id] = [
                 'estado' => strtoupper((string)($s['estado_actual'] ?? '')),
                 'tipo' => tipoServicioGrezz($s),
+                'suspendido_por' => suspendidoPorGrezz($s),
             ];
         }
     }
 
     // 1. Cortados en RADIUS sin adeudo vencido y con pagos registrados.
+    // Los cortados desde el panel de RADIUS (equipo por revisar) son a propósito
+    // y los reactivan allá: no cuentan como falla.
     if ($completo) {
         $candidatos = [];
         foreach ($grezz as $id => $g) {
-            if ($g['estado'] === 'SUSPENDIDO' && !$vencido($id)) {
+            if ($g['estado'] === 'SUSPENDIDO' && !$vencido($id) && $g['suspendido_por'] !== 'PANEL') {
                 $candidatos[] = $id;
             }
         }

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /**
  * Procesador de solicitudes UBB-Grezz.
- * Exclusivamente en modo simulación.
+ * El modo (simulación o real) lo decide GREZZ_SIMULAR en cliente_grezz.php.
  */
 
 require_once __DIR__ . '/cliente_grezz.php';
@@ -95,16 +95,38 @@ function procesarSolicitudGrezz(
                 && $codigoHttp < 300
                 && ($respuesta['ok'] ?? false) === true;
 
-            // Según Grezz (26/11/2026): en modo real responde APLICADO (ya quedó hecho)
-            // o SIN_CAMBIOS (ya estaba así); las dos cuentan como COMPLETADA.
-            // Mientras cliente_grezz.php envíe "simular": true, todo queda SIMULADA.
+            // REPETIDO: Grezz ya había recibido este solicitud_id (por ejemplo, un
+            // reintento después de que se perdió la respuesta). No repite nada y
+            // manda "resultado_original": se registra lo que pasó la primera vez.
+            if ($respuestaOk && $resultadoGrezz === 'REPETIDO') {
+                $original = $respuesta['resultado_original'] ?? '';
+                $resultadoGrezz = is_array($original)
+                    ? (string)($original['resultado'] ?? '')
+                    : (string)$original;
+            }
+
+            // Resultados de Grezz (confirmados el 30/11/2026):
+            //   APLICADO     → hizo el cambio                         → COMPLETADA
+            //   SIN_CAMBIOS  → ya estaba así                          → COMPLETADA (real) / SIMULADA
+            //   SIMULADO     → "simular": true, no cambió nada        → SIMULADA
+            //   SIN_RELACION (409), NO_APLICADO (409, p. ej. "se suspendió desde el panel"),
+            //   DATOS_INVALIDOS 400, NO_AUTORIZADO 401, SOLO_LECTURA 403, NO_EXISTE 404 → RECHAZADA
+            //   ROUTER_SIN_RESPUESTA (502), ERROR_INTERNO (500) → PENDIENTE: recuperar_pendientes.php
+            //   reintenta con el mismo solicitud_id, como pide Grezz.
             if ($respuestaOk && $resultadoGrezz === 'APLICADO') {
                 $estado = 'COMPLETADA';
             } elseif ($respuestaOk && $resultadoGrezz === 'SIN_CAMBIOS' && !GREZZ_SIMULAR) {
                 $estado = 'COMPLETADA';
             } elseif ($respuestaOk && in_array($resultadoGrezz, ['SIMULADO', 'SIN_CAMBIOS'], true)) {
                 $estado = 'SIMULADA';
-            } elseif ($codigoHttp >= 400 && $codigoHttp < 500) {
+            } elseif (
+                ($codigoHttp >= 400 && $codigoHttp < 500) ||
+                in_array($resultadoGrezz, [
+                    'SIN_RELACION', 'NO_APLICADO', 'DATOS_INVALIDOS',
+                    'NO_AUTORIZADO', 'SOLO_LECTURA', 'NO_EXISTE',
+                ], true)
+            ) {
+                // También un REPETIDO cuya primera respuesta fue un rechazo.
                 $estado = 'RECHAZADA';
             } else {
                 // Respuesta no concluyente: conservar para reconciliación.

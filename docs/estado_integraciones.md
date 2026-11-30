@@ -34,9 +34,9 @@ Identificadores compartidos: `id_cliente`, `id_servicio`, `id_plan`. Para UISP: 
 |---|---|---|
 | Endpoint | `POST /api/v1/solicitudes/estado-servicio` | `POST /api-radius/v1/servicios/{id}/suspender` o `/reactivar` |
 | Estados | `PENDIENTE`, `COMPLETADA`, `ERROR` | `PENDIENTE`, `SIMULADA`, `RECHAZADA` |
-| PPPoE | Incluido | La consulta de Grezz ya incluye PPPoE (27/11/2026); el corte y la reactivación automáticos siguen solo para DHCP hasta probarlos |
+| PPPoE | Incluido | Grezz consulta, suspende y reactiva PPPoE desde el 30/11/2026; en UBB Pagos la automatización sigue solo para DHCP hasta probarlo |
 
-Falta que Grezz confirme qué valor de `resultado` devuelve al ejecutar con `"simular": false`, para registrar el estado real (`COMPLETADA`).
+Confirmado por Grezz el 30/11/2026: `APLICADO` = hizo el cambio, `SIN_CAMBIOS` = ya estaba así (ambos `COMPLETADA` en modo real). Falta el primer corte y reactivación reales con un servicio de prueba (lo está creando la plataforma).
 
 ## Cumplimiento de las reglas del proyecto
 

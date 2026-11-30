@@ -24,6 +24,36 @@ function servicioProtegido(int $idServicio): bool
 }
 
 /**
+ * Arranque gradual (sugerencia de Grezz, 30/11/2026): mientras se asignan
+ * módems y se corrigen relaciones, el modo real empieza con un grupo chico
+ * de servicios ya revisados.
+ *   null           → sin restricción (todos los servicios).
+ *   [101, 202, …]  → solo esos servicios se suspenden o reactivan solos;
+ *                    los demás quedan para hacerse a mano.
+ * Llenar esta lista ANTES de poner GREZZ_SIMULAR en false.
+ */
+const UBB_SERVICIOS_PILOTO = null;
+
+function servicioEnPiloto(int $idServicio): bool
+{
+    return UBB_SERVICIOS_PILOTO === null
+        || in_array($idServicio, UBB_SERVICIOS_PILOTO, true);
+}
+
+/**
+ * Quién suspendió el servicio según Grezz: PANEL, PAGOS, UISP o null.
+ * Lo suspendido desde el panel de RADIUS (por ejemplo, equipos pendientes de
+ * asignar) no se reactiva por la API: lo reactivan allá después de revisar
+ * el módem (Grezz responde NO_APLICADO).
+ */
+function suspendidoPorGrezz(?array $servicioGrezz): ?string
+{
+    $valor = strtoupper(trim((string)($servicioGrezz['suspendido_por'] ?? '')));
+
+    return $valor !== '' ? $valor : null;
+}
+
+/**
  * Tipos de servicio que la automatización puede suspender o reactivar.
  * Grezz ya reporta PPPoE (desde el 26/11/2026), pero su corte y su
  * reactivación se habilitan solo después de probarlos: hasta entonces los
@@ -230,6 +260,31 @@ function solicitarCambioServicio(
             'registrada' => false,
             'estado' => null,
             'mensaje' => "Servicio $idServicio protegido: no se modifica hasta su validación.",
+            'id_solicitud' => null,
+        ];
+    }
+
+    if (!servicioEnPiloto($idServicio)) {
+        return [
+            'accion' => $accion,
+            'registrada' => false,
+            'estado' => null,
+            'mensaje' => "Servicio $idServicio fuera del grupo piloto: hacer $accion a mano.",
+            'id_solicitud' => null,
+        ];
+    }
+
+    // Lo que se cortó desde el panel de RADIUS no se reactiva por la API.
+    // Si Grezz no responde, se envía igual: en ese caso responde NO_APLICADO.
+    if ($accion === 'REACTIVAR'
+        && suspendidoPorGrezz(datosServicioEnGrezz($idServicio)) === 'PANEL'
+    ) {
+        return [
+            'accion' => $accion,
+            'registrada' => false,
+            'estado' => null,
+            'mensaje' => "Servicio $idServicio suspendido desde el panel de RADIUS: "
+                . 'lo reactivan allá después de revisar el módem.',
             'id_solicitud' => null,
         ];
     }
