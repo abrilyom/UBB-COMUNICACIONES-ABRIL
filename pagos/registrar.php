@@ -402,11 +402,17 @@ $estadoPago = "";
  * Si todavía no se aplica la migración 2026-12-07, todo funciona como antes.
  */
 $usaTokenRegistro = false;
+$usaRegistradoEn = false;
 try {
     $usaTokenRegistro = $conexion->query("SHOW COLUMNS FROM pagos LIKE 'token_registro'")->num_rows > 0;
+    // Migración 2026-12-08: hora de registro, para avisar de pagos iguales en 10 minutos.
+    $usaRegistradoEn = $conexion->query("SHOW COLUMNS FROM pagos LIKE 'registrado_en'")->num_rows > 0;
 } catch (Throwable $e) {
-    error_log("Registrar pago: no se pudo revisar token_registro: " . $e->getMessage());
+    error_log("Registrar pago: no se pudo revisar token_registro/registrado_en: " . $e->getMessage());
 }
+
+/** Pago igual al que se intenta guardar, registrado aquí en los últimos 10 minutos. */
+$pagoParecido = null;
 
 /** Datos de un pago ya guardado, para mostrar su confirmación. */
 function cargarPagoRegistrado(int $idPago): ?array
@@ -568,6 +574,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $id_pago = 0;
         $transaccionIniciada = false;
 
+        /*
+         * ¿Ya se registró aquí un pago igual en los últimos 10 minutos? Puede ser el
+         * mismo pago capturado dos veces (p. ej. el navegador volvió a cargar el
+         * formulario lleno). Se pide confirmar antes de guardarlo.
+         */
+        if ($usaRegistradoEn && ($_POST["confirmar_duplicado"] ?? "") !== "1") {
+            $stmtParecido = $conexion->prepare("
+                SELECT id_pago, TIMESTAMPDIFF(MINUTE, registrado_en, NOW()) AS minutos
+                FROM pagos
+                WHERE id_cliente = ?
+                  AND id_servicio <=> ?
+                  AND monto = ?
+                  AND metodo_pago = ?
+                  AND fecha_pago = ?
+                  AND estado_pago <> 'CANCELADO'
+                  AND registrado_en >= NOW() - INTERVAL 10 MINUTE
+                ORDER BY id_pago DESC
+                LIMIT 1
+            ");
+            $stmtParecido->bind_param("iisss", $id_cliente, $id_servicio, $monto, $metodo_pago, $fecha_pago);
+            $stmtParecido->execute();
+            $pagoParecido = $stmtParecido->get_result()->fetch_assoc() ?: null;
+            $stmtParecido->close();
+
+            if ($pagoParecido !== null) {
+                $folioParecido = "PAG-" . str_pad((string)$pagoParecido["id_pago"], 6, "0", STR_PAD_LEFT);
+                $minutos = (int)$pagoParecido["minutos"];
+                $error = "Ya registraste un pago igual "
+                    . ($minutos < 1 ? "hace menos de un minuto" : "hace $minutos " . ($minutos === 1 ? "minuto" : "minutos"))
+                    . " ($folioParecido): mismo cliente, servicio, monto, método y fecha. No se guardó. "
+                    . "Si de verdad es otro pago, confírmalo abajo.";
+            }
+        }
+
+        if ($pagoParecido === null) {
         try {
             if (!$conexion->begin_transaction()) {
                 throw new RuntimeException("No fue posible iniciar el registro del pago.");
@@ -769,9 +810,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         observaciones,
                         estado_pago,
                         id_factura"
-                . ($usaTokenRegistro ? ", token_registro" : "") . "
+                . ($usaTokenRegistro ? ", token_registro" : "")
+                . ($usaRegistradoEn ? ", registrado_en" : "") . "
                     )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?" . ($usaTokenRegistro ? ", ?" : "") . ")
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?"
+                . ($usaTokenRegistro ? ", ?" : "")
+                . ($usaRegistradoEn ? ", NOW()" : "") . ")
             ";
 
             $stmtPago = $conexion->prepare($sqlPago);
@@ -957,6 +1001,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $error = "No fue posible registrar el pago. Verifica los datos e intenta nuevamente.";
             }
         }
+        } // Fin: solo se registra si no hay un pago igual reciente (o se confirmó).
 
         if ($registro_ok) {
 
@@ -1210,6 +1255,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ⚠ <?php echo htmlspecialchars($error); ?>
             </div>
 
+        <?php endif; ?>
+
+        <?php if ($pagoParecido !== null): ?>
+            <?php // Confirmar que es otro pago: reenvía los mismos datos con una ficha nueva. ?>
+            <form method="POST" action="registrar.php" class="mensaje-error" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+                <?php foreach (["id_cliente", "id_servicio", "id_obligacion", "monto", "fecha", "referencia", "observaciones", "metodo_pago"] as $campo): ?>
+                    <input type="hidden" name="<?php echo $campo; ?>"
+                           value="<?php echo htmlspecialchars((string)($_POST[$campo] ?? ""), ENT_QUOTES, "UTF-8"); ?>">
+                <?php endforeach; ?>
+                <input type="hidden" name="token_registro" value="<?php echo bin2hex(random_bytes(16)); ?>">
+                <input type="hidden" name="confirmar_duplicado" value="1">
+                <span>¿Es un pago distinto (por ejemplo, otro mes)?</span>
+                <button type="submit" onclick="return confirm('¿Registrar este pago aunque sea igual al que se guardó hace unos minutos?');">
+                    Sí, es otro pago: guardarlo
+                </button>
+                <a href="registrar.php">No, cancelar</a>
+            </form>
         <?php endif; ?>
 
 
