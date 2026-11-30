@@ -117,6 +117,7 @@ try {
         FROM facturas f
         INNER JOIN servicios s ON s.id_servicio = f.id_servicio
         WHERE s.factura_en_plataforma = 1
+          AND COALESCE(s.sin_cobro, 0) = 0  -- sin cobro: no generan mensualidad
         ORDER BY f.periodo_inicio, f.id_factura
     ")->fetch_all(MYSQLI_ASSOC);
     $plataforma->close();

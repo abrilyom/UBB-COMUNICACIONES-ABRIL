@@ -445,3 +445,21 @@ sudo docker exec servidor-aviso-yomyom apachectl -k graceful
 ```
 
 Si algún día se recrea el contenedor, `docker-compose.yml` ya monta ese archivo y pone `TZ=America/Mexico_City`.
+
+## Servicios sin cobro (clientes especiales)
+
+La plataforma marca los servicios que tienen internet pero no pagan (empleados, familiares, cortesías; en UISP están en "SERVICIOS-ESPECIALES") con `ubb_plataforma.servicios.sin_cobro = 1` y `motivo_sin_cobro`. El 30/11/2026 eran 4 servicios activos.
+
+- `scripts/servicios_sin_cobro.php` cancela sus mensualidades pendientes sin pagos (`estado = CANCELADA`, `no_cobro_motivo = SIN_COBRO`): no salen en adeudos, no reciben avisos y no se suspenden. Las que tienen un pago parcial se listan para revisión.
+- `simular_obligaciones.php`, `mensualidades_desde_uisp.php` y `sincronizar_facturas_plataforma.php` ya no les generan mensualidades.
+- La ficha del cliente muestra la etiqueta **SIN COBRO** con su motivo.
+
+`mensualidades_desde_uisp.php` además liga cada factura de UISP con su servicio UBB por `servicios.uisp_service_id` (exacto, sirve para clientes con varios servicios); si falta ese dato, por el cliente.
+
+```bash
+mariadb ubb_pagos < db/migraciones/2026-12-09_servicios_sin_cobro.sql
+docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/servicios_sin_cobro.php              # simulación
+docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/servicios_sin_cobro.php --confirmar
+```
+
+En el cron va después de las mensualidades de UISP y antes de aplicar los pagos.

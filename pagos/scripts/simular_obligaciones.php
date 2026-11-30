@@ -70,6 +70,7 @@ try {
         -- Los que se facturan en la plataforma toman su mensualidad de la factura
         -- (scripts/sincronizar_facturas_plataforma.php), no del precio del plan.
         WHERE COALESCE(factura_en_plataforma, 0) = 0
+          AND COALESCE(sin_cobro, 0) = 0  -- servicios sin cobro (clientes especiales): no generan mensualidad
     ");
 
     while ($f = $r->fetch_assoc()) {

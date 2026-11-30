@@ -86,7 +86,9 @@ try {
             estado,
             fecha_contratacion,
             fecha_instalacion,
-            observaciones
+            observaciones,
+            COALESCE(sin_cobro, 0) AS sin_cobro,
+            motivo_sin_cobro
         FROM servicios
         WHERE id_cliente = ?
         ORDER BY id_servicio DESC
@@ -662,6 +664,12 @@ function exp_estado_clase(string $estado): string {
                                     <span class="exp-badge <?= exp_estado_clase($s["estado"]) ?>">
                                         <?= exp_h($s["estado"]) ?>
                                     </span>
+                                    <?php if ((int)($s["sin_cobro"] ?? 0) === 1): ?>
+                                        <?php // Cliente especial: tiene internet pero no paga mensualidad. ?>
+                                        <span class="exp-badge" style="background:#e8f3ff;color:#1f5fa8"
+                                              title="<?= exp_h($s["motivo_sin_cobro"] ?: "Servicio sin cobro") ?>">SIN COBRO</span>
+                                        <small><?= exp_h($s["motivo_sin_cobro"] ?: "") ?></small>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <?= exp_fecha($s["fecha_instalacion"]) ?>

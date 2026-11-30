@@ -86,6 +86,8 @@ $contadores = [
     'sin_cambios' => 0,
     'antes_de_desde' => 0,
     'sin_servicio_ubb' => 0,
+    'sin_cobro' => 0,
+    'ligadas_por_servicio_uisp' => 0,
     'no_cobradas_por_corte' => 0,
     'reabiertas_por_factura' => 0,
     'para_revision' => 0,
@@ -127,16 +129,36 @@ try {
 
     $serviciosCliente = [];
     $r = $plataforma->query("
-        SELECT id_cliente, id_servicio, estado FROM servicios WHERE COALESCE(factura_en_plataforma, 0) = 0
+        SELECT id_cliente, id_servicio, estado FROM servicios
+        WHERE COALESCE(factura_en_plataforma, 0) = 0
+          AND COALESCE(sin_cobro, 0) = 0
     ");
     while ([$idCliente, $idServicio, $estado] = $r->fetch_row()) {
         $serviciosCliente[(int)$idCliente][] = ['id' => (int)$idServicio, 'estado' => (string)$estado];
+    }
+
+    // Servicio de UISP → servicio UBB (servicios.uisp_service_id). Es la forma exacta de
+    // ligar una factura; la de por cliente queda para los servicios sin ese dato.
+    $porServicioUisp = [];
+    $r = $plataforma->query("
+        SELECT uisp_service_id, id_servicio, id_cliente,
+               COALESCE(sin_cobro, 0), COALESCE(factura_en_plataforma, 0)
+        FROM servicios
+        WHERE uisp_service_id IS NOT NULL
+    ");
+    while ([$idUisp, $idServicio, $idCliente, $sinCobro, $enPlataforma] = $r->fetch_row()) {
+        $porServicioUisp[(int)$idUisp] = [
+            'id_servicio' => (int)$idServicio,
+            'id_cliente' => (int)$idCliente,
+            'sin_cobro' => (int)$sinCobro === 1,
+            'en_plataforma' => (int)$enPlataforma === 1,
+        ];
     }
     $plataforma->close();
     $plataforma = null;
 
     $facturas = $conexion->query("
-        SELECT uisp_invoice_id, numero, uisp_client_id, periodo_inicio, periodo_fin, total, estado
+        SELECT uisp_invoice_id, numero, uisp_client_id, uisp_service_id, periodo_inicio, periodo_fin, total, estado
         FROM uisp_facturas
         WHERE proforma = 0
           AND estado IN ('PENDIENTE', 'PARCIAL', 'PAGADA', 'ANULADA')
@@ -208,7 +230,25 @@ try {
                 continue;
             }
 
-            // Servicio UBB de este cliente que se factura en UISP.
+            // 1) Por el servicio de UISP de la factura (exacto, sirve con varios servicios).
+            $svc = $f['uisp_service_id'] !== null ? ($porServicioUisp[(int)$f['uisp_service_id']] ?? null) : null;
+
+            if ($svc !== null && $svc['sin_cobro']) {
+                // Cliente especial: tiene internet pero no paga; no se le crea mensualidad.
+                $contadores['sin_cobro']++;
+                continue;
+            }
+            if ($svc !== null && $svc['en_plataforma']) {
+                // Se factura en la plataforma de Jamileth: su mensualidad sale de esa factura.
+                continue;
+            }
+
+            if ($svc !== null) {
+                $idCliente = $svc['id_cliente'];
+                $idServicio = $svc['id_servicio'];
+                $contadores['ligadas_por_servicio_uisp']++;
+            } else {
+            // 2) Sin ese dato: servicio UBB de este cliente que se factura en UISP.
             $clientes = $clientesUisp[trim((string)$f['uisp_client_id'])] ?? [];
             if (count($clientes) !== 1) {
                 $contadores['sin_servicio_ubb']++;
@@ -229,6 +269,7 @@ try {
                 continue;
             }
             $idServicio = $candidatos[0]['id'];
+            } // Fin del ligado por cliente.
 
             // ¿Existe ya la mensualidad de ese servicio y mes (por plan)?
             $stmt = $conexion->prepare("
@@ -352,6 +393,8 @@ try {
     echo "Canceladas (factura anulada):  {$contadores['canceladas']}\n";
     echo "Sin cambios:                   {$contadores['sin_cambios']}\n";
     echo "Sin servicio UBB identificable: {$contadores['sin_servicio_ubb']}\n";
+    echo "Servicios sin cobro (omitidas): {$contadores['sin_cobro']}\n";
+    echo "Ligadas por servicio de UISP:  {$contadores['ligadas_por_servicio_uisp']} (las demás, por cliente)\n";
     echo "No cobradas (servicio cortado): {$contadores['no_cobradas_por_corte']}\n";
     echo "Reabiertas (UISP sí facturó):  {$contadores['reabiertas_por_factura']}\n";
 
