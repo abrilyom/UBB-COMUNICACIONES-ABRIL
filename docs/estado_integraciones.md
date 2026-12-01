@@ -36,7 +36,7 @@ Identificadores compartidos: `id_cliente`, `id_servicio`, `id_plan`. Para UISP: 
 | Estados | `PENDIENTE`, `COMPLETADA`, `ERROR` | `PENDIENTE`, `SIMULADA`, `RECHAZADA` |
 | PPPoE | Incluido | Grezz consulta, suspende y reactiva PPPoE desde el 30/11/2026; en UBB Pagos la automatización sigue solo para DHCP hasta probarlo |
 
-Confirmado por Grezz el 30/11/2026: `APLICADO` = hizo el cambio, `SIN_CAMBIOS` = ya estaba así (ambos `COMPLETADA` en modo real). Falta el primer corte y reactivación reales con un servicio de prueba (lo está creando la plataforma).
+Confirmado por Grezz el 30/11/2026: `APLICADO` = hizo el cambio, `SIN_CAMBIOS` = ya estaba así (ambos `COMPLETADA` en modo real). La prueba real con el servicio de prueba ya se hizo (corte y reactivación reales, con aviso a Telegram). Falta la llave de producción, el grupo piloto y activar `UBB_GREZZ_REAL=1` en el cron.
 
 ## Cumplimiento de las reglas del proyecto
 

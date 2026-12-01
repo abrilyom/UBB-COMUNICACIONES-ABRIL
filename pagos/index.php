@@ -422,11 +422,15 @@ $proc_venc = estadoProcesoTablero(
 );
 
 // 3. Suspensiones y reactivaciones.
-$proc_susp_ejec = $ultimaDe(['SUSPENSION']);
+$proc_susp_ejec = $ultimaDe(['SUSPENSION', 'REACTIVACION']);
 // Los cortados sin adeudo no son alerta: se cortan a propósito los servicios
 // sin datos del cliente para que el cliente llame y los proporcione. Sí lo
 // son los que pagaron y siguen cortados (reactivaciones fallidas).
-$proc_susp = estadoProcesoTablero($proc_susp_ejec, $total_reactivar, $error_proximos);
+$proc_susp = estadoProcesoTablero(
+    $errorEn(['SUSPENSION', 'REACTIVACION']) ? ['resultado' => 'ERROR'] : $proc_susp_ejec,
+    $total_reactivar,
+    $error_proximos
+);
 
 // 4. Integración con Grezz.
 $grezz_simulacion = defined('GREZZ_SIMULAR') && GREZZ_SIMULAR;

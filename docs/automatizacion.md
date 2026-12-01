@@ -79,6 +79,29 @@ Ejemplo para `crontab -e` dentro del contenedor o servidor donde corre PHP:
 - `UBB_MAX_SUSPENSIONES` (20 por defecto): si en un día hay más servicios por suspender, no se envía nada hasta que una persona lo revise y ejecute con `--forzar`.
 - Si Grezz no responde, no se suspende a nadie.
 
+### Reactivación de los que pagaron por otro medio
+
+`conciliar_automatico.php` solo reactiva lo que se paga por el banco. `scripts/reactivar_pagados.php` cubre lo demás (ventanilla, UISP o cualquier otro origen). Reactiva un servicio solo si se cumple todo esto:
+
+- Grezz lo reporta `SUSPENDIDO` y no se cortó desde su panel ni desde UISP (`suspendido_por` = `PAGOS` o vacío).
+- La última solicitud de UBB Pagos para ese servicio es una `SUSPENDER` `COMPLETADA`, es decir, lo cortó UBB Pagos.
+- Tiene un pago `PAGADO` que no es cortesía, con fecha del día del corte o posterior. "No debe nada vencido" no basta: después del corte `meses_sin_servicio.php` cancela los meses anteriores y la mensualidad del mes actual todavía no vence, así que se reactivaría sin haber pagado.
+- No le queda ninguna mensualidad con saldo que venza hoy o antes, o sea, pagó el mes actual con su reconexión.
+- Es de un tipo habilitado (`UBB_TIPOS_AUTOMATICOS`), está en el grupo piloto y no es un servicio protegido.
+
+Si ya se pidió la reactivación, no se repite en 24 horas: `recuperar_pendientes.php` reintenta las pendientes y las rechazadas aparecen en el tablero ("pagaron y siguen cortados"). Si Grezz no responde, no se envía nada. Se registra como proceso `REACTIVACION` en el monitor de "Suspensiones y reactivaciones".
+
+```bash
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/reactivar_pagados.php               # simulación
+sudo docker exec -e UBB_GREZZ_REAL=1 servidor-aviso-yomyom php /var/www/html/pagos/scripts/reactivar_pagados.php --confirmar
+```
+
+Cron (cada 5 minutos, en el crontab de root):
+
+```cron
+*/5 * * * * docker exec -e UBB_GREZZ_REAL=1 servidor-aviso-yomyom php /var/www/html/pagos/scripts/reactivar_pagados.php --confirmar >> /var/log/ubb/reactivacion.log 2>&1
+```
+
 ## Notificaciones
 
 La configuración vive en `/etc/ubb-notificaciones.env` (fuera del repositorio). Ver el encabezado de `pagos/scripts/enviar_notificaciones.php`.
@@ -387,7 +410,8 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 - **Grezz en modo real:** `cliente_grezz.php` envía `simular: true`. Los resultados ya están acordados (ver *Respuestas de Grezz*). Pasos para activarlo:
   1. Probar con `"simular": true` un servicio PPPoE para ver la respuesta nueva.
-  2. Prueba real junto con Grezz en su módem de prueba PPPoE (cuenta `PRUEBA-PPPOE`), con una llave de prueba que solo funciona para ese servicio. Se hace paso a paso con `scripts/prueba_real_grezz.php` (ver *Prueba real con Grezz*).
+  2. ✅ Prueba real junto con Grezz en su módem de prueba PPPoE (cuenta `PRUEBA-PPPOE`), con una llave de prueba que solo funciona para ese servicio. Se hizo paso a paso con `scripts/prueba_real_grezz.php` y llegó el aviso a Telegram (ver *Prueba real con Grezz*). Falta borrar la llave de prueba.
+  - ✅ Reactivación de los que pagan en ventanilla o en UISP: `scripts/reactivar_pagados.php` (ver *Reactivación de los que pagaron por otro medio*). Probarlo en simulación en dns-server antes del modo real.
   3. Grezz entrega la llave de producción. Llenar `UBB_SERVICIOS_PILOTO` con un grupo chico de servicios ya revisados y activar el modo real con `UBB_GREZZ_REAL=1` en los procesos que cortan y reactivan.
   4. Ampliar el grupo conforme se asignan módems y se corrigen las relaciones; al final, `null` (todos).
   Mientras tanto, todo pago que se cobre por fuera debe quedar también en UBB Pagos, para que no se vuelva a cortar.
