@@ -24,10 +24,117 @@ function servicioProtegido(int $idServicio): bool
 }
 
 /**
- * Estado actual del servicio según Grezz (ACTIVO, SUSPENDIDO, ...) o null
+ * Arranque gradual (sugerencia de Grezz, 30/11/2026): mientras se asignan
+ * módems y se corrigen relaciones, el modo real empieza con un grupo chico
+ * de servicios ya revisados.
+ *   null           → sin restricción (todos los servicios).
+ *   [101, 202, …]  → solo esos servicios se suspenden o reactivan solos;
+ *                    los demás quedan para hacerse a mano.
+ * Llenar esta lista ANTES de activar el modo real (UBB_GREZZ_REAL=1).
+ *
+ * Freno: en modo real, null NO significa todos. Si la lista sigue en null,
+ * ningún servicio se corta ni se reactiva solo, salvo que el proceso se
+ * ejecute además con UBB_GREZZ_TODOS=1. En simulación, null = todos.
+ */
+const UBB_SERVICIOS_PILOTO = null;
+
+function servicioEnPiloto(int $idServicio): bool
+{
+    if (UBB_SERVICIOS_PILOTO === null) {
+        return GREZZ_SIMULAR || getenv('UBB_GREZZ_TODOS') === '1';
+    }
+
+    return in_array($idServicio, UBB_SERVICIOS_PILOTO, true);
+}
+
+/**
+ * Días en que se puede cortar (acordado con Grezz el 01/12/2026): solo de
+ * lunes a viernes y sin días festivos, porque el cliente que paga en fin de
+ * semana o festivo no tiene quién lo atienda. Las reactivaciones no tienen
+ * esta restricción.
+ *
+ * Festivos: los de descanso obligatorio de la Ley Federal del Trabajo
+ * (art. 74) y los que se agreguen en UBB_DIAS_SIN_CORTE
+ * (AAAA-MM-DD separados por comas, por ejemplo "2026-12-12,2026-12-24").
+ *
+ * @return string|null null si se puede cortar; si no, el motivo.
+ */
+function motivoDiaSinCortes(DateTimeImmutable $dia): ?string
+{
+    if ((int)$dia->format('N') >= 6) {
+        return 'fin de semana';
+    }
+
+    $anio = (int)$dia->format('Y');
+    $lunes = fn(string $orden, string $mes) => (new DateTimeImmutable("$orden monday of $mes $anio"))->format('Y-m-d');
+
+    $festivos = [
+        "$anio-01-01" => 'Año Nuevo',
+        $lunes('first', 'february') => 'Día de la Constitución',
+        $lunes('third', 'march') => 'Natalicio de Benito Juárez',
+        "$anio-05-01" => 'Día del Trabajo',
+        "$anio-09-16" => 'Día de la Independencia',
+        $lunes('third', 'november') => 'Día de la Revolución',
+        "$anio-12-25" => 'Navidad',
+    ];
+
+    // 1 de octubre, cada seis años, transmisión del Poder Ejecutivo (2030, 2036…).
+    if ($anio >= 2030 && ($anio - 2030) % 6 === 0) {
+        $festivos["$anio-10-01"] = 'Transmisión del Poder Ejecutivo';
+    }
+
+    foreach (explode(',', (string)getenv('UBB_DIAS_SIN_CORTE')) as $extra) {
+        $extra = trim($extra);
+        if ($extra !== '') {
+            $festivos[$extra] = 'día sin cortes (UBB_DIAS_SIN_CORTE)';
+        }
+    }
+
+    $hoy = $dia->format('Y-m-d');
+
+    return isset($festivos[$hoy]) ? "festivo: {$festivos[$hoy]}" : null;
+}
+
+/**
+ * Quién suspendió el servicio según Grezz: PANEL, PAGOS, UISP o null.
+ * Lo suspendido desde el panel de RADIUS (por ejemplo, equipos pendientes de
+ * asignar) no se reactiva por la API: lo reactivan allá después de revisar
+ * el módem (Grezz responde NO_APLICADO).
+ */
+function suspendidoPorGrezz(?array $servicioGrezz): ?string
+{
+    $valor = strtoupper(trim((string)($servicioGrezz['suspendido_por'] ?? '')));
+
+    return $valor !== '' ? $valor : null;
+}
+
+/**
+ * Tipos de servicio que la automatización puede suspender o reactivar.
+ * PPPoE se habilitó el 01/12/2026, después de la prueba real con Grezz en
+ * su servicio de prueba PPPoE (corte, reactivación y aviso a Telegram).
+ */
+const UBB_TIPOS_AUTOMATICOS = ['DHCP', 'PPPOE'];
+
+/**
+ * Tipo del servicio según Grezz (DHCP, PPPOE) o null si no lo reporta.
+ */
+function tipoServicioGrezz(array $servicioGrezz): ?string
+{
+    $tipo = strtoupper(trim((string)($servicioGrezz['tipo'] ?? '')));
+
+    return $tipo !== '' ? $tipo : null;
+}
+
+function tipoGestionableAutomaticamente(?string $tipo): bool
+{
+    return $tipo !== null && in_array($tipo, UBB_TIPOS_AUTOMATICOS, true);
+}
+
+/**
+ * Datos del servicio según Grezz (estado_actual, tipo, ip, mac, ...) o null
  * si no se pudo consultar.
  */
-function estadoServicioEnGrezz(int $idServicio): ?string
+function datosServicioEnGrezz(int $idServicio): ?array
 {
     try {
         $resultado = consultarServicioGrezz($idServicio);
@@ -42,7 +149,17 @@ function estadoServicioEnGrezz(int $idServicio): ?string
     $datos = $resultado['respuesta'] ?? [];
     // La respuesta puede venir directa o dentro de "servicio" / "data".
     $servicio = $datos['servicio'] ?? $datos['data'] ?? $datos;
-    $estado = $servicio['estado_actual'] ?? null;
+
+    return is_array($servicio) ? $servicio : null;
+}
+
+/**
+ * Estado actual del servicio según Grezz (ACTIVO, SUSPENDIDO, ...) o null
+ * si no se pudo consultar.
+ */
+function estadoServicioEnGrezz(int $idServicio): ?string
+{
+    $estado = datosServicioEnGrezz($idServicio)['estado_actual'] ?? null;
 
     return is_string($estado) ? strtoupper($estado) : null;
 }
@@ -137,8 +254,8 @@ function redCoincideConPlataforma(array $servicioGrezz, array $huellasServicio):
  * Si Grezz no pudo resolver un servicio, el valor es "ERROR_<código>"
  * (por ejemplo ERROR_SIN_RELACION).
  *
- * Nota: por ahora la API de Grezz solo expone servicios DHCP con equipo
- * relacionado; los servicios PPPoE todavía no aparecen.
+ * Incluye servicios DHCP y PPPoE (campo "tipo"); los que Grezz no relaciona
+ * con un equipo llegan sin estado y con error SIN_RELACION.
  *
  * Devuelve null si Grezz no respondió correctamente.
  */
@@ -197,6 +314,31 @@ function solicitarCambioServicio(
             'registrada' => false,
             'estado' => null,
             'mensaje' => "Servicio $idServicio protegido: no se modifica hasta su validación.",
+            'id_solicitud' => null,
+        ];
+    }
+
+    if (!servicioEnPiloto($idServicio)) {
+        return [
+            'accion' => $accion,
+            'registrada' => false,
+            'estado' => null,
+            'mensaje' => "Servicio $idServicio fuera del grupo piloto: hacer $accion a mano.",
+            'id_solicitud' => null,
+        ];
+    }
+
+    // Lo que se cortó desde el panel de RADIUS no se reactiva por la API.
+    // Si Grezz no responde, se envía igual: en ese caso responde NO_APLICADO.
+    if ($accion === 'REACTIVAR'
+        && suspendidoPorGrezz(datosServicioEnGrezz($idServicio)) === 'PANEL'
+    ) {
+        return [
+            'accion' => $accion,
+            'registrada' => false,
+            'estado' => null,
+            'mensaje' => "Servicio $idServicio suspendido desde el panel de RADIUS: "
+                . 'lo reactivan allá después de revisar el módem.',
             'id_solicitud' => null,
         ];
     }

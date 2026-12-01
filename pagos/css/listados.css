@@ -1,0 +1,793 @@
+/* =========================================================
+   LISTADOS: Historial, Adeudos y demás páginas con filtros y tabla
+   Se apoya en tablero.css (.cc, .cc-cabecera, .cc-kpi, .cc-panel)
+   para verse igual que el Centro de control.
+========================================================= */
+
+/* ---------- Filtros ---------- */
+
+.hist-filtros {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 14px;
+    padding: 16px 18px;
+    margin-bottom: 18px;
+}
+
+.hist-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 170px;
+}
+
+.hist-campo > span {
+    color: var(--cc-texto-suave);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    text-transform: uppercase;
+}
+
+.hist-campo select {
+    height: 42px;
+    padding: 0 36px 0 13px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 11px;
+    background:
+        #fff
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239a5aa6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+        no-repeat right 13px center;
+    color: var(--cc-texto);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.hist-campo select:hover {
+    border-color: #d9bde0;
+}
+
+.hist-campo select:focus,
+.hist-buscador:focus-within {
+    outline: none;
+    border-color: var(--cc-morado-medio);
+    box-shadow: 0 0 0 3px rgba(154, 90, 166, .15);
+}
+
+.hist-buscador {
+    display: flex;
+    align-items: center;
+    flex: 1 1 300px;
+    height: 42px;
+    margin-left: auto;
+    padding-left: 13px;
+    overflow: hidden;
+    border: 1px solid var(--cc-borde);
+    border-radius: 11px;
+    background: #fff;
+    transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.hist-buscador svg {
+    flex: 0 0 17px;
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: var(--cc-morado-medio);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.hist-buscador input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: var(--cc-texto);
+    font: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+.hist-buscador input::placeholder {
+    color: #a596a9;
+}
+
+.hist-buscador button {
+    height: 100%;
+    padding: 0 20px;
+    border: 0;
+    background: linear-gradient(135deg, #a96db5, #8a4a98);
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter .15s ease;
+}
+
+.hist-buscador button:hover {
+    filter: brightness(1.07);
+}
+
+/* Filtros activos y botón para limpiarlos */
+.hist-activos {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    flex-basis: 100%;
+    padding-top: 12px;
+    border-top: 1px dashed var(--cc-borde);
+}
+
+.hist-activos-texto {
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+}
+
+.hist-activos-etiqueta {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--cc-morado-suave);
+    color: var(--cc-morado);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.hist-limpiar {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: auto;
+    padding: 6px 12px;
+    border: 1px solid #e7c9cf;
+    border-radius: 9px;
+    background: #fff;
+    color: #b42343;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background .15s ease;
+}
+
+.hist-limpiar:hover {
+    background: #fdf0f2;
+}
+
+.hist-limpiar svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+
+/* Mientras se busca, las tarjetas y la tabla se atenúan un poco */
+.hist-kpis,
+.hist-tabla {
+    transition: opacity .15s ease;
+}
+
+.hist-cargando .hist-kpis,
+.hist-cargando .hist-tabla {
+    opacity: .55;
+}
+
+/* ---------- Indicadores ---------- */
+
+.hist-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-bottom: 18px;
+}
+
+.hist .cc-kpi:hover {
+    transform: none;
+}
+
+.hist-kpi--confirmados {
+    --cc-acento: #3d5aa8;
+    --cc-acento-fondo: #eef2fc;
+    --cc-acento-borde: #d6e0f6;
+    border-color: var(--cc-acento-borde);
+    background: linear-gradient(160deg, var(--cc-acento-fondo) 0%, var(--cc-acento-fondo) 60%, #ffffff 140%);
+}
+
+/* ---------- Tabla ---------- */
+
+.hist-tabla {
+    overflow: hidden;
+}
+
+.hist-tabla-scroll {
+    overflow-x: auto;
+}
+
+.hist-tabla table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+}
+
+.hist-tabla thead th {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--cc-borde);
+    background: var(--cc-morado-suave);
+    color: var(--cc-morado);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.hist-tabla tbody td {
+    padding: 14px 16px;
+    border-bottom: 1px solid #f3eaf5;
+    color: var(--cc-texto);
+    font-size: 13.5px;
+    vertical-align: middle;
+}
+
+.hist-tabla tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.hist-tabla tbody tr:hover {
+    background: #fcf8fd;
+}
+
+.hist-tabla .hist-num {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.hist-fuerte {
+    font-weight: 700;
+}
+
+.hist-suave {
+    color: var(--cc-texto-suave);
+}
+
+.hist-cliente strong {
+    display: block;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.hist-cliente span {
+    display: block;
+    margin-top: 2px;
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.hist-fecha {
+    white-space: nowrap;
+}
+
+.hist-fecha span {
+    display: block;
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.hist-servicio {
+    white-space: nowrap;
+}
+
+.hist-referencia {
+    white-space: nowrap;
+    color: var(--cc-texto-suave);
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 12.5px;
+}
+
+.hist-vacio {
+    padding: 36px 16px !important;
+    color: var(--cc-texto-suave) !important;
+    text-align: center;
+}
+
+/* ---------- Píldoras ---------- */
+
+.hist-pildora {
+    display: inline-block;
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--cc-inactivo-fondo);
+    color: var(--cc-inactivo);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .3px;
+    white-space: nowrap;
+}
+
+.hist-pildora--metodo {
+    background: var(--cc-morado-suave);
+    color: var(--cc-morado);
+}
+
+.hist-estado-pagado { background: var(--cc-ok-fondo); color: var(--cc-ok); }
+.hist-estado-pendiente { background: var(--cc-atencion-fondo); color: var(--cc-atencion); }
+.hist-estado-cancelado { background: var(--cc-error-fondo); color: var(--cc-error); }
+
+/* ---------- Acciones ---------- */
+
+.hist-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.hist-boton {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 6px 10px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--cc-morado);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.hist-boton:hover {
+    border-color: #dcc0e2;
+    background: var(--cc-morado-suave);
+}
+
+.hist-boton svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.hist-boton--principal {
+    border-color: transparent;
+    background: linear-gradient(135deg, #a96db5, #8a4a98);
+    color: #fff;
+}
+
+.hist-boton--principal:hover {
+    border-color: transparent;
+    background: linear-gradient(135deg, #b47cbf, #96549f);
+}
+
+/* ---------- Pantallas chicas ---------- */
+
+@media (max-width: 900px) {
+    .hist-kpis { grid-template-columns: minmax(0, 1fr); }
+    .hist-campo { flex: 1 1 140px; min-width: 0; }
+    .hist-buscador { flex-basis: 100%; margin-left: 0; }
+}
+
+
+/* =========================================================
+   ADEUDOS (adeudos.php)
+========================================================= */
+
+.adeudos-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.adeudos-buscador {
+    flex: 1 1 100%;
+    margin-left: 0;
+}
+
+.adeudos-exportar {
+    align-self: flex-end;
+    height: 42px;
+    margin-left: auto;
+    padding: 0 14px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.adeudos-ayuda {
+    flex-basis: 100%;
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.adeudos .px-estado {
+    font-weight: 800;
+}
+
+.adeudos-pie {
+    padding: 13px 16px;
+    border-top: 1px solid var(--cc-borde);
+    background: #fcf8fd;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+}
+
+.adeudos-pie strong {
+    color: var(--cc-texto);
+}
+
+/* Tabla: más espacio para el nombre del cliente */
+
+.adeudos .adeudos-col-cliente {
+    min-width: 220px;
+}
+
+.adeudos td.adeudos-col-cliente strong {
+    font-size: 15px;
+}
+
+.adeudos .adeudos-col-servicio {
+    min-width: 170px;
+}
+
+.adeudos .hist-cliente .adeudos-ref {
+    margin-top: 4px;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+.adeudos-acciones {
+    flex-direction: column;
+    flex-wrap: nowrap;
+}
+
+.adeudos-acciones .hist-boton {
+    justify-content: center;
+}
+
+.adeudos .hist-acciones button.hist-boton {
+    cursor: pointer;
+    font-family: inherit;
+}
+
+/* ---------- Ventana "Detalles" ---------- */
+
+.adeudo-detalle {
+    width: min(860px, calc(100vw - 32px));
+    max-height: calc(100vh - 48px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--cc-borde);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(59, 44, 63, .22);
+    overflow: hidden;
+}
+
+.adeudo-detalle[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.adeudo-detalle::backdrop {
+    background: rgba(40, 24, 45, .45);
+}
+
+.adeudo-detalle-cabecera {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 20px 24px 16px;
+    border-bottom: 1px solid var(--cc-borde);
+    background: linear-gradient(160deg, var(--cc-morado-suave) 0%, #fff 100%);
+}
+
+.adeudo-detalle-etiqueta {
+    color: var(--cc-morado-medio);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .6px;
+    text-transform: uppercase;
+}
+
+.adeudo-detalle-cabecera h2 {
+    margin: 4px 0 2px;
+    color: var(--cc-texto);
+    font-size: 20px;
+}
+
+.adeudo-detalle-cabecera p {
+    margin: 0;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+}
+
+.adeudo-detalle-cerrar {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--cc-morado);
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.adeudo-detalle-cerrar:hover {
+    background: var(--cc-morado-suave);
+}
+
+.adeudo-detalle-cuerpo {
+    padding: 18px 24px;
+    overflow-y: auto;
+}
+
+.adeudo-detalle-resumen {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.adeudo-detalle-resumen > div {
+    padding: 12px 14px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 12px;
+    background: #fcf8fd;
+}
+
+.adeudo-detalle-resumen span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.adeudo-detalle-resumen strong {
+    color: var(--cc-texto);
+    font-size: 17px;
+}
+
+#adDetVencido {
+    color: var(--cc-error);
+}
+
+.adeudo-detalle-datos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 24px;
+    margin: 0 0 18px;
+}
+
+.adeudo-detalle-datos dt {
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.adeudo-detalle-datos dd {
+    margin: 2px 0 0;
+    color: var(--cc-texto);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.adeudo-detalle-ancho {
+    grid-column: 1 / -1;
+}
+
+.adeudo-detalle-cuerpo h3 {
+    margin: 0 0 8px;
+    color: var(--cc-morado);
+    font-size: 14px;
+}
+
+.adeudo-detalle-tabla {
+    width: 100%;
+    border: 1px solid var(--cc-borde);
+    border-radius: 12px;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+}
+
+.adeudo-detalle-tabla th {
+    padding: 10px 12px;
+    background: var(--cc-morado-suave);
+    color: var(--cc-morado);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .5px;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.adeudo-detalle-tabla td {
+    padding: 10px 12px;
+    border-top: 1px solid #f3eaf5;
+    color: var(--cc-texto);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.adeudo-detalle-tabla .hist-num {
+    text-align: right;
+}
+
+.adeudo-detalle .px-estado {
+    width: fit-content;
+}
+
+.adeudo-detalle .px-estado-futuro {
+    color: var(--cc-inactivo);
+    background: var(--cc-inactivo-fondo);
+}
+
+.adeudo-detalle-pie {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 14px 24px;
+    border-top: 1px solid var(--cc-borde);
+    background: #fcf8fd;
+}
+
+.adeudo-detalle-pie .hist-boton {
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    font-family: inherit;
+}
+
+.adeudo-detalle-pie .hist-boton[hidden] {
+    display: none;
+}
+
+@media (max-width: 1100px) {
+    .adeudos-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+    .adeudo-detalle-resumen,
+    .adeudo-detalle-datos { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 900px) {
+    .adeudos-kpis { grid-template-columns: minmax(0, 1fr); }
+    .adeudos-exportar { margin-left: 0; }
+}
+
+
+/* =========================================================
+   MENSUALIDADES (mensualidades.php)
+========================================================= */
+
+/* Selector de mes a la derecha de la cabecera */
+.mensualidades .cc-cabecera {
+    flex-wrap: nowrap;
+}
+
+.mensualidades .cc-cabecera-texto {
+    flex: 1 1 auto;
+}
+
+.mens-mes {
+    flex: 0 0 auto;
+}
+
+.mens-mes select {
+    min-width: 200px;
+}
+
+.mens-kpis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* La tarjeta "Sin mensualidad" lleva a la lista de abajo */
+.hist a.cc-kpi.mens-kpi-enlace:hover {
+    transform: translateY(-2px);
+}
+
+.hist .mens-col-cliente {
+    min-width: 220px;
+}
+
+.hist td.mens-col-cliente strong {
+    font-size: 15px;
+}
+
+.hist .hist-cliente .mens-ref {
+    margin-top: 4px;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+
+/* Servicios sin mensualidad */
+.mens-faltantes {
+    margin-top: 22px;
+}
+
+.mens-faltantes-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px 20px;
+    padding: 18px 20px;
+    border-bottom: 1px solid var(--cc-borde);
+}
+
+.cc .mens-faltantes-cabecera h2 {
+    margin: 0 0 4px;
+    color: var(--cc-texto);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.cc .mens-faltantes-cabecera p {
+    max-width: 820px;
+    margin: 0;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.mens-faltantes-cabecera .adeudos-exportar {
+    align-self: center;
+    margin-left: 0;
+}
+
+.mens-pista {
+    max-width: 340px;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+    line-height: 1.4;
+}
+
+@media (max-width: 1250px) {
+    .mens-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
+    .mens-kpis { grid-template-columns: minmax(0, 1fr); }
+    .mensualidades .cc-cabecera { flex-wrap: wrap; }
+}
+
+
+/* =========================================================
+   NOTIFICACIONES (notificaciones.php)
+========================================================= */
+
+.nt-error-panel {
+    padding: 22px;
+    color: var(--cc-error);
+    font-weight: 700;
+}
+
+.hist .hist-cliente .nt-sin-telefono {
+    color: #a34a08;
+    font-weight: 700;
+}
+
+.notificaciones .nt-estado {
+    font-weight: 800;
+}
+
+.notificaciones .nt-btn-copiar {
+    cursor: pointer;
+}

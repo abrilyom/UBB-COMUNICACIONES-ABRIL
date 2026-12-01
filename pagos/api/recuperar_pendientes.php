@@ -20,7 +20,10 @@ if (!isset($conexion) || !($conexion instanceof mysqli)) {
     exit("No se pudo establecer la conexión con UBB Pagos.\n");
 }
 
-// Solo recuperar solicitudes con al menos dos minutos de antigüedad.
+// Solo recuperar solicitudes con al menos dos minutos de antigüedad y menos
+// de 24 horas: después de eso dejan de reintentarse y quedan PENDIENTE para
+// que una persona las revise (salen en Cortes y reactivaciones y en el
+// tablero). Siempre con el mismo solicitud_id, así Grezz no las repite.
 $limiteFecha = (new DateTimeImmutable('-2 minutes'))
     ->format('Y-m-d H:i:s');
 
@@ -35,6 +38,7 @@ $stmt = $conexion->prepare("
     FROM solicitudes_estado_servicio
     WHERE estado = 'PENDIENTE'
       AND fecha_solicitud <= ?
+      AND fecha_solicitud >= NOW() - INTERVAL 24 HOUR
     ORDER BY fecha_solicitud ASC
     LIMIT 20
 ");

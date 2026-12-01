@@ -1,7 +1,9 @@
 <?php
+require_once __DIR__ . "/includes/sesion.php";
 
 require_once "conexion.php";
 require_once __DIR__ . "/../vendor/autoload.php";
+require_once __DIR__ . "/includes/ticket_pago.php";
 
 /* Búsqueda de solo lectura de clientes y servicios remotos. */
 if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["buscar_clientes"])) {
@@ -380,6 +382,7 @@ function validarReferenciaUbb(int $idCliente, int $idServicio): bool
     }
 }
 
+
 $mensaje = "";
 $error = "";
 $enlace_comprobante = "";
@@ -388,8 +391,101 @@ $folio_pago = "";
 $monto_registrado = 0;
 $fecha_registrada = "";
 $metodo_registrado = "";
+$estadoPago = "";
+
+/*
+ * Pagos duplicados: cada formulario lleva una ficha de un solo uso
+ * (pagos.token_registro, índice único). Si el navegador reenvía el mismo
+ * formulario (recargar, doble clic), no se registra otra vez: se muestra el
+ * pago ya guardado. Después de guardar se redirige a ?registrado=<id_pago>,
+ * así recargar la confirmación ya no reenvía nada.
+ * Si todavía no se aplica la migración 2026-12-07, todo funciona como antes.
+ */
+$usaTokenRegistro = false;
+$usaRegistradoEn = false;
+try {
+    $usaTokenRegistro = $conexion->query("SHOW COLUMNS FROM pagos LIKE 'token_registro'")->num_rows > 0;
+    // Migración 2026-12-08: hora de registro, para avisar de pagos iguales en 10 minutos.
+    $usaRegistradoEn = $conexion->query("SHOW COLUMNS FROM pagos LIKE 'registrado_en'")->num_rows > 0;
+} catch (Throwable $e) {
+    error_log("Registrar pago: no se pudo revisar token_registro/registrado_en: " . $e->getMessage());
+}
+
+/** Pago igual al que se intenta guardar, registrado aquí en los últimos 10 minutos. */
+$pagoParecido = null;
+
+/** Datos de un pago ya guardado, para mostrar su confirmación. */
+function cargarPagoRegistrado(int $idPago): ?array
+{
+    global $conexion;
+
+    $stmt = $conexion->prepare("
+        SELECT id_pago, monto, fecha_pago, metodo_pago, estado_pago, comprobante
+        FROM pagos WHERE id_pago = ?
+    ");
+    $stmt->bind_param("i", $idPago);
+    $stmt->execute();
+    $pago = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    return $pago ?: null;
+}
+
+/** Pago que ya usó esta ficha, si existe. */
+function pagoConToken(string $token): ?int
+{
+    global $conexion;
+
+    $stmt = $conexion->prepare("SELECT id_pago FROM pagos WHERE token_registro = ? LIMIT 1");
+    $stmt->bind_param("s", $token);
+    $stmt->execute();
+    $fila = $stmt->get_result()->fetch_row();
+    $stmt->close();
+
+    return $fila ? (int)$fila[0] : null;
+}
+
+/** Redirige a la confirmación de un pago (evita reenviar el formulario al recargar). */
+function irAConfirmacion(int $idPago, string $aviso = ""): void
+{
+    header("Location: registrar.php?registrado=" . $idPago . ($aviso !== "" ? "&aviso=" . urlencode($aviso) : ""), true, 303);
+    exit;
+}
+
+// Confirmación después de guardar (o de un reenvío detectado).
+if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["registrado"])) {
+    $pagoRegistrado = cargarPagoRegistrado((int)$_GET["registrado"]);
+
+    if ($pagoRegistrado) {
+        $id_pago = (int)$pagoRegistrado["id_pago"];
+        $folio_pago = "PAG-" . str_pad((string)$id_pago, 6, "0", STR_PAD_LEFT);
+        $monto_registrado = $pagoRegistrado["monto"];
+        $fecha_registrada = (string)$pagoRegistrado["fecha_pago"];
+        $metodo_registrado = (string)$pagoRegistrado["metodo_pago"];
+        $estadoPago = (string)$pagoRegistrado["estado_pago"];
+        $enlace_comprobante = (string)($pagoRegistrado["comprobante"] ?? "");
+
+        $aviso = (string)($_GET["aviso"] ?? "");
+        if ($aviso === "duplicado") {
+            $error = "Este pago ya se había registrado ($folio_pago). No se volvió a guardar.";
+        } elseif ($aviso === "comprobante") {
+            $error = "El pago se guardó, pero no se pudo generar o guardar su comprobante PDF.";
+        }
+    }
+}
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+
+    $token_registro = (string)($_POST["token_registro"] ?? "");
+
+    if ($usaTokenRegistro) {
+        if (!preg_match('/^[a-f0-9]{32}$/', $token_registro)) {
+            $error = "El formulario expiró. Recarga la página y vuelve a capturar el pago.";
+        } elseif (($idRepetido = pagoConToken($token_registro)) !== null) {
+            // El mismo formulario ya registró un pago: no se guarda otra vez.
+            irAConfirmacion($idRepetido, "duplicado");
+        }
+    }
 
     $id_cliente = $_POST["id_cliente"] ?? "";
     $id_servicio = $_POST["id_servicio"] ?? "";
@@ -414,7 +510,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 && $erroresFecha["error_count"] === 0))
     );
 
-    if (!in_array($metodo_pago, $metodos_permitidos, true)) {
+    if ($error !== "") {
+        // La ficha del formulario no es válida: no se registra nada.
+
+    } elseif (!in_array($metodo_pago, $metodos_permitidos, true)) {
         $error = "Selecciona un método de pago válido.";
 
     } elseif ($id_cliente === "" || $montoTexto === "" || $fechaTexto === "") {
@@ -475,6 +574,41 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $id_pago = 0;
         $transaccionIniciada = false;
 
+        /*
+         * ¿Ya se registró aquí un pago igual en los últimos 10 minutos? Puede ser el
+         * mismo pago capturado dos veces (p. ej. el navegador volvió a cargar el
+         * formulario lleno). Se pide confirmar antes de guardarlo.
+         */
+        if ($usaRegistradoEn && ($_POST["confirmar_duplicado"] ?? "") !== "1") {
+            $stmtParecido = $conexion->prepare("
+                SELECT id_pago, TIMESTAMPDIFF(MINUTE, registrado_en, NOW()) AS minutos
+                FROM pagos
+                WHERE id_cliente = ?
+                  AND id_servicio <=> ?
+                  AND monto = ?
+                  AND metodo_pago = ?
+                  AND fecha_pago = ?
+                  AND estado_pago <> 'CANCELADO'
+                  AND registrado_en >= NOW() - INTERVAL 10 MINUTE
+                ORDER BY id_pago DESC
+                LIMIT 1
+            ");
+            $stmtParecido->bind_param("iisss", $id_cliente, $id_servicio, $monto, $metodo_pago, $fecha_pago);
+            $stmtParecido->execute();
+            $pagoParecido = $stmtParecido->get_result()->fetch_assoc() ?: null;
+            $stmtParecido->close();
+
+            if ($pagoParecido !== null) {
+                $folioParecido = "PAG-" . str_pad((string)$pagoParecido["id_pago"], 6, "0", STR_PAD_LEFT);
+                $minutos = (int)$pagoParecido["minutos"];
+                $error = "Ya registraste un pago igual "
+                    . ($minutos < 1 ? "hace menos de un minuto" : "hace $minutos " . ($minutos === 1 ? "minuto" : "minutos"))
+                    . " ($folioParecido): mismo cliente, servicio, monto, método y fecha. No se guardó. "
+                    . "Si de verdad es otro pago, confírmalo abajo.";
+            }
+        }
+
+        if ($pagoParecido === null) {
         try {
             if (!$conexion->begin_transaction()) {
                 throw new RuntimeException("No fue posible iniciar el registro del pago.");
@@ -482,6 +616,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $transaccionIniciada = true;
             $saldo_centavos = 0;
+            $periodo_obligacion = "";
+            $concepto_obligacion = "";
+
+            /*
+             * Factura de la plataforma (servicios con factura_en_plataforma = 1).
+             * La plataforma de facturación liga el pago a su factura por pagos.id_factura.
+             */
+            $id_factura = null;
 
             /*
              * Validar y bloquear la mensualidad seleccionada.
@@ -501,8 +643,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $sqlObligacion = "
                     SELECT
                         o.id_obligacion,
+                        o.periodo,
+                        o.concepto,
                         o.monto,
                         o.estado,
+                        o.id_factura,
+                        o.referencia_cobro,
                         COALESCE((
                             SELECT SUM(a.monto_aplicado)
                             FROM pagos_obligaciones a
@@ -550,6 +696,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     || $filaObligacion["estado"] !== "PENDIENTE"
                 ) {
                     throw new DomainException("La mensualidad no existe o ya no está pendiente.");
+                }
+
+                // Para el ticket: qué periodo se está pagando.
+                $periodo_obligacion = (string)($filaObligacion["periodo"] ?? "");
+                $concepto_obligacion = (string)($filaObligacion["concepto"] ?? "");
+
+                // Mensualidad que viene de una factura de la plataforma: el pago se liga a esa factura.
+                if ($filaObligacion["id_factura"] !== null) {
+                    $id_factura = (int)$filaObligacion["id_factura"];
+                }
+
+                // Si no se capturó referencia (p. ej. en efectivo), el pago y el ticket llevan la
+                // de la mensualidad (UBBC…S…M<fecha>; las de factura anteriores a 2026-11-30
+                // tienen el folio FAC-…).
+                if ($referencia === "") {
+                    $referencia = trim((string)($filaObligacion["referencia_cobro"] ?? ""));
                 }
 
                 /*
@@ -633,6 +795,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 true
             ) ? "PENDIENTE" : "PAGADO";
 
+            // La ficha del formulario se guarda con el pago: el índice único
+            // impide que el mismo formulario registre dos pagos.
+            $tokenGuardar = $usaTokenRegistro ? $token_registro : null;
+
             $sqlPago = "
                 INSERT INTO pagos
                     (
@@ -643,9 +809,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         metodo_pago,
                         referencia,
                         observaciones,
-                        estado_pago
+                        estado_pago,
+                        id_factura"
+                . ($usaTokenRegistro ? ", token_registro" : "")
+                . ($usaRegistradoEn ? ", registrado_en" : "") . "
                     )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?"
+                . ($usaTokenRegistro ? ", ?" : "")
+                . ($usaRegistradoEn ? ", NOW()" : "") . ")
             ";
 
             $stmtPago = $conexion->prepare($sqlPago);
@@ -654,8 +825,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 throw new RuntimeException("No se pudo preparar el registro del pago.");
             }
 
-            $stmtPago->bind_param(
-                "iissssss",
+            $parametrosPago = [
                 $id_cliente,
                 $id_servicio,
                 $monto,
@@ -663,11 +833,26 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $metodo_pago,
                 $referencia,
                 $observaciones,
-                $estadoPago
-            );
+                $estadoPago,
+                $id_factura
+            ];
+            $tiposPago = "iissssssi";
+
+            if ($usaTokenRegistro) {
+                $parametrosPago[] = $tokenGuardar;
+                $tiposPago .= "s";
+            }
+
+            $stmtPago->bind_param($tiposPago, ...$parametrosPago);
 
             if (!$stmtPago->execute()) {
+                $errnoPago = $stmtPago->errno;
                 $stmtPago->close();
+
+                if ($errnoPago === 1062) {
+                    // Ficha repetida: el mismo formulario ya registró este pago.
+                    throw new mysqli_sql_exception("Ficha de registro repetida.", 1062);
+                }
                 throw new RuntimeException("No se pudo registrar el pago.");
             }
 
@@ -676,6 +861,40 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             if ($id_pago <= 0) {
                 throw new RuntimeException("No se obtuvo el identificador del pago.");
+            }
+
+            /*
+             * Quién registró el pago (sesión de la plataforma). Si todavía no se
+             * aplicó la migración 2026-12-06_pagos_registrado_por.sql, o no hay
+             * sesión, el pago se registra igual sin este dato.
+             */
+            $usuarioRegistro = usuarioSesion();
+
+            if ($usuarioRegistro !== null) {
+                try {
+                    $columnasRegistro = $conexion->query(
+                        "SHOW COLUMNS FROM pagos LIKE 'registrado_por'"
+                    );
+
+                    if ($columnasRegistro && $columnasRegistro->num_rows > 0) {
+                        $idUsuarioRegistro = (int)$usuarioRegistro["id_usuario"];
+                        $textoRegistro = textoUsuarioSesion();
+
+                        $stmtRegistro = $conexion->prepare(
+                            "UPDATE pagos
+                             SET id_usuario_registro = ?, registrado_por = ?
+                             WHERE id_pago = ?"
+                        );
+
+                        if ($stmtRegistro) {
+                            $stmtRegistro->bind_param("isi", $idUsuarioRegistro, $textoRegistro, $id_pago);
+                            $stmtRegistro->execute();
+                            $stmtRegistro->close();
+                        }
+                    }
+                } catch (Throwable $errorRegistro) {
+                    error_log("No se guardó quién registró el pago: " . $errorRegistro->getMessage());
+                }
             }
 
             /*
@@ -767,12 +986,23 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $id_pago = 0;
             $registro_ok = false;
 
+            // Doble envío casi simultáneo: el otro ya guardó el pago con esta ficha.
+            if (
+                $usaTokenRegistro
+                && $e instanceof mysqli_sql_exception
+                && $e->getCode() === 1062
+                && ($idRepetido = pagoConToken($token_registro)) !== null
+            ) {
+                irAConfirmacion($idRepetido, "duplicado");
+            }
+
             if ($e instanceof DomainException) {
                 $error = $e->getMessage();
             } else {
                 $error = "No fue posible registrar el pago. Verifica los datos e intenta nuevamente.";
             }
         }
+        } // Fin: solo se registra si no hay un pago igual reciente (o se confirmó).
 
         if ($registro_ok) {
 
@@ -803,342 +1033,34 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         );
                     }
 
-                    $folio = $folio_pago;
+                    $datosTicket = obtenerDatosTicket($id_cliente, $id_servicio, $conexion);
 
-                    $cliente_pdf = htmlspecialchars(
-                        (string)$id_cliente,
-                        ENT_QUOTES,
-                        "UTF-8"
-                    );
+                    $html = construirHtmlTicket([
+                        "folio" => $folio_pago,
+                        "estado_pago" => $estadoPago,
+                        "id_cliente" => $id_cliente,
+                        "id_servicio" => $id_servicio,
+                        "nombre" => $datosTicket["nombre"],
+                        "codigo_cliente" => $datosTicket["codigo_cliente"],
+                        "codigo_servicio" => $datosTicket["codigo_servicio"],
+                        "paquete" => $datosTicket["paquete"],
+                        "tecnologia" => $datosTicket["tecnologia"],
+                        "periodo" => $periodo_obligacion,
+                        "concepto" => $concepto_obligacion,
+                        // Lo que queda por pagar de la mensualidad después de este pago.
+                        "saldo_restante_centavos" => $periodo_obligacion !== ""
+                            ? $saldo_centavos - $monto_centavos
+                            : 0,
+                        "monto" => $monto,
+                        "referencia" => $referencia,
+                        "referencia_ubb" => $datosTicket["referencia_ubb"],
+                        "metodo_pago" => $metodo_pago,
+                        "fecha_pago" => $fecha_pago,
+                        "ruta_logo" => __DIR__ . "/../assets/img/globo-ubb-transparente.png",
+                        "atendio" => textoUsuarioSesion(),
+                    ]);
 
-                    $servicio_texto = ($id_servicio === null)
-                        ? "No especificado"
-                        : "Servicio #" . $id_servicio;
-
-                    $servicio_pdf = htmlspecialchars(
-                        $servicio_texto,
-                        ENT_QUOTES,
-                        "UTF-8"
-                    );
-
-                    $referencia_pdf = htmlspecialchars(
-                        $referencia !== "" ? $referencia : "Sin referencia",
-                        ENT_QUOTES,
-                        "UTF-8"
-                    );
-
-                    $monto_pdf = number_format($monto, 2);
-
-                    $nombres_metodos_pdf = [
-                        "EFECTIVO" => "EFECTIVO",
-                        "TRANSFERENCIA" => "TRANSFERENCIA",
-                        "DEPOSITO" => "DEPOSITO",
-                        "TARJETA" => "TARJETA / TERMINAL"
-                    ];
-
-                    $metodo_pdf = htmlspecialchars(
-                        $nombres_metodos_pdf[$metodo_pago] ?? $metodo_pago,
-                        ENT_QUOTES,
-                        "UTF-8"
-                    );
-
-                    $fecha_pdf = date(
-                        "d/m/Y",
-                        strtotime($fecha_pago)
-                    );
-
-                    $ruta_logo_pdf = __DIR__ . "/../assets/img/globo-ubb-transparente.png";
-                    if (!is_file($ruta_logo_pdf)) {
-                        throw new RuntimeException("No se encontró el logo del comprobante.");
-                    }
-                    $logo_pdf = "data:image/png;base64," . base64_encode(
-                        file_get_contents($ruta_logo_pdf)
-                    );
-
-                    $html = '
-                    <!DOCTYPE html>
-                    <html lang="es">
-                    <head>
-                        <meta charset="UTF-8">
-                        <style>
-                        @page { margin: 4mm; }
-
-                        * { box-sizing: border-box; }
-
-                        body {
-                            font-family: DejaVu Sans, sans-serif;
-                            color: #20202a;
-                            font-size: 9px;
-                            background: #ffffff;
-                            line-height: 1.35;
-                        }
-
-                        .encabezado {
-                            background: #ffffff;
-                            color: #20202a;
-                            padding: 5px 1px 8px;
-                            border-bottom: 1px solid #333333;
-                        }
-
-                        .tabla-encabezado {
-                            width: 100%;
-                            border-collapse: collapse;
-                            margin: 0;
-                        }
-
-                        .tabla-encabezado td {
-                            border: 0;
-                            padding: 0;
-                            vertical-align: middle;
-                        }
-
-                        .tabla-encabezado .celda-logo {
-                            width: 57px;
-                            text-align: left;
-                            padding-right: 6px;
-                        }
-
-                        .logo-ticket {
-                            display: block;
-                            width: 51px;
-                            height: auto;
-                        }
-
-                        .tabla-encabezado .celda-marca {
-                            text-align: left;
-                        }
-
-                        .encabezado h1 {
-                            font-size: 12px;
-                            letter-spacing: 0.1px;
-                            margin: 0 0 3px;
-                        }
-
-                        .lema {
-                            font-size: 8px;
-                            color: #555555;
-                        }
-
-                        .subtitulo {
-                            font-size: 9px;
-                            font-weight: bold;
-                            margin-top: 7px;
-                        }
-
-                        .servicios {
-                            font-size: 8px;
-                            margin-top: 3px;
-                            color: #444444;
-                        }
-
-                        .contenido { padding: 5px 1px; }
-
-                        .datos-folio {
-                            width: 100%;
-                            border-collapse: collapse;
-                            margin: 5px 0 8px;
-                        }
-
-                        .datos-folio td {
-                            padding: 2px 0;
-                            border: 0;
-                            vertical-align: top;
-                        }
-
-                        .datos-folio td:first-child {
-                            width: 48%;
-                            color: #555555;
-                        }
-
-                        .seccion {
-                            font-size: 9px;
-                            font-weight: bold;
-                            margin: 9px 0 5px;
-                            padding-bottom: 3px;
-                            border-bottom: 1px solid #aaaaaa;
-                        }
-
-                        .dato {
-                            margin: 3px 0;
-                            overflow-wrap: break-word;
-                        }
-
-                        .dato strong { font-weight: bold; }
-
-                        .resumen {
-                            text-align: center;
-                            padding: 8px 3px;
-                            margin: 8px 0;
-                            border: 1px solid #bbbbbb;
-                        }
-
-                        .etiqueta-monto {
-                            font-size: 8px;
-                            font-weight: bold;
-                            color: #555555;
-                        }
-
-                        .monto {
-                            font-size: 20px;
-                            font-weight: bold;
-                            margin: 4px 0;
-                        }
-
-                        .estado {
-                            display: inline-block;
-                            border: 1px solid #333333;
-                            padding: 3px 8px;
-                            font-size: 8px;
-                            font-weight: bold;
-                        }
-
-                        .tabla-concepto {
-                            width: 100%;
-                            border-collapse: collapse;
-                            margin-top: 5px;
-                        }
-
-                        .tabla-concepto th {
-                            text-align: left;
-                            font-size: 8px;
-                            padding: 4px 2px;
-                            border-bottom: 1px solid #777777;
-                        }
-
-                        .tabla-concepto td {
-                            padding: 5px 2px;
-                            border-bottom: 1px solid #dddddd;
-                            vertical-align: top;
-                            overflow-wrap: break-word;
-                        }
-
-                        .importe {
-                            text-align: right;
-                            white-space: nowrap;
-                        }
-
-                        .detalle-pago {
-                            width: 100%;
-                            border-collapse: collapse;
-                        }
-
-                        .detalle-pago td {
-                            padding: 3px 1px;
-                            border: 0;
-                            vertical-align: top;
-                        }
-
-                        .detalle-pago td:first-child {
-                            width: 48%;
-                            color: #555555;
-                        }
-
-                        .confirmacion {
-                            border: 1px solid #555555;
-                            padding: 8px 3px;
-                            margin-top: 10px;
-                            text-align: center;
-                        }
-
-                        .confirmacion strong {
-                            display: block;
-                            font-size: 10px;
-                        }
-
-                        .pie {
-                            margin-top: 10px;
-                            padding-top: 7px;
-                            border-top: 1px solid #777777;
-                            text-align: center;
-                            color: #444444;
-                            font-size: 8px;
-                            line-height: 1.5;
-                        }
-                        </style>
-                    </head>
-                    <body>
-                        <div class="encabezado">
-                            <table class="tabla-encabezado">
-                                <tr>
-                                    <td class="celda-logo">
-                                        <img class="logo-ticket" src="' . $logo_pdf . '" alt="Logo UBB">
-                                    </td>
-                                    <td class="celda-marca">
-                                        <h1>UBB COMUNICACIONES</h1>
-                                        <div class="lema">UNIENDO TU MUNDO</div>
-                                        <div class="subtitulo">COMPROBANTE DE PAGO</div>
-                                        <div class="servicios">Internet · Telefonía · Conectividad</div>
-                                    </td>
-                                </tr>
-                            </table>
-                        </div>
-
-                        <div class="contenido">
-                            <table class="datos-folio">
-                                <tr>
-                                    <td>Folio de pago:</td>
-                                    <td><strong>' . $folio . '</strong></td>
-                                </tr>
-                                <tr>
-                                    <td>Fecha de pago:</td>
-                                    <td>' . $fecha_pdf . '</td>
-                                </tr>
-                            </table>
-
-                            <div class="seccion">DATOS DEL CLIENTE</div>
-                            <div class="dato">Identificador de cliente: <strong>#' . $cliente_pdf . '</strong></div>
-
-                            <div class="seccion">DATOS DEL SERVICIO</div>
-                            <div class="dato"><strong>' . $servicio_pdf . '</strong></div>
-
-                            <div class="seccion">CONCEPTO</div>
-                            <table class="tabla-concepto">
-                                <tr>
-                                    <th>DESCRIPCIÓN</th>
-                                    <th class="importe">TOTAL</th>
-                                </tr>
-                                <tr>
-                                    <td>Pago de servicio de internet</td>
-                                    <td class="importe">$' . $monto_pdf . ' MXN</td>
-                                </tr>
-                            </table>
-
-                            <div class="resumen">
-                                <div class="etiqueta-monto">' . ($estadoPago === "PENDIENTE" ? "IMPORTE REGISTRADO" : "IMPORTE RECIBIDO") . '</div>
-                                <div class="monto">$' . $monto_pdf . ' MXN</div>
-                                <span class="estado">' . ($estadoPago === "PENDIENTE" ? "PENDIENTE DE CONFIRMACIÓN" : "PAGO CONFIRMADO") . '</span>
-                            </div>
-
-                            <div class="seccion">DETALLE DEL PAGO</div>
-                            <table class="detalle-pago">
-                                <tr>
-                                    <td>Método de pago:</td>
-                                    <td><strong>' . $metodo_pdf . '</strong></td>
-                                </tr>
-                                <tr>
-                                    <td>Referencia:</td>
-                                    <td>' . $referencia_pdf . '</td>
-                                </tr>
-                            </table>
-
-                            <div class="confirmacion">
-                                <strong>' . ($estadoPago === "PENDIENTE" ? "PENDIENTE DE CONFIRMACIÓN BANCARIA" : "PAGO CONFIRMADO") . '</strong>
-                                ' . ($estadoPago === "PENDIENTE" ? "Este registro se confirmará cuando BBVA reporte la recepción del dinero." : "Gracias por tu preferencia") . '
-                            </div>
-
-                            <div class="pie">
-                                <strong>¡Seguimos conectándote!</strong><br>
-                                UBB Comunicaciones<br>
-                                Tu mejor conexión, siempre.
-                            </div>
-                        </div>
-                    </body>
-                    </html>';
-
-                    $dompdf = new \Dompdf\Dompdf();
-                    $dompdf->loadHtml($html, "UTF-8");
-                    $dompdf->setPaper([0, 0, 226.77, 700]);
-                    $dompdf->render();
+                    $pdf_ticket = generarPdfTicket($html);
 
                     $nombre_archivo = "comprobante_pago_"
                         . $id_pago . ".pdf";
@@ -1151,7 +1073,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                     $resultado_pdf = file_put_contents(
                         $ruta_absoluta,
-                        $dompdf->output()
+                        $pdf_ticket
                     );
 
                     if ($resultado_pdf === false) {
@@ -1201,6 +1123,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         . "generar o guardar su comprobante PDF.";
                 }
 
+                // Mostrar la confirmación con una petición GET: recargar ya no reenvía el pago.
+                irAConfirmacion($id_pago, $error !== "" ? "comprobante" : "");
+
         }
     }
 }
@@ -1217,7 +1142,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <title>Registrar pago - UBB Comunicaciones</title>
 
-    <link rel="stylesheet" href="css/pagos.css">
+    <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
+    <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
+    <link rel="stylesheet" href="css/registrar.css?v=<?php echo filemtime(__DIR__ . '/css/registrar.css'); ?>">
 
 </head>
 
@@ -1228,7 +1155,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     <?php require __DIR__ . "/includes/panel_lateral.php"; ?>
 
-<main class="contenedor registro-contenedor-tec">
+<main class="contenedor registro-contenedor-tec cc reg">
+
+    <header class="cc-cabecera">
+        <div class="cc-cabecera-texto">
+            <span class="cc-cabecera-icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+            </span>
+            <div>
+                <h1>Registrar pago</h1>
+                <p>Identifica al cliente, captura el pago y confirma el registro</p>
+            </div>
+        </div>
+        <span class="cc-pildora cc-pildora--ok"><span class="cc-punto"></span>Nuevo registro</span>
+    </header>
 
 
 
@@ -1319,19 +1259,30 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <?php endif; ?>
 
+        <?php if ($pagoParecido !== null): ?>
+            <?php // Confirmar que es otro pago: reenvía los mismos datos con una ficha nueva. ?>
+            <form method="POST" action="registrar.php" class="mensaje-error" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+                <?php foreach (["id_cliente", "id_servicio", "id_obligacion", "monto", "fecha", "referencia", "observaciones", "metodo_pago"] as $campo): ?>
+                    <input type="hidden" name="<?php echo $campo; ?>"
+                           value="<?php echo htmlspecialchars((string)($_POST[$campo] ?? ""), ENT_QUOTES, "UTF-8"); ?>">
+                <?php endforeach; ?>
+                <input type="hidden" name="token_registro" value="<?php echo bin2hex(random_bytes(16)); ?>">
+                <input type="hidden" name="confirmar_duplicado" value="1">
+                <span>¿Es un pago distinto (por ejemplo, otro mes)?</span>
+                <button type="submit" onclick="return confirm('¿Registrar este pago aunque sea igual al que se guardó hace unos minutos?');">
+                    Sí, es otro pago: guardarlo
+                </button>
+                <a href="registrar.php">No, cancelar</a>
+            </form>
+        <?php endif; ?>
+
 
         <section class="tarjeta-formulario registro-ui" id="formularioRegistro">
 
-    <div class="registro-ui__intro registro-ui__intro-redisenado">
-        <div>
-            <span class="registro-ui__eyebrow">UBB COMUNICACIONES · GESTIÓN DE COBROS</span>
-            <h3>Registrar pago</h3>
-            <p>Identifica al cliente, captura el pago y confirma el registro.</p>
-        </div>
-        <span class="registro-ui__estado"><span></span> Nuevo registro</span>
-    </div>
+    <form class="formulario registro-ui__form" method="POST" action="registrar.php">
 
-    <form class="formulario registro-ui__form" method="POST">
+        <?php // Ficha de un solo uso: evita registrar dos veces el mismo pago. ?>
+        <input type="hidden" name="token_registro" value="<?php echo bin2hex(random_bytes(16)); ?>">
 
         <div class="registro-ui__pasos">
             <div class="registro-ui__paso registro-ui__paso-activo">

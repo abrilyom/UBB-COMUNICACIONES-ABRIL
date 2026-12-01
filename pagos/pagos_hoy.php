@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . "/includes/sesion.php";
 
 require_once "conexion.php";
 
@@ -20,6 +21,7 @@ $sql = "SELECT
         FROM pagos
         WHERE DATE(fecha_pago) = ?
         AND estado_pago = 'PAGADO'
+        AND metodo_pago <> 'CORTESIA'
         ORDER BY fecha_pago DESC";
 
 $stmt = $conexion->prepare($sql);
@@ -37,7 +39,8 @@ $sql_total = "SELECT
                 COALESCE(SUM(monto), 0) AS total
               FROM pagos
               WHERE DATE(fecha_pago) = ?
-              AND estado_pago = 'PAGADO'";
+              AND estado_pago = 'PAGADO'
+              AND metodo_pago <> 'CORTESIA'";
 
 $stmt_total = $conexion->prepare($sql_total);
 $stmt_total->bind_param("s", $hoy);
@@ -77,8 +80,8 @@ $fecha_hoy_texto =
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Pagos realizados hoy - UBB Comunicaciones</title>
-    <link rel="stylesheet" href="css/pagos.css">
-    <link rel="stylesheet" href="css/pagos-hoy.css">
+    <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
+    <link rel="stylesheet" href="css/pagos-hoy.css?v=<?php echo filemtime(__DIR__ . '/css/pagos-hoy.css'); ?>">
 
     
 

@@ -4,6 +4,12 @@
  * SOLO LECTURA. No inserta ni modifica registros.
  */
 
+// Solo se ejecuta desde la terminal (docker exec ... php ...), nunca desde el navegador.
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit("Acceso no permitido.\n");
+}
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 require_once __DIR__ . '/../conexion.php';
@@ -61,6 +67,10 @@ try {
     $r = $plataforma->query("
         SELECT id_servicio, id_cliente, fecha_instalacion, paquete_referencia, estado
         FROM servicios
+        -- Los que se facturan en la plataforma toman su mensualidad de la factura
+        -- (scripts/sincronizar_facturas_plataforma.php), no del precio del plan.
+        WHERE COALESCE(factura_en_plataforma, 0) = 0
+          AND COALESCE(sin_cobro, 0) = 0  -- servicios sin cobro (clientes especiales): no generan mensualidad
     ");
 
     while ($f = $r->fetch_assoc()) {

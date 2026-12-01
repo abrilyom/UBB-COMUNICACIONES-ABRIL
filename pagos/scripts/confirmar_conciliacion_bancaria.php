@@ -170,6 +170,13 @@ try {
     /*
      * 3. Bloquear la obligación mensual.
      */
+    // id_factura (migración 2026-12-03): mensualidad creada desde una factura de la plataforma.
+    $columnasFactura = (int)$conexion->query("
+        SELECT COUNT(*) FROM information_schema.columns
+        WHERE table_schema = DATABASE() AND column_name = 'id_factura'
+          AND table_name IN ('obligaciones_pago', 'pagos')
+    ")->fetch_row()[0] === 2;
+
     $stmt = $conexion->prepare("
         SELECT
             id_obligacion,
@@ -179,7 +186,7 @@ try {
             fecha_vencimiento,
             monto,
             estado,
-            referencia_cobro
+            referencia_cobro" . ($columnasFactura ? ",\n            id_factura" : "") . "
         FROM obligaciones_pago
         WHERE referencia_cobro = ?
         FOR UPDATE
@@ -447,6 +454,17 @@ try {
         "Referencia mensual: $referencia. " .
         "Banco: " . ($movimiento['banco'] ?? 'No especificado');
 
+    // Mensualidad de una factura de la plataforma: el pago lleva su id_factura para que
+    // la plataforma de Jamileth marque la factura como pagada.
+    $idFactura = ($columnasFactura && isset($obligacion['id_factura'])) ? (int)$obligacion['id_factura'] : null;
+
+    if ($reutilizarPagoPendiente && $idFactura !== null) {
+        $stmt = $conexion->prepare("UPDATE pagos SET id_factura = COALESCE(id_factura, ?) WHERE id_pago = ?");
+        $stmt->bind_param('ii', $idFactura, $idPagoPendiente);
+        $stmt->execute();
+        $stmt->close();
+    }
+
     if ($reutilizarPagoPendiente) {
         $idPago = $idPagoPendiente;
 
@@ -493,12 +511,11 @@ try {
                 metodo_pago,
                 referencia,
                 estado_pago,
-                observaciones
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                observaciones" . ($columnasFactura ? ",\n                id_factura" : "") . "
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?" . ($columnasFactura ? ", ?" : "") . ")
         ");
 
-        $stmt->bind_param(
-            'iidsssss',
+        $parametros = [
             $idCliente,
             $idServicio,
             $monto,
@@ -507,7 +524,15 @@ try {
             $referencia,
             $estadoPago,
             $observaciones
-        );
+        ];
+        $tipos = 'iidsssss';
+
+        if ($columnasFactura) {
+            $parametros[] = $idFactura;
+            $tipos .= 'i';
+        }
+
+        $stmt->bind_param($tipos, ...$parametros);
 
         $stmt->execute();
         $idPago = $conexion->insert_id;

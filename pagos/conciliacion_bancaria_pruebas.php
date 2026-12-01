@@ -1,6 +1,13 @@
 <?php
 declare(strict_types=1);
 
+// Pagina de pruebas: solo se muestra si el contenedor corre con
+// UBB_PAGOS_ENTORNO=pruebas. En produccion responde "no disponible".
+if (getenv('UBB_PAGOS_ENTORNO') !== 'pruebas') {
+    http_response_code(404);
+    exit('Página no disponible.');
+}
+
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 try {
@@ -265,7 +272,7 @@ $auditoria = $conexion->query("
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Conciliación bancaria - Pruebas UBB</title>
-<link rel="stylesheet" href="css/pagos.css">
+<link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
 <style>
 .pruebas-banner {
     padding: 13px 17px;
@@ -285,37 +292,37 @@ $auditoria = $conexion->query("
 }
 .conc-card {
     background:#fff;
-    border:1px solid #ece8f3;
+    border:1px solid #f1e9f2;
     border-radius:14px;
     padding:18px;
-    box-shadow:0 3px 12px rgba(40,20,70,.04);
+    box-shadow:0 3px 12px rgba(89,34,100,.04);
 }
 .conc-card span { display:block;color:#77718b;font-size:13px; }
 .conc-card strong {
-    display:block;color:#39205f;font-size:26px;margin-top:8px;
+    display:block;color:#63336d;font-size:26px;margin-top:8px;
 }
 .conc-card small { display:block;color:#77718b;margin-top:5px; }
 .conc-filtros {
     display:flex;flex-wrap:wrap;gap:10px;margin:20px 0;
 }
 .conc-filtros input,.conc-filtros select {
-    min-height:42px;border:1px solid #ddd6e9;
+    min-height:42px;border:1px solid #e5d7e8;
     border-radius:9px;padding:8px 12px;background:#fff;
 }
 .conc-filtros button {
     min-height:42px;padding:8px 18px;border:0;
-    border-radius:9px;background:#60359a;color:#fff;cursor:pointer;
+    border-radius:9px;background:#a974b4;color:#fff;cursor:pointer;
 }
 .conc-tabla {
-    overflow-x:auto;background:#fff;border:1px solid #ece8f3;
+    overflow-x:auto;background:#fff;border:1px solid #f1e9f2;
     border-radius:13px;margin-bottom:25px;
 }
 .conc-tabla table { width:100%;border-collapse:collapse;min-width:1050px; }
 .conc-tabla th,.conc-tabla td {
-    padding:12px;border-bottom:1px solid #eeeaf4;
+    padding:12px;border-bottom:1px solid #f2ebf3;
     text-align:left;font-size:13px;vertical-align:top;
 }
-.conc-tabla th { background:#f8f5fc;color:#51416c; }
+.conc-tabla th { background:#faf6fb;color:#765a7b; }
 .conc-tabla small {
     display:block;color:#77718b;margin-top:5px;overflow-wrap:anywhere;
 }
@@ -327,14 +334,14 @@ $auditoria = $conexion->query("
 .revision { background:#fce8ef;color:#a52c56; }
 .conciliado { background:#e4f6eb;color:#247044; }
 .ignorado { background:#eeeef2;color:#666; }
-.conc-ref { color:#55318a;font-weight:700;overflow-wrap:anywhere; }
+.conc-ref { color:#875092;font-weight:700;overflow-wrap:anywhere; }
 .conc-ayuda {
-    background:#f8f5fc;border:1px solid #e9e0f3;
+    background:#faf6fb;border:1px solid #efe1f2;
     border-radius:12px;padding:15px 18px;margin-bottom:18px;
-    color:#55476b;font-size:13px;line-height:1.6;
+    color:#765f7b;font-size:13px;line-height:1.6;
 }
 .conc-vacio { padding:30px!important;text-align:center!important;color:#77718b; }
-.conc-seccion { color:#39205f;margin:28px 0 12px; }
+.conc-seccion { color:#63336d;margin:28px 0 12px; }
 @media(max-width:900px) { .conc-grid {grid-template-columns:repeat(2,minmax(0,1fr));} }
 @media(max-width:520px) {
     .conc-grid {gap:9px;}

@@ -9,6 +9,8 @@ declare(strict_types=1);
  * indicador queda en null y el resto del panel sigue funcionando.
  */
 
+require_once __DIR__ . '/automatizacion_servicios.php';
+
 function consultaEscalarSegura(mysqli $conexion, string $sql): ?array
 {
     try {
@@ -66,6 +68,15 @@ function resumenAutomatizacion(mysqli $conexion, array $estadoPagos, ?array $ser
         FROM notificaciones_cola
     ");
 
+    // Pagos capturados en UISP: aplicados a mensualidades y en revisión.
+    $r['pagos_uisp'] = consultaEscalarSegura($conexion, "
+        SELECT
+            SUM(estado_aplicacion = 'APLICADO' AND aplicado_en >= CURDATE() - INTERVAL 7 DAY) AS aplicados_7d,
+            SUM(estado_aplicacion = 'REVISION') AS revision
+        FROM uisp_pagos_importacion
+        WHERE uisp_payment_id IS NOT NULL
+    ");
+
     // Última ejecución de cada proceso.
     $r['ejecuciones'] = [];
 
@@ -89,34 +100,71 @@ function resumenAutomatizacion(mysqli $conexion, array $estadoPagos, ?array $ser
 
     // Servicios fuera de gracia y cuántos puede suspender Grezz.
     $estadosGrezz = [];
+    $tiposGrezz = [];
 
     foreach ($serviciosGrezz ?? [] as $servicio) {
         $id = filter_var($servicio['id_servicio'] ?? null, FILTER_VALIDATE_INT);
         if ($id) {
             $estadosGrezz[(int)$id] = strtoupper((string)($servicio['estado_actual'] ?? ''));
+            $tiposGrezz[(int)$id] = tipoServicioGrezz($servicio);
         }
     }
 
     $fueraGracia = 0;
     $gestionables = 0;
+    $cortados = 0;
     $enGracia = 0;
+    $proximos = 0;
+    $vencenHoy = 0;
 
     foreach ($estadoPagos as $idServicio => $situacion) {
         if ($situacion['tipo'] === 'vencido') {
             $fueraGracia++;
-            if (($estadosGrezz[$idServicio] ?? '') === 'ACTIVO') {
+            $estadoGrezz = $estadosGrezz[$idServicio] ?? '';
+
+            // Gestionables: activos de un tipo con corte automático (DHCP).
+            if ($estadoGrezz === 'ACTIVO' && tipoGestionableAutomaticamente($tiposGrezz[$idServicio] ?? null)) {
                 $gestionables++;
+            } elseif ($estadoGrezz === 'SUSPENDIDO') {
+                $cortados++;
             }
         } elseif ($situacion['tipo'] === 'gracia') {
             $enGracia++;
+        } elseif ($situacion['tipo'] === 'proximo') {
+            $proximos++;
+        } elseif ($situacion['tipo'] === 'hoy') {
+            $vencenHoy++;
         }
     }
 
+    // Cortados en Grezz sin mensualidad fuera de gracia. Normalmente son
+    // servicios sin datos del cliente, que se cortan a propósito para que el
+    // cliente llame y los dé; también puede haber otros cortes manuales.
+    $suspendidosSinAdeudo = 0;
+
+    foreach ($estadosGrezz as $idServicio => $estadoGrezz) {
+        if ($estadoGrezz === 'SUSPENDIDO' && ($estadoPagos[$idServicio]['tipo'] ?? '') !== 'vencido') {
+            $suspendidosSinAdeudo++;
+        }
+    }
+
+    $r['vencimientos'] = [
+        'proximos' => $proximos,
+        'vencen_hoy' => $vencenHoy,
+        'en_gracia' => $enGracia,
+        'fuera_gracia' => $fueraGracia,
+    ];
+
+    // Manuales: activos PPPoE (corte automático aún no habilitado) o servicios
+    // que Grezz no reconoce (SIN_RELACION u otro error). Los ya cortados se
+    // cuentan aparte.
     $r['cortes'] = [
         'fuera_gracia' => $fueraGracia,
         'gestionables' => $serviciosGrezz === null ? null : $gestionables,
-        'manuales' => $serviciosGrezz === null ? null : $fueraGracia - $gestionables,
+        'cortados' => $serviciosGrezz === null ? null : $cortados,
+        'manuales' => $serviciosGrezz === null ? null : $fueraGracia - $gestionables - $cortados,
         'en_gracia' => $enGracia,
+        'suspendidos_sin_adeudo' => $serviciosGrezz === null ? null : $suspendidosSinAdeudo,
     ];
 
     return $r;
