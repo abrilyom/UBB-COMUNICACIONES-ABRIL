@@ -21,7 +21,7 @@ $consulta_pagos_hoy = $conexion->query("
     FROM pagos
     WHERE DATE(fecha_pago) = CURDATE()
       AND estado_pago = 'PAGADO'
-      AND metodo_pago <> 'CORTESIA'
+      AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
 ");
 
 if ($consulta_pagos_hoy) {
@@ -34,7 +34,7 @@ $consulta_pagos_ayer = $conexion->query("
     FROM pagos
     WHERE DATE(fecha_pago) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)
       AND estado_pago = 'PAGADO'
-      AND metodo_pago <> 'CORTESIA'
+      AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
 ");
 
 if ($consulta_pagos_ayer) {
@@ -309,7 +309,7 @@ $stmt_ubb = $conexion->prepare(
      FROM pagos
      WHERE estado_pago = 'PAGADO'
        AND id_pago NOT IN (1, 2, 3, 4)
-       AND metodo_pago <> 'CORTESIA'
+       AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
        AND fecha_pago >= ?
        AND fecha_pago < ?
      GROUP BY DATE(fecha_pago)

@@ -434,7 +434,23 @@ Los pagos de muchos clientes vienen de UISP; si uno no se capturó o no se aplic
 
 Si UISP marca la factura **pagada o anulada, no se debe y no se corta**, aunque Pagos no tenga el pago ("Pagado en UISP" en la salida). La reactivación (`reactivar_pagados.php`) tampoco cuenta esas mensualidades como adeudo.
 
-**Por qué pasa** (`scripts/diagnostico_pagos_uisp_faltantes.php`, 01/12/2026): muchos clientes pagaron por adelantado antes de que existieran las mensualidades en UBB. Por ejemplo, el servicio 1052 pagó $300 el 12/10 (fila 79 del CSV, sin ID de UISP ni aplicar); UISP usó $273 de ese pago en la factura de noviembre. Pagos solo vio los $27 del pago nuevo. Hasta corregir cómo se aplican esos pagos, Adeudos y el tablero muestran estos adeudos que no existen; los cortes y reactivaciones ya no se equivocan con ellos.
+**Por qué pasa** (`scripts/diagnostico_pagos_uisp_faltantes.php`, 01/12/2026): muchos clientes pagaron por adelantado antes de que existieran las mensualidades en UBB. Por ejemplo, el servicio 1052 pagó $300 el 12/10 (fila 79 del CSV, sin ID de UISP ni aplicar); UISP usó $273 de ese pago en la factura de noviembre. Pagos solo vio los $27 del pago nuevo.
+
+### Saldo a favor de UISP en Pagos (`aplicar_saldo_uisp.php`)
+
+Para que Adeudos, el tablero, Mensualidades, los avisos y la vista de Jamileth también cuadren con UISP, `scripts/aplicar_saldo_uisp.php` registra esa parte en Pagos como un pago **`SALDO_UISP`** (referencia `UISP-FACTURA-<id>`) aplicado a la mensualidad. **No es ingreso nuevo:** Pagos de hoy, el panel, el historial, el reporte semanal y la ficha del cliente lo excluyen, igual que `CORTESIA`. El ticket dice *Cubierto con saldo a favor*.
+
+Solo lo registra si la factura está `PAGADA` en UISP (con la sincronización al día) y cada pago de UISP que la cubre ya está aplicado en Pagos, es `HISTORICO` o es anterior al CSV (`UBB_UISP_CSV_HASTA`, 2026-10-15) y no está en Pagos con ID. Si un pago está en **Revisión UISP** o es posterior al CSV y no se ha importado, no toca esa factura, para no contar dos veces el mismo dinero. Aplica como máximo lo que esos pagos cubrieron.
+
+```bash
+mariadb ubb_pagos_pruebas < db/migraciones/2026-12-13_pago_saldo_uisp.sql
+mariadb ubb_pagos < db/migraciones/2026-12-13_pago_saldo_uisp.sql
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/aplicar_saldo_uisp.php               # simulación
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/aplicar_saldo_uisp.php --confirmar
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/aplicar_saldo_uisp.php --deshacer   # simula deshacer; con --confirmar borra los SALDO_UISP
+```
+
+Cron: al final de la línea de cada 15 minutos, después de `aplicar_pagos_uisp.php`.
 
 ### Cortes con aprobación
 

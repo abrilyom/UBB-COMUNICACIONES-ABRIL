@@ -168,7 +168,7 @@ if ($consulta) {
         $total_movimientos++;
 
         // Los créditos de cortesía son descuentos: cubren la mensualidad, no son dinero recibido.
-        if ($pago["estado_pago"] === "PAGADO" && $pago["metodo_pago"] !== "CORTESIA") {
+        if ($pago["estado_pago"] === "PAGADO" && !in_array($pago["metodo_pago"], ["CORTESIA", "SALDO_UISP"], true)) {
             $total_recaudado += (float)$pago["monto"];
             $total_pagados++;
         }

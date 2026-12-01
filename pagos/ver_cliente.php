@@ -112,7 +112,7 @@ try {
             COALESCE(SUM(estado_pago = 'PENDIENTE'), 0) AS pendientes,
             COALESCE(SUM(estado_pago = 'CANCELADO'), 0) AS cancelados,
             COALESCE(
-                SUM(CASE WHEN estado_pago = 'PAGADO' AND metodo_pago <> 'CORTESIA'
+                SUM(CASE WHEN estado_pago = 'PAGADO' AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
                     THEN monto ELSE 0 END), 0
             ) AS total_pagado,
             MAX(CASE WHEN estado_pago = 'PAGADO'
@@ -285,7 +285,7 @@ foreach ($servicios as $servicio) {
 
         if ($pago["estado_pago"] === "PAGADO") {
             $resumenServicios[$sid]["pagos_confirmados"]++;
-            if ($pago["metodo_pago"] !== "CORTESIA") {
+            if (!in_array($pago["metodo_pago"], ["CORTESIA", "SALDO_UISP"], true)) {
                 $resumenServicios[$sid]["total_pagado"] += (float)$pago["monto"];
             }
         } elseif ($pago["estado_pago"] === "PENDIENTE") {

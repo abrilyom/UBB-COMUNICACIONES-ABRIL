@@ -138,7 +138,7 @@ try {
         FROM pagos
         WHERE id_servicio = ?
           AND estado_pago = 'PAGADO'
-          AND metodo_pago <> 'CORTESIA'
+          AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
           AND DATE(fecha_pago) >= ?
         ORDER BY fecha_pago DESC
         LIMIT 1

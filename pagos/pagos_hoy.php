@@ -21,7 +21,7 @@ $sql = "SELECT
         FROM pagos
         WHERE DATE(fecha_pago) = ?
         AND estado_pago = 'PAGADO'
-        AND metodo_pago <> 'CORTESIA'
+        AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
         ORDER BY fecha_pago DESC";
 
 $stmt = $conexion->prepare($sql);
@@ -40,7 +40,7 @@ $sql_total = "SELECT
               FROM pagos
               WHERE DATE(fecha_pago) = ?
               AND estado_pago = 'PAGADO'
-              AND metodo_pago <> 'CORTESIA'";
+              AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')";
 
 $stmt_total = $conexion->prepare($sql_total);
 $stmt_total->bind_param("s", $hoy);

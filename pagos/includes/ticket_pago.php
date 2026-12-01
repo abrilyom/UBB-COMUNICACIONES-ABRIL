@@ -154,6 +154,7 @@ function construirHtmlTicket(array $t): string
         "DEPOSITO" => "Depósito",
         "TARJETA" => "Tarjeta / terminal",
         "CORTESIA" => "Crédito de cortesía",
+        "SALDO_UISP" => "Saldo a favor en UISP",
     ];
 
     $metodo = $h($nombresMetodos[$metodoPago] ?? $metodoPago);
@@ -189,6 +190,11 @@ function construirHtmlTicket(array $t): string
         $estado = "DESCUENTO APLICADO";
         $etiquetaMonto = "CRÉDITO DE CORTESÍA";
         $notaEstado = '<div class="nota">Descuento otorgado por UBB; no es un pago en dinero.</div>';
+    } elseif (strtoupper($metodoPago) === "SALDO_UISP") {
+        // Cubierto con dinero que el cliente ya había pagado antes (UISP lo tenía a su favor).
+        $estado = "CUBIERTO CON SALDO A FAVOR";
+        $etiquetaMonto = "SALDO A FAVOR APLICADO";
+        $notaEstado = '<div class="nota">Se cubrió con un pago anterior del cliente; no es un pago nuevo.</div>';
     } else {
         $estado = "PAGO CONFIRMADO";
         $etiquetaMonto = "IMPORTE RECIBIDO";

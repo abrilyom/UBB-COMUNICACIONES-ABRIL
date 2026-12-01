@@ -124,7 +124,7 @@ function importePagosHoy(mysqli $conexion): ?float
             FROM pagos
             WHERE DATE(fecha_pago) = CURDATE()
               AND estado_pago = 'PAGADO'
-              AND metodo_pago <> 'CORTESIA'
+              AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
         ")->fetch_assoc();
 
         return (float)($fila['total'] ?? 0);
@@ -167,7 +167,7 @@ function actividadRecienteTablero(mysqli $conexion, ?mysqli $plataforma, int $li
                    COALESCE(observaciones, '') AS observaciones
             FROM pagos
             WHERE estado_pago = 'PAGADO'
-              AND metodo_pago <> 'CORTESIA'
+              AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
               AND id_pago NOT IN (1, 2, 3, 4)
             ORDER BY fecha_pago DESC, id_pago DESC
             LIMIT $limite
@@ -419,7 +419,7 @@ function reactivacionesFallidasTablero(
                     SELECT id_servicio, MAX(id_cliente) AS id_cliente, MAX(fecha_pago) AS ultimo_pago
                     FROM pagos
                     WHERE estado_pago = 'PAGADO'
-                      AND metodo_pago <> 'CORTESIA'
+                      AND metodo_pago NOT IN ('CORTESIA', 'SALDO_UISP')
                       AND id_servicio IN (" . implode(',', $candidatos) . ")
                     GROUP BY id_servicio
                 ");
