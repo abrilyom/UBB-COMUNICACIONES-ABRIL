@@ -428,7 +428,7 @@ Los pagos de muchos clientes vienen de UISP; si uno no se capturó o no se aplic
 
 | La mensualidad viene de | Se corta solo si |
 |---|---|
-| Factura de UISP (`uisp_invoice_id`) | En `uisp_facturas` está `PENDIENTE` o `PARCIAL`, con el mismo saldo que Pagos (±$1) y sincronizada en las últimas 24 horas |
+| Factura de UISP (`uisp_invoice_id`) | En `uisp_facturas` está `PENDIENTE` o `PARCIAL`, con el mismo saldo que Pagos (±$1); la sincronización de facturas (`FACTURAS_UISP`) corrió bien en las últimas 24 horas y la factura es de los últimos 60 días |
 | Factura de la plataforma de Jamileth (`id_factura`) | Siempre: sus pagos los maneja UBB |
 | Mensualidad por plan, sin factura | Nunca: no hay con qué confirmarla |
 

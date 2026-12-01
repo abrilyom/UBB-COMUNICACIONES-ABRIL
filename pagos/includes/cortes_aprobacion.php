@@ -8,7 +8,8 @@ declare(strict_types=1);
  *    estar respaldada por una factura que también diga que falta pagar:
  *      - Factura de UISP (obligaciones_pago.uisp_invoice_id): la copia en
  *        uisp_facturas debe estar PENDIENTE o PARCIAL, con el mismo saldo
- *        (±$1) y sincronizada en el último día. Si UISP la marca pagada o
+ *        (±$1); la sincronización de facturas tiene que haber corrido bien en
+ *        las últimas 24 horas y la factura ser de los últimos 60 días. Si UISP la marca pagada o
  *        anulada, o el saldo no coincide, no se corta.
  *      - Factura de la plataforma de Jamileth (obligaciones_pago.id_factura):
  *        los pagos de esas facturas los maneja UBB, así que el saldo de
@@ -56,7 +57,7 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
         SELECT o.id_obligacion, o.fecha_vencimiento, o.monto, o.uisp_invoice_id, o.id_factura,
                COALESCE(a.total_pagado, 0) AS pagado,
                f.numero AS uisp_numero, f.estado AS uisp_estado, f.saldo AS uisp_saldo,
-               f.total AS uisp_total, f.sincronizado_en AS uisp_sincronizado
+               f.total AS uisp_total, DATE(f.fecha_emision) AS uisp_emision, f.pagos_json AS uisp_pagos
         FROM obligaciones_pago o
         LEFT JOIN (
             SELECT po.id_obligacion, SUM(po.monto_aplicado) AS total_pagado
@@ -79,8 +80,15 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
     $filas = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
 
-    $limiteSincronizacion = (new DateTimeImmutable('-' . UBB_HORAS_SINCRONIZACION_UISP . ' hours'))
-        ->format('Y-m-d H:i:s');
+    // uisp_facturas.sincronizado_en solo cambia cuando la factura cambia, así
+    // que lo que se revisa es que la sincronización de facturas haya corrido
+    // bien en las últimas horas y que la factura esté dentro de lo que revisa
+    // (las emitidas en los últimos UBB_UISP_FACTURAS_DIAS días, 62).
+    $ultimaSincronizacion = ultimaSincronizacionFacturasUisp($conexion);
+    $sincronizacionVigente = $ultimaSincronizacion !== null
+        && $ultimaSincronizacion >= (new DateTimeImmutable('-' . UBB_HORAS_SINCRONIZACION_UISP . ' hours'))->format('Y-m-d H:i:s');
+    $diasSincronizados = max(1, (int)(getenv('UBB_UISP_FACTURAS_DIAS') ?: 62)) - 2;
+    $emitidaDesde = (new DateTimeImmutable("-$diasSincronizados days"))->format('Y-m-d');
     $mensualidades = [];
     $motivo = null;
 
@@ -105,7 +113,8 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
 
                 if (!in_array($f['uisp_estado'], ['PENDIENTE', 'PARCIAL'], true)) {
                     $m['confirmacion'] = $f['uisp_estado'] === 'PAGADA'
-                        ? "UISP marca pagada la factura $numero: falta aplicar el pago en Pagos"
+                        ? "UISP marca pagada la factura $numero: falta aplicar el pago en Pagos ("
+                            . explicarPagosUisp($conexion, (string)$f['uisp_pagos']) . ')'
                         : "La factura $numero está {$f['uisp_estado']} en UISP";
                 } elseif (abs((float)$f['uisp_saldo'] - $saldo) > UBB_TOLERANCIA_SALDO_UISP) {
                     $m['confirmacion'] = sprintf(
@@ -114,8 +123,11 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
                         number_format((float)$f['uisp_saldo'], 2),
                         $numero
                     );
-                } elseif ((string)$f['uisp_sincronizado'] < $limiteSincronizacion) {
-                    $m['confirmacion'] = "La factura $numero no se sincroniza con UISP desde {$f['uisp_sincronizado']}";
+                } elseif (!$sincronizacionVigente) {
+                    $m['confirmacion'] = 'Las facturas de UISP no se sincronizan bien desde '
+                        . ($ultimaSincronizacion ?? 'nunca') . ' (proceso FACTURAS_UISP)';
+                } elseif ((string)$f['uisp_emision'] < $emitidaDesde) {
+                    $m['confirmacion'] = "La factura $numero es del {$f['uisp_emision']}, más vieja de lo que se sincroniza con UISP";
                 } else {
                     $m['confirmacion'] = null; // Confirmada.
                 }
@@ -137,6 +149,71 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
     }
 
     return ['ok' => $motivo === null, 'motivo' => $motivo, 'mensualidades' => $mensualidades];
+}
+
+/**
+ * Qué pasó en Pagos con los pagos de UISP que cubren una factura: si están
+ * en Revisión UISP (y por qué), si se aplicaron a otra mensualidad o si no
+ * se han importado.
+ */
+function explicarPagosUisp(mysqli $conexion, string $pagosJson): string
+{
+    $pagos = json_decode($pagosJson, true);
+
+    if (!is_array($pagos) || !$pagos) {
+        return 'UISP no indica con qué pago';
+    }
+
+    $stmt = $conexion->prepare("
+        SELECT estado_aplicacion, motivo_revision, id_pago_ubb
+        FROM uisp_pagos_importacion
+        WHERE uisp_payment_id = ?
+        LIMIT 1
+    ");
+    $partes = [];
+
+    foreach ($pagos as $p) {
+        $idPago = (int)($p['pago'] ?? 0);
+        $texto = "pago UISP $idPago por $" . number_format((float)($p['monto'] ?? 0), 2) . ': ';
+
+        $stmt->bind_param('i', $idPago);
+        $stmt->execute();
+        $fila = $stmt->get_result()->fetch_assoc();
+
+        if (!$fila) {
+            $texto .= 'todavía no se importa a Pagos';
+        } elseif ($fila['estado_aplicacion'] === 'REVISION') {
+            $texto .= 'está en Revisión UISP' . ($fila['motivo_revision'] ? ' (' . $fila['motivo_revision'] . ')' : '');
+        } elseif ($fila['estado_aplicacion'] === 'APLICADO') {
+            $texto .= 'se aplicó en Pagos (pago ' . $fila['id_pago_ubb'] . '), pero a otra mensualidad o por otro monto';
+        } elseif ($fila['estado_aplicacion'] === 'HISTORICO') {
+            $texto .= 'quedó como histórico (no se aplicó a mensualidades)';
+        } else {
+            $texto .= 'importado, sin aplicar todavía';
+        }
+
+        $partes[] = $texto;
+    }
+
+    $stmt->close();
+
+    return implode('; ', $partes);
+}
+
+/** Fin de la última sincronización de facturas de UISP que se guardó sin errores. */
+function ultimaSincronizacionFacturasUisp(mysqli $conexion): ?string
+{
+    static $cache = false;
+
+    if ($cache === false) {
+        $r = $conexion->query("
+            SELECT MAX(fecha_fin) FROM automatizacion_ejecuciones
+            WHERE proceso = 'FACTURAS_UISP' AND modo = 'CONFIRMADO' AND resultado = 'EXITOSA'
+        ");
+        $cache = $r->fetch_row()[0] ?? null;
+    }
+
+    return $cache;
 }
 
 /** Últimos pagos del servicio, para que quien aprueba vea qué se ha pagado. */
