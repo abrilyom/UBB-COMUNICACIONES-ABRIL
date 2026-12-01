@@ -17,7 +17,7 @@ Identificadores compartidos: `id_cliente`, `id_servicio`, `id_plan`. Para UISP: 
 | Consulta de clientes y servicios (Jamileth) | ✅ Implementada (lectura) | `conexion_plataforma.php`, `clientes.php`, `activos.php`, `ver_cliente.php` |
 | Consulta de planes y precios (Grezz) | ✅ Implementada (lectura) | `conexion_planes.php`, `scripts/simular_obligaciones.php` |
 | API RADIUS de Grezz: consulta de estado | ✅ Implementada | `api/cliente_grezz.php` (`GET /api-radius/v1/servicios[/{id}]`) |
-| API RADIUS de Grezz: suspender / reactivar | 🟡 Implementada **solo en simulación** (`"simular": true`) | `api/cliente_grezz.php`, `api/procesador_grezz.php` |
+| API RADIUS de Grezz: suspender / reactivar | 🟡 Implementada y probada en real con el servicio de prueba; en producción sigue en simulación hasta activar el cron (ver `docs/automatizacion.md`, *Activar el modo real*) | `api/cliente_grezz.php`, `api/procesador_grezz.php` |
 | API propuesta `/api/v1/solicitudes/estado-servicio` | ⚪ Propuesta, **no implementada por Grezz** | `api/cliente_planes.php` (cliente listo, sin uso) |
 | API privada de UBB Pagos (para otras plataformas) | ✅ Implementada | `api/v1/clientes.php`, `servicios.php`, `solicitudes.php` |
 | Conciliación bancaria (CSV) | ✅ Implementada y probada | `scripts/importar_movimientos_bancarios.php`, `scripts/conciliar_automatico.php` |
@@ -34,7 +34,7 @@ Identificadores compartidos: `id_cliente`, `id_servicio`, `id_plan`. Para UISP: 
 |---|---|---|
 | Endpoint | `POST /api/v1/solicitudes/estado-servicio` | `POST /api-radius/v1/servicios/{id}/suspender` o `/reactivar` |
 | Estados | `PENDIENTE`, `COMPLETADA`, `ERROR` | `PENDIENTE`, `SIMULADA`, `RECHAZADA` |
-| PPPoE | Incluido | Grezz consulta, suspende y reactiva PPPoE desde el 30/11/2026; en UBB Pagos la automatización sigue solo para DHCP hasta probarlo |
+| PPPoE | Incluido | Grezz consulta, suspende y reactiva PPPoE desde el 30/11/2026; en UBB Pagos se automatiza junto con DHCP desde el 01/12/2026 |
 
 Confirmado por Grezz el 30/11/2026: `APLICADO` = hizo el cambio, `SIN_CAMBIOS` = ya estaba así (ambos `COMPLETADA` en modo real). La prueba real con el servicio de prueba ya se hizo (corte y reactivación reales, con aviso a Telegram). Falta la llave de producción, el grupo piloto y activar `UBB_GREZZ_REAL=1` en el cron.
 

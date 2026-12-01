@@ -1,0 +1,47 @@
+/* Cortes y reactivaciones (cortes_reactivaciones.php) */
+
+.cr-aviso {
+    padding: 12px 16px;
+    font-size: 13px;
+    color: #765000;
+    background: #fff8e1;
+}
+
+.cr-titulo {
+    margin: 0 0 4px;
+    font-size: 15px;
+}
+
+.cr-ayuda {
+    margin: 0 0 12px;
+    font-size: 12px;
+    color: #6b6475;
+}
+
+.cr-motivo {
+    max-width: 320px;
+    font-size: 12px;
+    white-space: normal;
+}
+
+.cr-ya {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    color: #a32929;
+}
+
+.cr-estado {
+    display: inline-block;
+    padding: 6px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cr-estado--completada { color: #1f6b3a; background: #e3f5e9; }
+.cr-estado--simulada   { color: #5b5470; background: #eeebf3; }
+.cr-estado--pendiente  { color: #765000; background: #fff3cf; }
+.cr-estado--rechazada  { color: #a32929; background: #fde8e8; }
+.cr-estado--manual     { color: #245d91; background: #e5f1fc; }

@@ -322,7 +322,7 @@ Si las reglas se borran o cambia la IP de dns-server, la sincronización falla c
 
 Desde el 26/11/2026 la API de Grezz (RADIUS) expone servicios **DHCP y PPPoE**, con el campo `tipo`. Revisión del 27/11/2026: **926 servicios** (484 PPPoE, 287 DHCP y 155 que no pudo resolver, con `error = SIN_RELACION` y sin estado); por estado, 755 activos y 16 suspendidos. Antes (25/11) solo devolvía 344 servicios DHCP.
 
-El tablero ya cuenta los dos tipos. La automatización todavía **solo corta y reactiva DHCP** (`UBB_TIPOS_AUTOMATICOS` en `includes/automatizacion_servicios.php`): los PPPoE vencidos se listan para corte manual, y si un PPPoE suspendido paga, la conciliación avisa que hay que reactivarlo a mano. Desde el 30/11/2026 la API de Grezz ya suspende y reactiva PPPoE; para habilitarlo aquí, después de probarlo (primero con `"simular": true`), se agrega `'PPPOE'` a esa constante.
+El tablero cuenta los dos tipos. Desde el 01/12/2026 la automatización corta y reactiva **DHCP y PPPoE** (`UBB_TIPOS_AUTOMATICOS` en `includes/automatizacion_servicios.php`), después de la prueba real con Grezz en su servicio de prueba PPPoE.
 
 ### Verificación de identidad del servicio
 
@@ -330,7 +330,7 @@ El tablero ya cuenta los dos tipos. La automatización todavía **solo corta y r
 
 Hallazgo para UBB: la mayoría de los servicios tiene un perfil técnico de velocidad distinto al paquete contratado (por ejemplo, paquete de 25 Mbps con perfil `20M`). No afecta los pagos, pero conviene revisarlo.
 
-Por eso la suspensión automática **solo actúa sobre servicios DHCP que Grezz reporta como `ACTIVO`**. Los demás se listan como "no gestionables" para corte manual.
+Por eso la suspensión automática **solo actúa sobre servicios de un tipo habilitado (DHCP o PPPoE) que Grezz reporta como `ACTIVO`**. Los demás se listan como "no gestionables" para corte manual.
 
 ### Alerta "Pagaron y siguen cortados"
 
@@ -406,14 +406,57 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 3. Al terminar, borrar la llave de prueba del servidor y del contenedor.
 
+**Resultado:** la prueba real se hizo con Grezz y salió bien: corte y reactivación reales, con aviso a Telegram. Por eso PPPoE quedó habilitado junto con DHCP (`UBB_TIPOS_AUTOMATICOS`, 01/12/2026).
+
+## Activar el modo real
+
+### Qué hace cada proceso
+
+| Proceso | Cuándo | Qué pide a Grezz |
+|---|---|---|
+| `scripts/suspender_vencidos.php` | Diario 10:00, después de conciliar | `SUSPENDER` a los que pasaron los 10 días de gracia (freno: máximo 20 por día) |
+| `scripts/conciliar_automatico.php` | Cada 30 min | `REACTIVAR` al conciliar un pago del banco que deja la mensualidad pagada |
+| `scripts/reactivar_pagados.php` | Cada 5 min | `REACTIVAR` a los que cortó Pagos y pagaron por otro medio (ventanilla, UISP) |
+| `api/recuperar_pendientes.php` | Cada 10 min | Reintenta las solicitudes sin respuesta, con el mismo `solicitud_id`, durante 24 horas; después quedan `PENDIENTE` para revisión |
+| `scripts/meses_sin_servicio.php` | Cada 15 min | Nada: no cobra los meses sin servicio y suma la reconexión al mes actual |
+
+Cada solicitud tiene su propio `solicitud_id` (UUID), queda guardada con la respuesta de Grezz en `solicitudes_estado_servicio` y no se envía otra al mismo servicio mientras haya una pendiente. Grezz responde `REPETIDO` si recibe un `solicitud_id` que ya usó.
+
+### Freno del grupo piloto
+
+En modo real, `UBB_SERVICIOS_PILOTO = null` **no** significa todos: ningún servicio se corta ni se reactiva solo hasta que la lista tenga servicios (o el proceso corra con `UBB_GREZZ_TODOS=1`, cuando se quiera abrir a todos). En simulación, `null` sigue siendo todos.
+
+### Página Cortes y reactivaciones
+
+`pagos/cortes_reactivaciones.php` (menú lateral), solo lectura:
+
+- Cuántos se suspendieron y reactivaron automáticamente en 30 días (confirmados por Grezz), las pendientes y las rechazadas.
+- **Próximas suspensiones:** servicios cuya gracia terminó en el último mes o termina en los próximos 7 días, con lo que pasará (corte automático, corte manual, protegido, fuera del piloto).
+- **Operaciones:** cada solicitud con fecha, cliente, acción, origen (automática o el usuario que la pidió), motivo, estado y respuesta de Grezz.
+
+### Verificar la conexión con Grezz
+
+`scripts/verificar_grezz.php` (solo lectura): modo, grupo piloto, tipos, llaves (sin mostrarlas), `GET /salud`, `GET /servicios` por estado y tipo, y con `--servicio=N` el detalle de un servicio.
+
+```bash
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/verificar_grezz.php --servicio=N
+```
+
+### Pasos
+
+1. `git pull` en dns-server y abrir **Cortes y reactivaciones**.
+2. Correr `verificar_grezz.php`: todo correcto.
+3. Grezz confirma que `/etc/ubb-grezz.token` sirve en modo real (o entrega otra) y la lista del grupo piloto. Se llena `UBB_SERVICIOS_PILOTO` y se hace `git pull`.
+4. Simulación de cada proceso con `-e UBB_GREZZ_REAL=1` pero **sin** `--confirmar` (no envía nada) para ver qué haría con el piloto.
+5. Revisar que no haya solicitudes `PENDIENTE` de la simulación (página Cortes y reactivaciones): al pasar a real se reintentarían de verdad.
+6. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión, conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
+7. Avisar a Christian (llegan avisos reales a Telegram) y al personal.
+8. El primer día, revisar la página y los logs; ampliar el piloto poco a poco.
+9. Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor.
+
 ## Pendiente
 
-- **Grezz en modo real:** `cliente_grezz.php` envía `simular: true`. Los resultados ya están acordados (ver *Respuestas de Grezz*). Pasos para activarlo:
-  1. Probar con `"simular": true` un servicio PPPoE para ver la respuesta nueva.
-  2. ✅ Prueba real junto con Grezz en su módem de prueba PPPoE (cuenta `PRUEBA-PPPOE`), con una llave de prueba que solo funciona para ese servicio. Se hizo paso a paso con `scripts/prueba_real_grezz.php` y llegó el aviso a Telegram (ver *Prueba real con Grezz*). Falta borrar la llave de prueba.
-  - ✅ Reactivación de los que pagan en ventanilla o en UISP: `scripts/reactivar_pagados.php` (ver *Reactivación de los que pagaron por otro medio*). Probarlo en simulación en dns-server antes del modo real.
-  3. Grezz entrega la llave de producción. Llenar `UBB_SERVICIOS_PILOTO` con un grupo chico de servicios ya revisados y activar el modo real con `UBB_GREZZ_REAL=1` en los procesos que cortan y reactivan.
-  4. Ampliar el grupo conforme se asignan módems y se corrigen las relaciones; al final, `null` (todos).
+- **Grezz en modo real** (ver *Activar el modo real*): falta que Grezz confirme que `/etc/ubb-grezz.token` sirve en modo real, la lista del grupo piloto y el cambio del cron.
   Mientras tanto, todo pago que se cobre por fuera debe quedar también en UBB Pagos, para que no se vuelva a cortar.
 - **API de BBVA:** cuando esté disponible, sus movimientos se guardan en `movimientos_bancarios` con `fuente_datos = 'API'` y siguen exactamente el mismo proceso.
 

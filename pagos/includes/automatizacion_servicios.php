@@ -30,14 +30,21 @@ function servicioProtegido(int $idServicio): bool
  *   null           → sin restricción (todos los servicios).
  *   [101, 202, …]  → solo esos servicios se suspenden o reactivan solos;
  *                    los demás quedan para hacerse a mano.
- * Llenar esta lista ANTES de poner GREZZ_SIMULAR en false.
+ * Llenar esta lista ANTES de activar el modo real (UBB_GREZZ_REAL=1).
+ *
+ * Freno: en modo real, null NO significa todos. Si la lista sigue en null,
+ * ningún servicio se corta ni se reactiva solo, salvo que el proceso se
+ * ejecute además con UBB_GREZZ_TODOS=1. En simulación, null = todos.
  */
 const UBB_SERVICIOS_PILOTO = null;
 
 function servicioEnPiloto(int $idServicio): bool
 {
-    return UBB_SERVICIOS_PILOTO === null
-        || in_array($idServicio, UBB_SERVICIOS_PILOTO, true);
+    if (UBB_SERVICIOS_PILOTO === null) {
+        return GREZZ_SIMULAR || getenv('UBB_GREZZ_TODOS') === '1';
+    }
+
+    return in_array($idServicio, UBB_SERVICIOS_PILOTO, true);
 }
 
 /**
@@ -55,11 +62,10 @@ function suspendidoPorGrezz(?array $servicioGrezz): ?string
 
 /**
  * Tipos de servicio que la automatización puede suspender o reactivar.
- * Grezz ya reporta PPPoE (desde el 26/11/2026), pero su corte y su
- * reactivación se habilitan solo después de probarlos: hasta entonces los
- * PPPoE se atienden a mano. Para habilitarlos, agregar 'PPPOE' aquí.
+ * PPPoE se habilitó el 01/12/2026, después de la prueba real con Grezz en
+ * su servicio de prueba PPPoE (corte, reactivación y aviso a Telegram).
  */
-const UBB_TIPOS_AUTOMATICOS = ['DHCP'];
+const UBB_TIPOS_AUTOMATICOS = ['DHCP', 'PPPOE'];
 
 /**
  * Tipo del servicio según Grezz (DHCP, PPPOE) o null si no lo reporta.
