@@ -69,6 +69,7 @@ $contadores = [
     'no_gestionados' => 0,
     'red_distinta' => 0,
     'con_abono_sin_conciliar' => 0,
+    'pagado_en_uisp' => 0,
     'sin_confirmar_factura' => 0,
     'por_aprobar' => 0,
     'descartados' => 0,
@@ -331,11 +332,20 @@ try {
         // El adeudo tiene que estar respaldado por su factura (UISP o plataforma).
         $confirmacion = confirmarAdeudoConFacturas($conexion, $idServicio, $limite, $desdeSql);
 
+        if ($confirmacion['pagado_en_uisp']) {
+            $contadores['pagado_en_uisp']++;
+            echo "  · Pagado en UISP: no se corta.\n\n";
+            continue;
+        }
+
         if (!$confirmacion['ok']) {
             $contadores['sin_confirmar_factura']++;
             echo "  · No se corta: {$confirmacion['motivo']}. Requiere revisión.\n\n";
             continue;
         }
+
+        // Lo que se debe de verdad (UISP manda en sus facturas).
+        $fila['saldo_vencido'] = $confirmacion['saldo'];
 
         if (!servicioEnPiloto($idServicio)) {
             $contadores['no_gestionados']++;
@@ -465,6 +475,7 @@ try {
     echo "No gestionables por Grezz (manual): {$contadores['no_gestionados']}\n";
     echo "IP/MAC sin coincidencia (manual):   {$contadores['red_distinta']}\n";
     echo "Detenidos por abono sin conciliar:  {$contadores['con_abono_sin_conciliar']}\n";
+    echo "Pagado en UISP (no se corta):       {$contadores['pagado_en_uisp']}\n";
     echo "Adeudo sin confirmar con factura:   {$contadores['sin_confirmar_factura']}\n";
     if ($conAprobacion) {
         echo "Por aprobar:                        {$contadores['por_aprobar']}\n";

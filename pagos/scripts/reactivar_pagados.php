@@ -21,7 +21,8 @@ declare(strict_types=1);
  *     basta para saber que pagó.
  *   - No le queda ninguna mensualidad pendiente con saldo que ya haya
  *     vencido (hoy o antes): al reactivar se cobra el mes actual completo,
- *     con su reconexión.
+ *     con su reconexión. Las que UISP da por pagadas o anuladas no cuentan
+ *     (manda UISP).
  *   - Es de un tipo habilitado (UBB_TIPOS_AUTOMATICOS), está en el grupo
  *     piloto y no es un servicio protegido (lo revisa solicitarCambioServicio).
  *
@@ -157,9 +158,12 @@ try {
             WHERE p.estado_pago = 'PAGADO'
             GROUP BY po.id_obligacion
         ) a ON a.id_obligacion = o.id_obligacion
+        LEFT JOIN uisp_facturas f ON f.uisp_invoice_id = o.uisp_invoice_id
         WHERE o.id_servicio = ?
           AND o.concepto = 'MENSUALIDAD'
           AND o.estado = 'PENDIENTE'
+          -- Si UISP da su factura por pagada o anulada, no se debe (manda UISP).
+          AND COALESCE(f.estado, '') NOT IN ('PAGADA', 'ANULADA')
           AND o.fecha_vencimiento <= ?
           AND o.monto > COALESCE(a.total_pagado, 0)
     ");

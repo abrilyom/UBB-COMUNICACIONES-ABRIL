@@ -428,11 +428,13 @@ Los pagos de muchos clientes vienen de UISP; si uno no se capturó o no se aplic
 
 | La mensualidad viene de | Se corta solo si |
 |---|---|
-| Factura de UISP (`uisp_invoice_id`) | En `uisp_facturas` está `PENDIENTE` o `PARCIAL`, con el mismo saldo que Pagos (±$1); la sincronización de facturas (`FACTURAS_UISP`) corrió bien en las últimas 24 horas y la factura es de los últimos 60 días |
+| Factura de UISP (`uisp_invoice_id`) | **Manda UISP** (decidido el 01/12/2026): la factura está `PENDIENTE` o `PARCIAL` en `uisp_facturas` y se debe el saldo que dice UISP. La sincronización de facturas (`FACTURAS_UISP`) corrió bien en las últimas 24 horas y la factura es de los últimos 60 días |
 | Factura de la plataforma de Jamileth (`id_factura`) | Siempre: sus pagos los maneja UBB |
 | Mensualidad por plan, sin factura | Nunca: no hay con qué confirmarla |
 
-Si UISP la marca pagada o anulada, o el saldo no coincide, no se corta y la salida dice por qué (por ejemplo, *UISP marca pagada la factura 024691: falta aplicar el pago en Pagos*).
+Si UISP marca la factura **pagada o anulada, no se debe y no se corta**, aunque Pagos no tenga el pago ("Pagado en UISP" en la salida). La reactivación (`reactivar_pagados.php`) tampoco cuenta esas mensualidades como adeudo.
+
+**Por qué pasa** (`scripts/diagnostico_pagos_uisp_faltantes.php`, 01/12/2026): muchos clientes pagaron por adelantado antes de que existieran las mensualidades en UBB. Por ejemplo, el servicio 1052 pagó $300 el 12/10 (fila 79 del CSV, sin ID de UISP ni aplicar); UISP usó $273 de ese pago en la factura de noviembre. Pagos solo vio los $27 del pago nuevo. Hasta corregir cómo se aplican esos pagos, Adeudos y el tablero muestran estos adeudos que no existen; los cortes y reactivaciones ya no se equivocan con ellos.
 
 ### Cortes con aprobación
 

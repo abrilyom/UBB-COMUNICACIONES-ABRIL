@@ -4,13 +4,16 @@ declare(strict_types=1);
 /*
  * Frenos antes de cortar (acordados el 01/12/2026):
  *
- * 1. CONFIRMAR EL ADEUDO CON SU FUENTE. Cada mensualidad vencida tiene que
- *    estar respaldada por una factura que también diga que falta pagar:
- *      - Factura de UISP (obligaciones_pago.uisp_invoice_id): la copia en
- *        uisp_facturas debe estar PENDIENTE o PARCIAL, con el mismo saldo
- *        (±$1); la sincronización de facturas tiene que haber corrido bien en
- *        las últimas 24 horas y la factura ser de los últimos 60 días. Si UISP la marca pagada o
- *        anulada, o el saldo no coincide, no se corta.
+ * 1. CONFIRMAR EL ADEUDO CON SU FUENTE. Cada mensualidad vencida se revisa
+ *    contra su factura:
+ *      - Factura de UISP (obligaciones_pago.uisp_invoice_id): MANDA UISP
+ *        (decidido el 01/12/2026). Si UISP la marca PAGADA o ANULADA, no se
+ *        debe y no se corta (aunque Pagos no tenga el pago: p. ej. se pagó
+ *        por adelantado antes de que existieran las mensualidades). Si está
+ *        PENDIENTE o PARCIAL, se debe el saldo que dice UISP. La
+ *        sincronización de facturas tiene que haber corrido bien en las
+ *        últimas 24 horas y la factura ser de los últimos 60 días; si no, no
+ *        se corta.
  *      - Factura de la plataforma de Jamileth (obligaciones_pago.id_factura):
  *        los pagos de esas facturas los maneja UBB, así que el saldo de
  *        Pagos es el bueno.
@@ -24,9 +27,6 @@ declare(strict_types=1);
  *    reactivaciones, y la siguiente ejecución envía a Grezz solo los
  *    aprobados del día, revisando todo otra vez.
  */
-
-/** Diferencia máxima aceptada entre el saldo de Pagos y el de UISP. */
-const UBB_TOLERANCIA_SALDO_UISP = 1.00;
 
 /** Horas máximas desde la última sincronización de una factura de UISP. */
 const UBB_HORAS_SINCRONIZACION_UISP = 24;
@@ -90,7 +90,10 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
     $diasSincronizados = max(1, (int)(getenv('UBB_UISP_FACTURAS_DIAS') ?: 62)) - 2;
     $emitidaDesde = (new DateTimeImmutable("-$diasSincronizados days"))->format('Y-m-d');
     $mensualidades = [];
-    $motivo = null;
+    $saldoACortar = 0.0;
+    $hayAdeudoConfirmado = false;
+    $todasPagadasEnUisp = (bool)$filas;
+    $motivoDuda = null;
 
     foreach ($filas as $f) {
         $saldo = round((float)$f['monto'] - (float)$f['pagado'], 2);
@@ -100,104 +103,80 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
             'monto' => (float)$f['monto'],
             'pagado' => (float)$f['pagado'],
             'saldo' => $saldo,
+            'estado' => 'DUDA', // DEBE, PAGADA_UISP o DUDA
         ];
 
         if ($f['uisp_invoice_id'] !== null) {
+            // Se factura en UISP: manda UISP (decidido el 01/12/2026).
             $numero = (string)($f['uisp_numero'] ?: $f['uisp_invoice_id']);
             $m['factura'] = "UISP $numero";
 
             if ($f['uisp_estado'] === null) {
-                $m['confirmacion'] = 'La factura de UISP no está sincronizada';
+                $m['confirmacion'] = "La factura $numero de UISP no está sincronizada";
+            } elseif (!$sincronizacionVigente) {
+                $m['confirmacion'] = 'Las facturas de UISP no se sincronizan bien desde '
+                    . ($ultimaSincronizacion ?? 'nunca') . ' (proceso FACTURAS_UISP)';
+            } elseif ((string)$f['uisp_emision'] < $emitidaDesde) {
+                $m['confirmacion'] = "La factura $numero es del {$f['uisp_emision']}, más vieja de lo que se sincroniza con UISP";
             } else {
                 $m['factura'] .= " ({$f['uisp_estado']}, saldo $" . number_format((float)$f['uisp_saldo'], 2) . ')';
 
-                if (!in_array($f['uisp_estado'], ['PENDIENTE', 'PARCIAL'], true)) {
-                    $m['confirmacion'] = $f['uisp_estado'] === 'PAGADA'
-                        ? "UISP marca pagada la factura $numero: falta aplicar el pago en Pagos ("
-                            . explicarPagosUisp($conexion, (string)$f['uisp_pagos']) . ')'
-                        : "La factura $numero está {$f['uisp_estado']} en UISP";
-                } elseif (abs((float)$f['uisp_saldo'] - $saldo) > UBB_TOLERANCIA_SALDO_UISP) {
-                    $m['confirmacion'] = sprintf(
-                        'El saldo no coincide: Pagos $%s, UISP $%s (factura %s)',
-                        number_format($saldo, 2),
-                        number_format((float)$f['uisp_saldo'], 2),
-                        $numero
-                    );
-                } elseif (!$sincronizacionVigente) {
-                    $m['confirmacion'] = 'Las facturas de UISP no se sincronizan bien desde '
-                        . ($ultimaSincronizacion ?? 'nunca') . ' (proceso FACTURAS_UISP)';
-                } elseif ((string)$f['uisp_emision'] < $emitidaDesde) {
-                    $m['confirmacion'] = "La factura $numero es del {$f['uisp_emision']}, más vieja de lo que se sincroniza con UISP";
+                if (in_array($f['uisp_estado'], ['PAGADA', 'ANULADA'], true)) {
+                    $m['estado'] = 'PAGADA_UISP';
+                    $m['confirmacion'] = "UISP la marca {$f['uisp_estado']}";
+                } elseif (in_array($f['uisp_estado'], ['PENDIENTE', 'PARCIAL'], true) && (float)$f['uisp_saldo'] > 0) {
+                    // Lo que se debe es lo que dice UISP.
+                    $m['estado'] = 'DEBE';
+                    $m['saldo'] = round((float)$f['uisp_saldo'], 2);
+                    $m['confirmacion'] = null;
                 } else {
-                    $m['confirmacion'] = null; // Confirmada.
+                    $m['confirmacion'] = "La factura $numero está {$f['uisp_estado']} en UISP";
                 }
             }
         } elseif ($f['id_factura'] !== null) {
             $m['factura'] = 'Plataforma, factura ' . $f['id_factura'];
-            $m['confirmacion'] = null; // Los pagos de estas facturas los maneja UBB.
+            $m['estado'] = 'DEBE'; // Los pagos de estas facturas los maneja UBB.
+            $m['confirmacion'] = null;
         } else {
             $m['factura'] = 'Sin factura (mensualidad por plan)';
             $m['confirmacion'] = 'No tiene factura de UISP ni de la plataforma para confirmar el adeudo';
         }
 
-        $motivo ??= $m['confirmacion'];
+        if ($m['estado'] === 'DEBE') {
+            $hayAdeudoConfirmado = true;
+            $saldoACortar += $m['saldo'];
+        } elseif ($m['estado'] === 'DUDA') {
+            $motivoDuda ??= $m['confirmacion'];
+        }
+
+        if ($m['estado'] !== 'PAGADA_UISP') {
+            $todasPagadasEnUisp = false;
+        }
+
         $mensualidades[] = $m;
     }
 
+    // Se corta si al menos una mensualidad vencida se debe de verdad. Las que
+    // UISP da por pagadas no cuentan. Si alguna está en duda, no se corta.
     if (!$filas) {
         $motivo = 'No se encontraron las mensualidades vencidas';
+    } elseif ($todasPagadasEnUisp) {
+        $motivo = 'Pagado en UISP';
+    } elseif ($motivoDuda !== null) {
+        $motivo = $motivoDuda;
+    } elseif (!$hayAdeudoConfirmado) {
+        $motivo = 'Ninguna mensualidad vencida tiene adeudo confirmado';
+    } else {
+        $motivo = null;
     }
 
-    return ['ok' => $motivo === null, 'motivo' => $motivo, 'mensualidades' => $mensualidades];
-}
-
-/**
- * Qué pasó en Pagos con los pagos de UISP que cubren una factura: si están
- * en Revisión UISP (y por qué), si se aplicaron a otra mensualidad o si no
- * se han importado.
- */
-function explicarPagosUisp(mysqli $conexion, string $pagosJson): string
-{
-    $pagos = json_decode($pagosJson, true);
-
-    if (!is_array($pagos) || !$pagos) {
-        return 'UISP no indica con qué pago';
-    }
-
-    $stmt = $conexion->prepare("
-        SELECT estado_aplicacion, motivo_revision, id_pago_ubb
-        FROM uisp_pagos_importacion
-        WHERE uisp_payment_id = ?
-        LIMIT 1
-    ");
-    $partes = [];
-
-    foreach ($pagos as $p) {
-        $idPago = (int)($p['pago'] ?? 0);
-        $texto = "pago UISP $idPago por $" . number_format((float)($p['monto'] ?? 0), 2) . ': ';
-
-        $stmt->bind_param('i', $idPago);
-        $stmt->execute();
-        $fila = $stmt->get_result()->fetch_assoc();
-
-        if (!$fila) {
-            $texto .= 'todavía no se importa a Pagos';
-        } elseif ($fila['estado_aplicacion'] === 'REVISION') {
-            $texto .= 'está en Revisión UISP' . ($fila['motivo_revision'] ? ' (' . $fila['motivo_revision'] . ')' : '');
-        } elseif ($fila['estado_aplicacion'] === 'APLICADO') {
-            $texto .= 'se aplicó en Pagos (pago ' . $fila['id_pago_ubb'] . '), pero a otra mensualidad o por otro monto';
-        } elseif ($fila['estado_aplicacion'] === 'HISTORICO') {
-            $texto .= 'quedó como histórico (no se aplicó a mensualidades)';
-        } else {
-            $texto .= 'importado, sin aplicar todavía';
-        }
-
-        $partes[] = $texto;
-    }
-
-    $stmt->close();
-
-    return implode('; ', $partes);
+    return [
+        'ok' => $motivo === null,
+        'pagado_en_uisp' => $todasPagadasEnUisp,
+        'motivo' => $motivo,
+        'saldo' => round($saldoACortar, 2),
+        'mensualidades' => $mensualidades,
+    ];
 }
 
 /** Fin de la última sincronización de facturas de UISP que se guardó sin errores. */
