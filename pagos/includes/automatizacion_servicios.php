@@ -48,6 +48,54 @@ function servicioEnPiloto(int $idServicio): bool
 }
 
 /**
+ * Días en que se puede cortar (acordado con Grezz el 01/12/2026): solo de
+ * lunes a viernes y sin días festivos, porque el cliente que paga en fin de
+ * semana o festivo no tiene quién lo atienda. Las reactivaciones no tienen
+ * esta restricción.
+ *
+ * Festivos: los de descanso obligatorio de la Ley Federal del Trabajo
+ * (art. 74) y los que se agreguen en UBB_DIAS_SIN_CORTE
+ * (AAAA-MM-DD separados por comas, por ejemplo "2026-12-12,2026-12-24").
+ *
+ * @return string|null null si se puede cortar; si no, el motivo.
+ */
+function motivoDiaSinCortes(DateTimeImmutable $dia): ?string
+{
+    if ((int)$dia->format('N') >= 6) {
+        return 'fin de semana';
+    }
+
+    $anio = (int)$dia->format('Y');
+    $lunes = fn(string $orden, string $mes) => (new DateTimeImmutable("$orden monday of $mes $anio"))->format('Y-m-d');
+
+    $festivos = [
+        "$anio-01-01" => 'Año Nuevo',
+        $lunes('first', 'february') => 'Día de la Constitución',
+        $lunes('third', 'march') => 'Natalicio de Benito Juárez',
+        "$anio-05-01" => 'Día del Trabajo',
+        "$anio-09-16" => 'Día de la Independencia',
+        $lunes('third', 'november') => 'Día de la Revolución',
+        "$anio-12-25" => 'Navidad',
+    ];
+
+    // 1 de octubre, cada seis años, transmisión del Poder Ejecutivo (2030, 2036…).
+    if ($anio >= 2030 && ($anio - 2030) % 6 === 0) {
+        $festivos["$anio-10-01"] = 'Transmisión del Poder Ejecutivo';
+    }
+
+    foreach (explode(',', (string)getenv('UBB_DIAS_SIN_CORTE')) as $extra) {
+        $extra = trim($extra);
+        if ($extra !== '') {
+            $festivos[$extra] = 'día sin cortes (UBB_DIAS_SIN_CORTE)';
+        }
+    }
+
+    $hoy = $dia->format('Y-m-d');
+
+    return isset($festivos[$hoy]) ? "festivo: {$festivos[$hoy]}" : null;
+}
+
+/**
  * Quién suspendió el servicio según Grezz: PANEL, PAGOS, UISP o null.
  * Lo suspendido desde el panel de RADIUS (por ejemplo, equipos pendientes de
  * asignar) no se reactiva por la API: lo reactivan allá después de revisar

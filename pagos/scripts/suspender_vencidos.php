@@ -75,6 +75,20 @@ try {
     $hoy = new DateTimeImmutable('today');
     $limite = $hoy->modify('-' . UBB_DIAS_GRACIA . ' days')->format('Y-m-d');
 
+    // Solo de lunes a viernes y sin festivos (acordado con Grezz).
+    $sinCortes = motivoDiaSinCortes($hoy);
+
+    if ($sinCortes !== null) {
+        if ($confirmar) {
+            echo "Hoy no se corta ($sinCortes). No se envió nada.\n";
+            $contadores['dia_sin_cortes'] = $sinCortes;
+            registrarEjecucion($conexion, 'SUSPENSION', $confirmar, $inicio, $contadores);
+            exit(0);
+        }
+
+        echo "AVISO: hoy no se corta ($sinCortes); la simulación sigue solo para revisar.\n";
+    }
+
     if ($automatizacionDesde !== null) {
         $fechaDesde = DateTimeImmutable::createFromFormat('!Y-m-d', $automatizacionDesde);
 

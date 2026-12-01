@@ -406,7 +406,7 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 3. Al terminar, borrar la llave de prueba del servidor y del contenedor.
 
-**Resultado:** la prueba real se hizo con Grezz y salió bien: corte y reactivación reales, con aviso a Telegram. Por eso PPPoE quedó habilitado junto con DHCP (`UBB_TIPOS_AUTOMATICOS`, 01/12/2026).
+**Resultado:** los pasos 1 a 7 se hicieron con Grezz y salieron bien (corte y reactivación reales, con aviso a Telegram); por eso PPPoE quedó habilitado junto con DHCP (`UBB_TIPOS_AUTOMATICOS`, 01/12/2026). **Falta el paso 8**, antes de que Grezz entregue la llave de producción.
 
 ## Activar el modo real
 
@@ -414,7 +414,7 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 | Proceso | Cuándo | Qué pide a Grezz |
 |---|---|---|
-| `scripts/suspender_vencidos.php` | Diario 10:00, después de conciliar | `SUSPENDER` a los que pasaron los 10 días de gracia (freno: máximo 20 por día) |
+| `scripts/suspender_vencidos.php` | 10:00 de lunes a viernes sin festivos, después de conciliar | `SUSPENDER` a los que pasaron los 10 días de gracia (freno: máximo 20 por día) |
 | `scripts/conciliar_automatico.php` | Cada 30 min | `REACTIVAR` al conciliar un pago del banco que deja la mensualidad pagada |
 | `scripts/reactivar_pagados.php` | Cada 5 min | `REACTIVAR` a los que cortó Pagos y pagaron por otro medio (ventanilla, UISP) |
 | `api/recuperar_pendientes.php` | Cada 10 min | Reintenta las solicitudes sin respuesta, con el mismo `solicitud_id`, durante 24 horas; después quedan `PENDIENTE` para revisión |
@@ -442,21 +442,32 @@ En modo real, `UBB_SERVICIOS_PILOTO = null` **no** significa todos: ningún serv
 sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/verificar_grezz.php --servicio=N
 ```
 
+### Acordado con Grezz (01/12/2026)
+
+- **Llave:** `/etc/ubb-grezz.token` es la de prueba y solo sirve para el servicio de prueba (en `/salud` da 401). Grezz hace la de producción **después del paso 8** de la prueba y la entrega en persona. Cuando se borre la llave de prueba de dns-server, él la borra de su lado.
+- **Grupo piloto:** Grezz manda 5 a 10 servicios ya revisados.
+- **Horario de cortes:** 10:00, **solo de lunes a viernes y sin festivos** (`motivoDiaSinCortes()` en `includes/automatizacion_servicios.php`; días extra en `UBB_DIAS_SIN_CORTE`). Las reactivaciones van cada 5 minutos a cualquier hora.
+- **De una en una:** un solo bloqueo (`ubb_grezz_envio`) para todas las solicitudes, así nunca van dos a la vez; con `ROUTER_SIN_RESPUESTA` se reintenta con el mismo `solicitud_id`. Máximo 20 cortes al día.
+- **Corte por error:** primero se manda "reactivar" desde Pagos; si no se puede, se le avisa a Grezz y lo reactiva desde su panel. Avisarle también si un corte responde algo distinto de `APLICADO` o `SIN_CAMBIOS` (salen como rechazadas en Cortes y reactivaciones).
+- **Primer corte real:** avisarle el día y la hora.
+
 ### Pasos
 
-1. `git pull` en dns-server y abrir **Cortes y reactivaciones**.
-2. Correr `verificar_grezz.php`: todo correcto.
-3. Grezz confirma que `/etc/ubb-grezz.token` sirve en modo real (o entrega otra) y la lista del grupo piloto. Se llena `UBB_SERVICIOS_PILOTO` y se hace `git pull`.
-4. Simulación de cada proceso con `-e UBB_GREZZ_REAL=1` pero **sin** `--confirmar` (no envía nada) para ver qué haría con el piloto.
-5. Revisar que no haya solicitudes `PENDIENTE` de la simulación (página Cortes y reactivaciones): al pasar a real se reintentarían de verdad.
-6. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión, conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
-7. Avisar a Christian (llegan avisos reales a Telegram) y al personal.
-8. El primer día, revisar la página y los logs; ampliar el piloto poco a poco.
-9. Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor.
+1. ✅ `git pull` en dns-server y `verificar_grezz.php`.
+2. **Paso 8 de la prueba real** con Grezz (la llave de prueba con otro servicio debe ser rechazada), en simulación:
+   `sudo docker exec -e UBB_GREZZ_TOKEN_FILE=/etc/ubb-grezz-prueba.token servidor-aviso-yomyom php /var/www/html/pagos/scripts/prueba_real_grezz.php --servicio=<prueba> --paso=8 --otro=<otro servicio>`
+3. Grezz entrega la llave de producción: se guarda en `/etc/ubb-grezz.token` (host y contenedor) y `verificar_grezz.php` debe dar HTTP 200 en `/salud` con esa llave.
+4. Con la lista de Grezz se llena `UBB_SERVICIOS_PILOTO` y se hace `git pull`.
+5. Simulación de cada proceso con `-e UBB_GREZZ_REAL=1` pero **sin** `--confirmar` (no envía nada) para ver qué haría con el piloto.
+6. Revisar que no haya solicitudes `PENDIENTE` de la simulación (página Cortes y reactivaciones): al pasar a real se reintentarían de verdad.
+7. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión (`0 10 * * 1-5`), conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
+8. Avisar a Grezz (día y hora del primer corte), a Christian (avisos reales a Telegram) y al personal.
+9. El primer día, revisar la página y los logs; ampliar el piloto poco a poco.
+10. Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor, y avisarle a Grezz.
 
 ## Pendiente
 
-- **Grezz en modo real** (ver *Activar el modo real*): falta que Grezz confirme que `/etc/ubb-grezz.token` sirve en modo real, la lista del grupo piloto y el cambio del cron.
+- **Grezz en modo real** (ver *Activar el modo real*): falta el paso 8 de la prueba, la llave de producción, la lista del grupo piloto y el cambio del cron.
   Mientras tanto, todo pago que se cobre por fuera debe quedar también en UBB Pagos, para que no se vuelva a cortar.
 - **API de BBVA:** cuando esté disponible, sus movimientos se guardan en `movimientos_bancarios` con `fuente_datos = 'API'` y siguen exactamente el mismo proceso.
 

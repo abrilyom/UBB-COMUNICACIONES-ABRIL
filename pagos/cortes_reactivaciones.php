@@ -135,7 +135,15 @@ try {
 
     foreach ($filasProximas as $f) {
         $id = (int)$f["id_servicio"];
+        // Primer día en que el proceso puede cortar: a partir del día 11 y de
+        // hoy, de lunes a viernes y sin festivos.
         $fechaCorte = (new DateTimeImmutable($f["vencimiento"]))->modify("+" . (UBB_DIAS_GRACIA + 1) . " days");
+        if ($fechaCorte < $hoy) {
+            $fechaCorte = $hoy;
+        }
+        while (motivoDiaSinCortes($fechaCorte) !== null) {
+            $fechaCorte = $fechaCorte->modify("+1 day");
+        }
         $estadoGrezz = strtoupper((string)($grezz[$id]["estado_actual"] ?? ""));
         $tipo = isset($grezz[$id]) ? tipoServicioGrezz($grezz[$id]) : null;
 
@@ -269,8 +277,8 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             <h2 class="cr-titulo">Próximas suspensiones</h2>
             <p class="cr-ayuda">
                 Servicios con una mensualidad sin pagar cuya gracia (<?= UBB_DIAS_GRACIA ?> días) ya terminó en el
-                último mes o termina en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. La suspensión corre todos los
-                días a las 10:00; antes revisa que no haya un abono sin conciliar con su referencia.
+                último mes o termina en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. La suspensión corre de lunes a
+                viernes a las 10:00, sin festivos; antes revisa que no haya un abono sin conciliar con su referencia.
                 <?php if ($errorGrezz): ?><strong>Grezz no respondió: no se pudo saber quién ya está cortado.</strong><?php endif; ?>
             </p>
             <div class="hist-tabla-scroll">

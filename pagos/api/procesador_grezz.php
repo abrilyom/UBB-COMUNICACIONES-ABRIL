@@ -21,13 +21,13 @@ function procesarSolicitudGrezz(
         throw new InvalidArgumentException('ID de servicio inválido.');
     }
 
-    $claveBloqueo = 'ubb_sol_' . substr(
-        hash('sha256', $idServicio),
-        0,
-        48
-    );
+    // Un solo bloqueo para todos los servicios: Grezz pidió (01/12/2026) que
+    // las solicitudes vayan de una en una, esperando la respuesta antes de
+    // mandar la siguiente. Así no se cruzan la suspensión, la conciliación,
+    // la reactivación y los reintentos aunque corran al mismo tiempo.
+    $claveBloqueo = 'ubb_grezz_envio';
 
-    $stmtLock = $conexion->prepare('SELECT GET_LOCK(?, 10)');
+    $stmtLock = $conexion->prepare('SELECT GET_LOCK(?, 60)');
     $stmtLock->bind_param('s', $claveBloqueo);
     $stmtLock->execute();
 
@@ -39,7 +39,7 @@ function procesarSolicitudGrezz(
             'id_solicitud' => $idSolicitud,
             'estado' => 'PENDIENTE',
             'codigo_http' => null,
-            'mensaje' => 'No se pudo obtener el bloqueo del servicio. Se conserva pendiente.'
+            'mensaje' => 'Otra solicitud a Grezz sigue en curso. Se conserva pendiente y se reintenta.'
         ];
     }
 
