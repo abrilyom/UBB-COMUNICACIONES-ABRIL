@@ -45,3 +45,60 @@
 .cr-estado--pendiente  { color: #765000; background: #fff3cf; }
 .cr-estado--rechazada  { color: #a32929; background: #fde8e8; }
 .cr-estado--manual     { color: #245d91; background: #e5f1fc; }
+
+/* Cortes por aprobar */
+.cr-estado--por_aprobar  { color: #765000; background: #fff3cf; }
+.cr-estado--aprobado     { color: #245d91; background: #e5f1fc; }
+.cr-estado--descartado   { color: #5b5470; background: #eeebf3; }
+.cr-estado--enviado      { color: #1f6b3a; background: #e3f5e9; }
+.cr-estado--ya_no_aplica { color: #5b5470; background: #eeebf3; }
+.cr-estado--vencido      { color: #5b5470; background: #eeebf3; }
+
+.cr-quien {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: #6b6475;
+}
+
+.cr-linea {
+    margin-top: 6px;
+}
+
+.cr-linea span {
+    display: block;
+    color: #6b6475;
+}
+
+.cr-motivo summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #7a4d86;
+}
+
+.cr-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 12px;
+}
+
+.cr-nota {
+    flex: 1 1 260px;
+    padding: 8px 10px;
+    border: 1px solid #ddd3e2;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 13px;
+}
+
+.cr-mensaje {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+}
+
+.cr-mensaje--ok    { color: #1f6b3a; background: #e3f5e9; }
+.cr-mensaje--error { color: #a32929; background: #fde8e8; }

@@ -13,14 +13,23 @@ declare(strict_types=1);
  *   - que el servicio no esté ya suspendido en Grezz,
  *   - que sea de un tipo habilitado (UBB_TIPOS_AUTOMATICOS: por ahora solo
  *     DHCP; los PPPoE vencidos se listan para corte manual),
- *   - que no exista otra solicitud pendiente para el servicio.
+ *   - que no exista otra solicitud pendiente para el servicio,
+ *   - que cada mensualidad vencida esté respaldada por su factura (UISP con
+ *     el mismo saldo, o la plataforma de Jamileth). Ver cortes_aprobacion.php.
+ *
+ * Cortes con aprobación (por defecto): no corta solo. Deja cada corte
+ * POR_APROBAR en cortes_por_aprobar; una persona lo aprueba en Cortes y
+ * reactivaciones y la siguiente ejecución (desde las UBB_HORA_CORTES, 10 por
+ * defecto) envía a Grezz los aprobados del día, revisando todo otra vez.
+ * Con UBB_CORTES_AUTOMATICOS=1 envía sin aprobación.
  *
  * Frenos de seguridad:
  *   - UBB_AUTOMATIZACION_DESDE=AAAA-MM-DD (obligatoria para --confirmar):
  *     solo cuentan las mensualidades que vencen a partir de esa fecha.
  *     Evita cortar por adeudos históricos que se cobraron fuera del sistema.
- *   - UBB_MAX_SUSPENSIONES (por defecto 20): si hay más candidatos, no se
- *     envía nada salvo que se agregue --forzar.
+ *   - UBB_MAX_SUSPENSIONES (por defecto 20): máximo de cortes al día. Sin
+ *     aprobación, si hay más candidatos no se envía nada salvo con --forzar.
+ *   - Solo de lunes a viernes y sin festivos.
  *
  * Uso:
  *   php suspender_vencidos.php               (simulación, no guarda nada)
@@ -34,6 +43,7 @@ require_once __DIR__ . '/../includes/entorno_cli.php';
 require_once __DIR__ . '/../includes/conciliacion.php';
 require_once __DIR__ . '/../includes/automatizacion_servicios.php';
 require_once __DIR__ . '/../includes/notificaciones_cola.php';
+require_once __DIR__ . '/../includes/cortes_aprobacion.php';
 
 $opciones = array_slice($argv, 1);
 
@@ -59,9 +69,15 @@ $contadores = [
     'no_gestionados' => 0,
     'red_distinta' => 0,
     'con_abono_sin_conciliar' => 0,
+    'sin_confirmar_factura' => 0,
+    'por_aprobar' => 0,
+    'descartados' => 0,
     'solicitadas' => 0,
     'no_registradas' => 0,
 ];
+$conAprobacion = cortesConAprobacion();
+$horaCortes = (int)(getenv('UBB_HORA_CORTES') ?: 10);
+$idsVigentes = [];
 
 try {
     $conexion = conectarPagosCli();
@@ -103,6 +119,28 @@ try {
     }
 
     $desdeSql = $automatizacionDesde ?? '1000-01-01';
+    $hoyTexto = $hoy->format('Y-m-d');
+    $puedeEnviarHoy = (int)date('G') >= $horaCortes;
+
+    echo $conAprobacion
+        ? "Cortes CON APROBACIÓN: se envían solo los aprobados en Cortes y reactivaciones"
+            . ($puedeEnviarHoy ? ".\n" : " (desde las $horaCortes:00).\n")
+        : "Cortes SIN APROBACIÓN (UBB_CORTES_AUTOMATICOS=1).\n";
+
+    if ($confirmar && $conAprobacion) {
+        try {
+            $conexion->query('SELECT 1 FROM cortes_por_aprobar LIMIT 0');
+        } catch (Throwable $e) {
+            throw new RuntimeException(
+                'Falta aplicar la migración 2026-12-12_cortes_por_aprobar.sql. No se envió nada.'
+            );
+        }
+
+        $vencidas = cerrarPropuestasAnteriores($conexion, $hoyTexto);
+        if ($vencidas > 0) {
+            echo "$vencidas propuesta(s) de días anteriores sin enviar quedaron como VENCIDO.\n";
+        }
+    }
 
     echo "Fecha: " . $hoy->format('Y-m-d')
         . " | Se suspenden mensualidades vencidas antes del $limite\n";
@@ -146,6 +184,9 @@ try {
 
     if (!$candidatos) {
         echo "No hay servicios por suspender.\n";
+        if ($confirmar && $conAprobacion) {
+            marcarPropuestasSinEfecto($conexion, $hoyTexto, []);
+        }
         registrarEjecucion($conexion, 'SUSPENSION', $confirmar, $inicio, $contadores);
         exit(0);
     }
@@ -167,7 +208,8 @@ try {
 
     echo "\n";
 
-    if ($confirmar && count($candidatos) > $maxSuspensiones && !$forzar) {
+    // Con aprobación el freno es el máximo de envíos al día (más abajo).
+    if ($confirmar && !$conAprobacion && count($candidatos) > $maxSuspensiones && !$forzar) {
         throw new RuntimeException(sprintf(
             'Hay %d servicios por suspender y el máximo por ejecución es %d. ' .
             'No se envió nada. Revisa la simulación; si es correcto, agrega --forzar.',
@@ -255,8 +297,7 @@ try {
             continue;
         }
 
-        // Solo se corta automáticamente el tipo habilitado (DHCP). PPPoE va a
-        // corte manual hasta que se pruebe su suspensión en Grezz.
+        // Solo los tipos habilitados (UBB_TIPOS_AUTOMATICOS: DHCP y PPPoE).
         $tipoGrezz = tipoServicioGrezz($redGrezz[$idServicio] ?? []);
 
         if (!tipoGestionableAutomaticamente($tipoGrezz)) {
@@ -287,12 +328,80 @@ try {
             continue;
         }
 
+        // El adeudo tiene que estar respaldado por su factura (UISP o plataforma).
+        $confirmacion = confirmarAdeudoConFacturas($conexion, $idServicio, $limite, $desdeSql);
+
+        if (!$confirmacion['ok']) {
+            $contadores['sin_confirmar_factura']++;
+            echo "  · No se corta: {$confirmacion['motivo']}. Requiere revisión.\n\n";
+            continue;
+        }
+
+        if (!servicioEnPiloto($idServicio)) {
+            $contadores['no_gestionados']++;
+            echo "  · Fuera del grupo piloto: corte manual.\n\n";
+            continue;
+        }
+
         $motivo = sprintf(
             'Falta de pago: mensualidad con vencimiento %s sin liquidar después de %d días de gracia. Saldo vencido: %.2f MXN.',
             $fila['vencimiento_mas_antiguo'],
             UBB_DIAS_GRACIA,
             (float)$fila['saldo_vencido']
         );
+
+        // Cortes con aprobación: se envía solo lo aprobado hoy.
+        if ($conAprobacion) {
+            $propuesta = $confirmar ? propuestaDeHoy($conexion, $idServicio, $hoyTexto) : null;
+            $estadoPropuesta = $propuesta['estado'] ?? null;
+
+            if ($estadoPropuesta === 'DESCARTADO') {
+                $contadores['descartados']++;
+                echo "  · Descartado hoy por {$propuesta['decidido_por']}. No se corta.\n\n";
+                continue;
+            }
+
+            if ($estadoPropuesta === 'ENVIADO') {
+                $idsVigentes[] = $idServicio;
+                echo "  · Ya se envió hoy (solicitud {$propuesta['id_solicitud']}).\n\n";
+                continue;
+            }
+
+            if ($confirmar) {
+                guardarPropuestaCorte(
+                    $conexion,
+                    $hoyTexto,
+                    $idServicio,
+                    $idCliente,
+                    (float)$fila['saldo_vencido'],
+                    (string)$fila['vencimiento_mas_antiguo'],
+                    (string)$fila['referencia'],
+                    $motivo,
+                    [
+                        'tipo' => $tipoGrezz,
+                        'mensualidades' => $confirmacion['mensualidades'],
+                        'pagos' => ultimosPagosServicio($conexion, $idServicio),
+                    ]
+                );
+                $idsVigentes[] = $idServicio;
+            }
+
+            if ($estadoPropuesta !== 'APROBADO') {
+                $contadores['por_aprobar']++;
+                echo "  ⏳ Por aprobar en Cortes y reactivaciones.\n\n";
+                continue;
+            }
+
+            if (!$puedeEnviarHoy) {
+                echo "  ⏳ Aprobado; se envía desde las $horaCortes:00.\n\n";
+                continue;
+            }
+
+            if (cortesEnviadosHoy($conexion) >= $maxSuspensiones) {
+                echo "  ⏳ Aprobado, pero ya se enviaron $maxSuspensiones cortes hoy (máximo). Queda para otro día.\n\n";
+                continue;
+            }
+        }
 
         $solicitud = solicitarCambioServicio(
             $conexion,
@@ -310,6 +419,15 @@ try {
         if (!$confirmar) {
             $contadores['solicitadas']++;
             continue;
+        }
+
+        if ($conAprobacion && isset($propuesta['id_propuesta'])) {
+            marcarPropuestaEnviada(
+                $conexion,
+                (int)$propuesta['id_propuesta'],
+                $solicitud['registrada'] ? $solicitud['id_solicitud'] : null,
+                mb_substr((string)$solicitud['mensaje'], 0, 255)
+            );
         }
 
         if ($solicitud['registrada']) {
@@ -334,12 +452,24 @@ try {
 
     $stmtAbono->close();
 
+    if ($confirmar && $conAprobacion) {
+        $sinEfecto = marcarPropuestasSinEfecto($conexion, $hoyTexto, $idsVigentes);
+        if ($sinEfecto > 0) {
+            echo "$sinEfecto propuesta(s) de hoy ya no aplican (pagaron o cambió algo).\n\n";
+        }
+    }
+
     echo "===== RESUMEN =====\n";
     echo "Servicios fuera de gracia:          {$contadores['candidatos']}\n";
     echo "Ya suspendidos en Grezz:            {$contadores['ya_suspendidos']}\n";
     echo "No gestionables por Grezz (manual): {$contadores['no_gestionados']}\n";
     echo "IP/MAC sin coincidencia (manual):   {$contadores['red_distinta']}\n";
     echo "Detenidos por abono sin conciliar:  {$contadores['con_abono_sin_conciliar']}\n";
+    echo "Adeudo sin confirmar con factura:   {$contadores['sin_confirmar_factura']}\n";
+    if ($conAprobacion) {
+        echo "Por aprobar:                        {$contadores['por_aprobar']}\n";
+        echo "Descartados hoy:                    {$contadores['descartados']}\n";
+    }
     echo ($confirmar ? "Suspensiones solicitadas:           " : "Suspensiones que se solicitarían:   ")
         . "{$contadores['solicitadas']}\n";
 

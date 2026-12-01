@@ -32,6 +32,78 @@ const CORTES_ESTADOS = [
 const CORTES_DIAS_HISTORIAL = 60;
 const CORTES_DIAS_PROXIMOS = 7;
 
+/* ---------- Aprobar o descartar cortes ---------- */
+$mensajeAccion = null;
+$errorAccion = null;
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    // Solo formularios enviados desde esta misma plataforma.
+    $origen = parse_url($_SERVER["HTTP_ORIGIN"] ?? $_SERVER["HTTP_REFERER"] ?? "", PHP_URL_HOST);
+    $propio = parse_url("http://" . ($_SERVER["HTTP_HOST"] ?? ""), PHP_URL_HOST);
+    $usuarioAccion = usuarioSesion();
+    $accion = (string)($_POST["accion"] ?? "");
+    $ids = array_values(array_filter(array_map(
+        fn($v) => filter_var($v, FILTER_VALIDATE_INT),
+        (array)($_POST["propuestas"] ?? [])
+    )));
+    $nota = mb_substr(trim((string)($_POST["nota"] ?? "")), 0, 255);
+
+    // De qué estados se puede pasar a cuál.
+    $transiciones = [
+        "aprobar" => ["APROBADO", ["POR_APROBAR"]],
+        "descartar" => ["DESCARTADO", ["POR_APROBAR", "APROBADO"]],
+        "regresar" => ["POR_APROBAR", ["APROBADO", "DESCARTADO"]],
+    ];
+
+    if (!$origen || $origen !== $propio) {
+        $errorAccion = "Solicitud no válida.";
+    } elseif ($usuarioAccion === null) {
+        $errorAccion = "Para aprobar o descartar cortes entra a Pagos desde la plataforma (con tu usuario).";
+    } elseif (!isset($transiciones[$accion]) || !$ids) {
+        $errorAccion = "Selecciona al menos un corte.";
+    } elseif ($accion === "descartar" && $nota === "") {
+        $errorAccion = "Escribe por qué se descarta (por ejemplo: ya pagó, se cobra en persona).";
+    } else {
+        try {
+            require_once __DIR__ . "/conexion.php";
+            [$nuevo, $desde] = $transiciones[$accion];
+            $quien = mb_substr((string)$usuarioAccion["nombre"], 0, 150);
+            $lista = implode(",", array_map("intval", $ids));
+            $estadosDesde = "'" . implode("','", $desde) . "'";
+
+            $stmt = $conexion->prepare("
+                UPDATE cortes_por_aprobar
+                SET estado = ?, decidido_por = ?, decidido_en = NOW(), nota = NULLIF(?, '')
+                WHERE id_propuesta IN ($lista)
+                  AND fecha = CURDATE()
+                  AND estado IN ($estadosDesde)
+            ");
+            $stmt->bind_param("sss", $nuevo, $quien, $nota);
+            $stmt->execute();
+            $cambiados = $stmt->affected_rows;
+            $stmt->close();
+
+            header("Location: cortes_reactivaciones.php?hecho=" . urlencode($accion) . "&n=" . $cambiados);
+            exit;
+        } catch (Throwable $e) {
+            error_log("Cortes por aprobar: " . $e->getMessage());
+            $errorAccion = "No se pudo guardar la decisión.";
+        }
+    }
+}
+
+if (isset($_GET["hecho"])) {
+    $n = (int)($_GET["n"] ?? 0);
+    $mensajeAccion = match ($_GET["hecho"]) {
+        "aprobar" => "$n corte(s) aprobado(s). Se envían a Grezz en la siguiente ejecución (máximo 30 minutos).",
+        "descartar" => "$n corte(s) descartado(s) por hoy.",
+        "regresar" => "$n corte(s) regresado(s) a por aprobar.",
+        default => null,
+    };
+}
+
+$propuestas = [];
+$errorPropuestas = null;
 $operaciones = [];
 $proximas = [];
 $kpis = ["suspendidos" => 0, "reactivados" => 0, "pendientes" => 0, "fallidas" => 0, "simuladas" => 0];
@@ -44,6 +116,19 @@ try {
     require_once __DIR__ . "/conexion_plataforma.php";
     require_once __DIR__ . "/includes/conciliacion.php";
     require_once __DIR__ . "/includes/automatizacion_servicios.php";
+    require_once __DIR__ . "/includes/cortes_aprobacion.php";
+
+    /* ---------- Cortes por aprobar de hoy ---------- */
+    try {
+        $propuestas = $conexion->query("
+            SELECT * FROM cortes_por_aprobar
+            WHERE fecha = CURDATE()
+            ORDER BY FIELD(estado, 'POR_APROBAR', 'APROBADO', 'ENVIADO', 'DESCARTADO', 'YA_NO_APLICA'),
+                     vencimiento, id_servicio
+        ")->fetch_all(MYSQLI_ASSOC);
+    } catch (Throwable $e) {
+        $errorPropuestas = "Falta aplicar la migración 2026-12-12_cortes_por_aprobar.sql.";
+    }
 
     /* ---------- Operaciones de los últimos días ---------- */
     $r = $conexion->query("
@@ -162,7 +247,7 @@ try {
         } elseif (!tipoGestionableAutomaticamente($tipo)) {
             $nota = ($tipo ?? "Sin tipo") . ": corte manual";
         } else {
-            $nota = "Se corta automáticamente";
+            $nota = "Pasa a cortes por aprobar";
         }
 
         $proximas[] = [
@@ -174,14 +259,15 @@ try {
             "saldo" => (float)$f["saldo"],
             "tipo" => $tipo,
             "nota" => $nota,
-            "automatico" => $nota === "Se corta automáticamente",
+            "automatico" => $nota === "Pasa a cortes por aprobar",
         ];
     }
 
     /* ---------- Nombres de los clientes (plataforma, solo lectura) ---------- */
     $idsClientes = array_unique(array_filter(array_merge(
         array_map(fn($o) => (int)$o["id_cliente"], $operaciones),
-        array_column($proximas, "id_cliente")
+        array_column($proximas, "id_cliente"),
+        array_map(fn($p) => (int)$p["id_cliente"], $propuestas)
     )));
     $nombres = [];
 
@@ -271,6 +357,112 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                 <span class="cc-kpi-detalle">Últimos 7 días; requieren revisión</span>
             </div>
         </div>
+
+        <!-- ================= CORTES POR APROBAR ================= -->
+        <?php
+        $porAprobar = count(array_filter($propuestas, fn($p) => $p["estado"] === "POR_APROBAR"));
+        $puedeDecidir = puedeModificar() && usuarioSesion() !== null;
+        ?>
+        <section class="cc-panel hist-tabla" id="por-aprobar">
+            <h2 class="cr-titulo">Cortes por aprobar hoy<?= $porAprobar ? " ($porAprobar)" : "" ?></h2>
+            <p class="cr-ayuda">
+                Ningún corte se envía sin aprobación. Cada uno ya pasó todas las revisiones: Grezz lo reporta activo,
+                su IP/MAC coincide y su factura (UISP o plataforma) también dice que falta pagar. Revisa el detalle;
+                lo aprobado se envía a Grezz en la siguiente ejecución, desde las 10:00, y se vuelve a revisar
+                antes de enviarlo. Lo que no se decida hoy no se envía.
+                <?php if (!$puedeDecidir): ?><strong>Para aprobar o descartar entra a Pagos desde la plataforma.</strong><?php endif; ?>
+            </p>
+
+            <?php if ($mensajeAccion): ?><div class="cr-mensaje cr-mensaje--ok"><?= escCortes($mensajeAccion) ?></div><?php endif; ?>
+            <?php if ($errorAccion): ?><div class="cr-mensaje cr-mensaje--error"><?= escCortes($errorAccion) ?></div><?php endif; ?>
+
+            <?php if ($errorPropuestas): ?>
+                <p class="hist-vacio"><?= escCortes($errorPropuestas) ?></p>
+            <?php elseif (!$propuestas): ?>
+                <p class="hist-vacio">No hay cortes por aprobar hoy.</p>
+            <?php else: ?>
+            <form method="post">
+                <div class="hist-tabla-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th><input type="checkbox" id="crTodos" aria-label="Seleccionar todos" <?= $puedeDecidir ? "" : "disabled" ?>></th>
+                                <th class="mens-col-cliente">Cliente</th>
+                                <th>Vence</th>
+                                <th class="hist-num">Saldo</th>
+                                <th>Por qué se corta</th>
+                                <th>Estado</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($propuestas as $p): ?>
+                            <?php
+                            $detalle = json_decode((string)$p["detalle_json"], true) ?: [];
+                            $decidible = in_array($p["estado"], ["POR_APROBAR", "APROBADO", "DESCARTADO"], true);
+                            ?>
+                            <tr>
+                                <td>
+                                    <?php if ($decidible): ?>
+                                        <input type="checkbox" name="propuestas[]" value="<?= (int)$p["id_propuesta"] ?>"
+                                               class="cr-check" <?= $puedeDecidir ? "" : "disabled" ?>
+                                               aria-label="Seleccionar servicio <?= (int)$p["id_servicio"] ?>">
+                                    <?php endif; ?>
+                                </td>
+                                <td class="hist-cliente mens-col-cliente">
+                                    <strong><?= escCortes($nombreCliente((int)$p["id_cliente"])) ?></strong>
+                                    <span>Servicio #<?= (int)$p["id_servicio"] ?><?= !empty($detalle["tipo"]) ? " · " . escCortes($detalle["tipo"]) : "" ?></span>
+                                    <?php if ($p["referencia"]): ?><span class="mens-ref"><?= escCortes($p["referencia"]) ?></span><?php endif; ?>
+                                </td>
+                                <td><?= escCortes(date("d/m/Y", strtotime($p["vencimiento"]))) ?></td>
+                                <td class="hist-num"><strong class="px-importe-vencido">$<?= number_format((float)$p["saldo_vencido"], 2) ?></strong></td>
+                                <td class="cr-motivo">
+                                    <details>
+                                        <summary>Mensualidades y pagos</summary>
+                                        <?php foreach ($detalle["mensualidades"] ?? [] as $m): ?>
+                                            <div class="cr-linea">
+                                                Vence <?= escCortes(date("d/m/Y", strtotime($m["vencimiento"]))) ?>:
+                                                $<?= number_format((float)$m["monto"], 2) ?>, pagado $<?= number_format((float)$m["pagado"], 2) ?>,
+                                                <strong>falta $<?= number_format((float)$m["saldo"], 2) ?></strong>
+                                                <span><?= escCortes($m["factura"] ?? "") ?></span>
+                                            </div>
+                                        <?php endforeach; ?>
+                                        <div class="cr-linea"><strong>Últimos pagos:</strong>
+                                            <?php if (empty($detalle["pagos"])): ?>
+                                                <span>ninguno registrado</span>
+                                            <?php endif; ?>
+                                            <?php foreach ($detalle["pagos"] ?? [] as $pg): ?>
+                                                <span><?= escCortes(date("d/m/Y", strtotime($pg["fecha"]))) ?> · $<?= number_format((float)$pg["monto"], 2) ?> · <?= escCortes($pg["metodo_pago"]) ?> · <?= escCortes($pg["estado_pago"]) ?></span>
+                                            <?php endforeach; ?>
+                                        </div>
+                                    </details>
+                                </td>
+                                <td>
+                                    <span class="cr-estado cr-estado--<?= escCortes(strtolower($p["estado"])) ?>">
+                                        <?= escCortes(UBB_ESTADOS_PROPUESTA[$p["estado"]] ?? $p["estado"]) ?>
+                                    </span>
+                                    <?php if ($p["decidido_por"]): ?>
+                                        <span class="cr-quien"><?= escCortes($p["decidido_por"]) ?>, <?= escCortes(date("H:i", strtotime($p["decidido_en"]))) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($p["nota"]): ?><span class="cr-quien"><?= escCortes($p["nota"]) ?></span><?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+
+                <?php if ($puedeDecidir): ?>
+                <div class="cr-acciones">
+                    <input type="text" name="nota" maxlength="255" class="cr-nota"
+                           placeholder="Nota (obligatoria para descartar: ya pagó, se cobra en persona...)">
+                    <button type="submit" name="accion" value="aprobar" class="hist-boton hist-boton--principal">Aprobar seleccionados</button>
+                    <button type="submit" name="accion" value="descartar" class="hist-boton">Descartar seleccionados</button>
+                    <button type="submit" name="accion" value="regresar" class="hist-boton">Regresar a por aprobar</button>
+                </div>
+                <?php endif; ?>
+            </form>
+            <?php endif; ?>
+        </section>
 
         <!-- ================= PRÓXIMAS SUSPENSIONES ================= -->
         <section class="cc-panel hist-tabla">
@@ -428,6 +620,13 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
 </main>
 
 <script>
+(() => {
+    const todos = document.getElementById("crTodos");
+    todos?.addEventListener("change", () => {
+        document.querySelectorAll(".cr-check:not(:disabled)").forEach(c => { c.checked = todos.checked; });
+    });
+})();
+
 (() => {
     const tabla = document.getElementById("crTabla");
     if (!tabla) return;

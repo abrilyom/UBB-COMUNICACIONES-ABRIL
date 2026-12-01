@@ -414,7 +414,7 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 | Proceso | Cuándo | Qué pide a Grezz |
 |---|---|---|
-| `scripts/suspender_vencidos.php` | 10:00 de lunes a viernes sin festivos, después de conciliar | `SUSPENDER` a los que pasaron los 10 días de gracia (freno: máximo 20 por día) |
+| `scripts/suspender_vencidos.php` | Cada 30 min de 8:00 a 15:30, de lunes a viernes sin festivos, después de conciliar | Deja **por aprobar** a los que pasaron los 10 días de gracia; desde las 10:00 manda `SUSPENDER` solo a los aprobados del día (máximo 20 por día) |
 | `scripts/conciliar_automatico.php` | Cada 30 min | `REACTIVAR` al conciliar un pago del banco que deja la mensualidad pagada |
 | `scripts/reactivar_pagados.php` | Cada 5 min | `REACTIVAR` a los que cortó Pagos y pagaron por otro medio (ventanilla, UISP) |
 | `api/recuperar_pendientes.php` | Cada 10 min | Reintenta las solicitudes sin respuesta, con el mismo `solicitud_id`, durante 24 horas; después quedan `PENDIENTE` para revisión |
@@ -422,14 +422,42 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 Cada solicitud tiene su propio `solicitud_id` (UUID), queda guardada con la respuesta de Grezz en `solicitudes_estado_servicio` y no se envía otra al mismo servicio mientras haya una pendiente. Grezz responde `REPETIDO` si recibe un `solicitud_id` que ya usó.
 
+### Antes de cortar: el adeudo se confirma con su factura
+
+Los pagos de muchos clientes vienen de UISP; si uno no se capturó o no se aplicó bien, Pagos vería un adeudo que no existe. Por eso `suspender_vencidos.php` revisa cada mensualidad vencida contra su factura (`includes/cortes_aprobacion.php`):
+
+| La mensualidad viene de | Se corta solo si |
+|---|---|
+| Factura de UISP (`uisp_invoice_id`) | En `uisp_facturas` está `PENDIENTE` o `PARCIAL`, con el mismo saldo que Pagos (±$1) y sincronizada en las últimas 24 horas |
+| Factura de la plataforma de Jamileth (`id_factura`) | Siempre: sus pagos los maneja UBB |
+| Mensualidad por plan, sin factura | Nunca: no hay con qué confirmarla |
+
+Si UISP la marca pagada o anulada, o el saldo no coincide, no se corta y la salida dice por qué (por ejemplo, *UISP marca pagada la factura 024691: falta aplicar el pago en Pagos*).
+
+### Cortes con aprobación
+
+`suspender_vencidos.php --confirmar` **no corta solo** (salvo con `UBB_CORTES_AUTOMATICOS=1`):
+
+1. Cada ejecución deja en `cortes_por_aprobar` (`db/migraciones/2026-12-12_cortes_por_aprobar.sql`) los servicios que pasaron todas las revisiones, con las mensualidades, la factura que las confirma y los últimos pagos.
+2. En **Cortes y reactivaciones → Cortes por aprobar hoy**, una persona con sesión de la plataforma los aprueba o los descarta (descartar pide una nota). Queda quién y a qué hora.
+3. Desde las 10:00 (`UBB_HORA_CORTES`), la siguiente ejecución vuelve a revisar todo y manda a Grezz solo los aprobados del día, de uno en uno, hasta 20 al día.
+4. Si el cliente paga antes, la propuesta pasa a *Ya no aplica*. Lo que no se decide ese día queda *No se decidió* y no se envía; al día siguiente se vuelve a proponer si sigue debiendo.
+
+Cron (lunes a viernes; en festivo el script no hace nada):
+
+```cron
+*/30 8-15 * * 1-5 (docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/conciliar_automatico.php --confirmar && docker exec -e UBB_AUTOMATIZACION_DESDE=2026-12-01 servidor-aviso-yomyom php /var/www/html/pagos/scripts/suspender_vencidos.php --confirmar) >> /var/log/ubb/suspension.log 2>&1
+```
+
 ### Freno del grupo piloto
 
 En modo real, `UBB_SERVICIOS_PILOTO = null` **no** significa todos: ningún servicio se corta ni se reactiva solo hasta que la lista tenga servicios (o el proceso corra con `UBB_GREZZ_TODOS=1`, cuando se quiera abrir a todos). En simulación, `null` sigue siendo todos.
 
 ### Página Cortes y reactivaciones
 
-`pagos/cortes_reactivaciones.php` (menú lateral), solo lectura:
+`pagos/cortes_reactivaciones.php` (menú lateral):
 
+- **Cortes por aprobar hoy:** aprobar, descartar (con nota) o regresar a por aprobar. Es lo único que se puede cambiar en la página; lo demás es solo lectura.
 - Cuántos se suspendieron y reactivaron automáticamente en 30 días (confirmados por Grezz), las pendientes y las rechazadas.
 - **Próximas suspensiones:** servicios cuya gracia terminó en el último mes o termina en los próximos 7 días, con lo que pasará (corte automático, corte manual, protegido, fuera del piloto).
 - **Operaciones:** cada solicitud con fecha, cliente, acción, origen (automática o el usuario que la pidió), motivo, estado y respuesta de Grezz.
@@ -457,10 +485,10 @@ sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/verificar
 2. **Paso 8 de la prueba real** con Grezz (la llave de prueba con otro servicio debe ser rechazada), en simulación:
    `sudo docker exec -e UBB_GREZZ_TOKEN_FILE=/etc/ubb-grezz-prueba.token servidor-aviso-yomyom php /var/www/html/pagos/scripts/prueba_real_grezz.php --servicio=<prueba> --paso=8 --otro=<otro servicio>`
 3. Grezz entrega la llave de producción: se guarda en `/etc/ubb-grezz.token` (host y contenedor) y `verificar_grezz.php` debe dar HTTP 200 en `/salud` con esa llave.
-4. Con la lista de Grezz se llena `UBB_SERVICIOS_PILOTO` y se hace `git pull`.
+4. Con la lista de Grezz se llena `UBB_SERVICIOS_PILOTO` y se hace `git pull`. Aplicar `db/migraciones/2026-12-12_cortes_por_aprobar.sql` (primero en pruebas).
 5. Simulación de cada proceso con `-e UBB_GREZZ_REAL=1` pero **sin** `--confirmar` (no envía nada) para ver qué haría con el piloto.
 6. Revisar que no haya solicitudes `PENDIENTE` de la simulación (página Cortes y reactivaciones): al pasar a real se reintentarían de verdad.
-7. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión (`0 10 * * 1-5`), conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
+7. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión (`*/30 8-15 * * 1-5`, ver *Cortes con aprobación*), conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
 8. Avisar a Grezz (día y hora del primer corte), a Christian (avisos reales a Telegram) y al personal.
 9. El primer día, revisar la página y los logs; ampliar el piloto poco a poco.
 10. Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor, y avisarle a Grezz.
