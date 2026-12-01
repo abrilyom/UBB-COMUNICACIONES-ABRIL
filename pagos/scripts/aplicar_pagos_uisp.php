@@ -29,8 +29,8 @@ declare(strict_types=1);
  *   - El pago se crea como PAGADO con referencia UISP-<id de pago UISP>.
  *   - También se aplica a las mensualidades de facturas de la plataforma de Jamileth
  *     (si cubrió la factura de UISP de un mes que ya cobra la plataforma, va a la
- *     mensualidad de ese mes). La plataforma ve lo aplicado a cada factura en la vista
- *     vw_pagos_por_factura.
+ *     mensualidad de ese mes). La plataforma solo muestra el estado de su factura, en la vista
+ *     vw_estado_facturas.
  *   - No llama a Grezz ni suspende o reactiva servicios.
  *
  * Uso:
@@ -195,8 +195,8 @@ try {
 
     /*
      * Los pagos de UISP también se aplican a las mensualidades de facturas de la plataforma
-     * (obligaciones_pago.id_factura). La plataforma ve lo que cada pago cubre de cada
-     * factura en la vista vw_pagos_por_factura (db/migraciones/2026-12-10_…).
+     * (obligaciones_pago.id_factura). La plataforma solo muestra si su factura está pagada,
+     * en la vista vw_estado_facturas (db/migraciones/2026-12-11_…).
      */
     $tieneIdFactura = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'id_factura'")->num_rows > 0;
 

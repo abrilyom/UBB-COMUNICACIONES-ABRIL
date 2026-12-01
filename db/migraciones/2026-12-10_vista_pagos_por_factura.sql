@@ -2,9 +2,10 @@
 --
 -- Un pago puede cubrir una factura de la plataforma completa, una parte, o varias
 -- mensualidades a la vez (p. ej. un pago de UISP de $550 que cubre $250 de un mes de
--- UISP y $300 de una factura de la plataforma). Por eso la plataforma no debe aplicar
--- el monto completo del pago (pagos.monto / pagos.id_factura), sino lo que UBB aplicó
--- a cada factura: esta vista, una fila por (factura, pago).
+-- UISP y $300 de una factura de la plataforma). Esta vista da el detalle de lo que UBB
+-- aplicó a cada factura: una fila por (factura, pago). Es solo informativa: la
+-- plataforma no maneja pagos, solo muestra el estado de su factura con
+-- vw_estado_facturas (2026-12-11_vista_estado_facturas.sql).
 --
 --   id_factura       factura de la plataforma (facturas.id_factura)
 --   id_pago          pago de UBB; folio_pago = PAG-000123
