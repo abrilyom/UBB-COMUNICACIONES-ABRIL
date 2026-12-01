@@ -90,6 +90,7 @@ $contadores = [
     'ligadas_por_servicio_uisp' => 0,
     'no_cobradas_por_corte' => 0,
     'reabiertas_por_factura' => 0,
+    'cubiertas_por_plataforma' => 0,
     'para_revision' => 0,
 ];
 $revision = [];
@@ -111,6 +112,10 @@ try {
     // Mensualidades que no se cobran por corte (2026-12-05_meses_sin_servicio.sql, opcional).
     $colNoCobro = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'no_cobro_motivo'")->num_rows > 0
         ? 'no_cobro_motivo' : 'NULL AS no_cobro_motivo';
+
+    // Mensualidades de facturas de la plataforma (2026-12-03_facturas_plataforma.sql, opcional).
+    $colFactura = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'id_factura'")->num_rows > 0
+        ? 'id_factura' : 'NULL AS id_factura';
 
     echo $confirmar
         ? "MODO: CONFIRMAR (se guardarán los cambios)\n"
@@ -181,11 +186,17 @@ try {
         $anulada = $f['estado'] === 'ANULADA';
 
         // ¿Ya hay mensualidad ligada a esta factura?
-        $stmt = $conexion->prepare("SELECT id_obligacion, monto, estado, $colNoCobro FROM obligaciones_pago WHERE uisp_invoice_id = ?");
+        $stmt = $conexion->prepare("SELECT id_obligacion, monto, estado, $colNoCobro, $colFactura FROM obligaciones_pago WHERE uisp_invoice_id = ?");
         $stmt->bind_param('i', $idFactura);
         $stmt->execute();
         $ligada = $stmt->get_result()->fetch_assoc();
         $stmt->close();
+
+        // Ese mes ya lo cobra una factura de la plataforma: manda la plataforma, no UISP.
+        if ($ligada && $ligada['id_factura'] !== null) {
+            $contadores['cubiertas_por_plataforma']++;
+            continue;
+        }
 
         if (!$ligada && $inicioPeriodo < $desde) {
             $contadores['antes_de_desde']++;
@@ -273,7 +284,7 @@ try {
 
             // ¿Existe ya la mensualidad de ese servicio y mes (por plan)?
             $stmt = $conexion->prepare("
-                SELECT id_obligacion, monto, estado, uisp_invoice_id, id_factura, $colNoCobro
+                SELECT id_obligacion, monto, estado, uisp_invoice_id, $colFactura, $colNoCobro
                 FROM obligaciones_pago
                 WHERE id_servicio = ? AND periodo = ? AND concepto = 'MENSUALIDAD'
             ");
@@ -282,7 +293,14 @@ try {
             $existente = $stmt->get_result()->fetch_assoc();
             $stmt->close();
 
-            if ($existente && ($existente['uisp_invoice_id'] !== null || $existente['id_factura'] !== null)) {
+            // Ese mes ya lo cobra una factura de la plataforma: no se crea la de UISP
+            // (sincronizar_facturas_plataforma.php avisa para cancelarla en UISP).
+            if ($existente && $existente['id_factura'] !== null) {
+                $contadores['cubiertas_por_plataforma']++;
+                continue;
+            }
+
+            if ($existente && $existente['uisp_invoice_id'] !== null) {
                 $revision[] = "Factura $numero (servicio $idServicio, $periodo): ese mes ya tiene la mensualidad "
                     . "{$existente['id_obligacion']} ligada a otra factura (¿dos facturas en el mismo mes?).";
                 continue;
@@ -397,6 +415,7 @@ try {
     echo "Ligadas por servicio de UISP:  {$contadores['ligadas_por_servicio_uisp']} (las demás, por cliente)\n";
     echo "No cobradas (servicio cortado): {$contadores['no_cobradas_por_corte']}\n";
     echo "Reabiertas (UISP sí facturó):  {$contadores['reabiertas_por_factura']}\n";
+    echo "Mes ya cobrado por la plataforma: {$contadores['cubiertas_por_plataforma']}\n";
 
     if ($revision) {
         echo "\nPara revisión ({$contadores['para_revision']}, primeras 30):\n";

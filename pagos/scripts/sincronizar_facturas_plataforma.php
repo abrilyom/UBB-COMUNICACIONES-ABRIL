@@ -4,8 +4,10 @@ declare(strict_types=1);
 /*
  * MENSUALIDADES DESDE LAS FACTURAS DE LA PLATAFORMA (Jamileth)
  *
- * Para los servicios que se facturan en la plataforma (servicios.factura_en_plataforma = 1)
- * lo que debe el cliente es su FACTURA, no el precio del plan: puede incluir
+ * Lo que se cobra en UBB sale de las facturas de la plataforma: todas sus facturas se
+ * toman, esté o no marcado el servicio (servicios.factura_en_plataforma). Si un mes
+ * también tiene factura de UISP, se cobra la de la plataforma y se avisa para cancelar
+ * la de UISP. Lo que debe el cliente es su FACTURA, no el precio del plan: puede incluir
  * reconexión, diferencia por cambio de paquete o equipo en parcialidades.
  *
  * Este script lee esas facturas (solo lectura en ubb_plataforma) y mantiene en
@@ -122,20 +124,10 @@ try {
                f.total, f.saldo, f.estado, f.fecha_limite_pago, f.es_prueba, s.uisp_service_id
         FROM facturas f
         INNER JOIN servicios s ON s.id_servicio = f.id_servicio
-        WHERE s.factura_en_plataforma = 1
-          AND COALESCE(s.sin_cobro, 0) = 0  -- sin cobro: no generan mensualidad
-        ORDER BY f.periodo_inicio, f.id_factura
-    ")->fetch_all(MYSQLI_ASSOC);
-
-    // Facturas de la plataforma para servicios que cobra UISP: no se toman (una sola fuente
-    // por servicio), pero se reportan para que no queden cobrando por fuera.
-    $facturasAjenas = $plataforma->query("
-        SELECT f.folio, f.id_servicio, f.periodo_inicio, f.total, f.estado, f.es_prueba
-        FROM facturas f
-        INNER JOIN servicios s ON s.id_servicio = f.id_servicio
-        WHERE COALESCE(s.factura_en_plataforma, 0) = 0
-          AND COALESCE(s.sin_cobro, 0) = 0
-          AND f.estado <> 'CANCELADA'
+        WHERE COALESCE(s.sin_cobro, 0) = 0  -- sin cobro: no generan mensualidad
+        -- Todas las facturas de la plataforma se cobran en UBB, esté o no marcado el
+        -- servicio (factura_en_plataforma): si hay factura de la plataforma para un mes,
+        -- esa es la que se cobra y la de UISP de ese mes sobra.
         ORDER BY f.periodo_inicio, f.id_factura
     ")->fetch_all(MYSQLI_ASSOC);
     $plataforma->close();
@@ -449,16 +441,7 @@ try {
 
     /* ===== 4. Avisos de cobro en las dos fuentes (solo reporta, no cambia nada) ===== */
 
-    // a) Factura de la plataforma para un servicio que cobra UISP.
-    foreach ($facturasAjenas as $f) {
-        $periodo = str_replace('-', '', substr((string)$f['periodo_inicio'], 0, 7));
-        $revision[] = "{$f['folio']} (servicio {$f['id_servicio']}, $periodo, " . pesosFp(centavosFp($f['total']))
-            . ", {$f['estado']}" . ((int)$f['es_prueba'] === 1 ? ', prueba' : '') . ') es de un servicio que cobra UISP '
-            . '(factura_en_plataforma = 0): no se tomó. Si la cobra la plataforma, marca el servicio; si no, cancélala en la plataforma.';
-        $contadores['en_conflicto']++;
-    }
-
-    // b) Mismo servicio y mes facturado en la plataforma y en UISP.
+    // Mismo servicio y mes facturado en la plataforma y en UISP: se cobra la de la plataforma.
     if ($conexion->query("SHOW TABLES LIKE 'uisp_facturas'")->num_rows > 0) {
         $stmtUisp = $conexion->prepare("
             SELECT numero, uisp_invoice_id, total, estado FROM uisp_facturas

@@ -195,6 +195,11 @@ try {
     $plataforma->close();
     $plataforma = null;
 
+    // Las mensualidades de facturas de la plataforma se cobran en UBB con su factura
+    // (pagos.id_factura): un pago de UISP nunca se aplica a ellas.
+    $sinFacturaPlataforma = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'id_factura'")->num_rows > 0
+        ? 'AND id_factura IS NULL' : '';
+
     $estados = $reintentar
         ? "(estado_aplicacion IS NULL OR estado_aplicacion = 'REVISION')"
         // Siempre incluye los que el personal ya decidió en Revisión UISP.
@@ -292,6 +297,7 @@ try {
                   AND concepto = 'MENSUALIDAD'
                   AND estado = 'PENDIENTE'
                   AND fecha_vencimiento IS NOT NULL
+                  $sinFacturaPlataforma
                 ORDER BY fecha_vencimiento ASC, id_obligacion ASC
                 FOR UPDATE
             ");
@@ -756,6 +762,7 @@ try {
                 WHERE id_cliente = ? AND id_servicio = ?
                   AND concepto = 'MENSUALIDAD' AND estado = 'PENDIENTE'
                   AND fecha_vencimiento IS NOT NULL
+                  $sinFacturaPlataforma
                 ORDER BY fecha_vencimiento ASC, id_obligacion ASC
                 FOR UPDATE
             ");
