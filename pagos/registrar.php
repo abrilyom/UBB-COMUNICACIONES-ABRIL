@@ -1033,7 +1033,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         );
                     }
 
-                    $datosTicket = obtenerDatosTicket($id_cliente, $id_servicio);
+                    $datosTicket = obtenerDatosTicket($id_cliente, $id_servicio, $conexion);
 
                     $html = construirHtmlTicket([
                         "folio" => $folio_pago,
@@ -1053,6 +1053,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             : 0,
                         "monto" => $monto,
                         "referencia" => $referencia,
+                        "referencia_ubb" => $datosTicket["referencia_ubb"],
                         "metodo_pago" => $metodo_pago,
                         "fecha_pago" => $fecha_pago,
                         "ruta_logo" => __DIR__ . "/../assets/img/globo-ubb-transparente.png",

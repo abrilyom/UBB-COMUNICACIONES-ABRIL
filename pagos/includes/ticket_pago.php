@@ -41,7 +41,8 @@ function textoPeriodoTicket(string $periodo): string
  *   folio, estado_pago (PAGADO|PENDIENTE), id_cliente, id_servicio (int|null),
  *   nombre, codigo_cliente, codigo_servicio, paquete, tecnologia,
  *   periodo, concepto, saldo_restante_centavos, monto (texto "289.00"),
- *   referencia, metodo_pago, fecha_pago ("Y-m-d H:i:s"), ruta_logo,
+ *   referencia, referencia_ubb (opcional, referencia permanente del servicio),
+ *   metodo_pago, fecha_pago ("Y-m-d H:i:s"), ruta_logo,
  *   atendio (opcional, p. ej. "Ana López · Operador"),
  *   conceptos (opcional, lista de [periodo, concepto, monto] si cubre varios meses),
  *   origen (opcional, p. ej. "UISP" o "Conciliación bancaria")
@@ -157,6 +158,12 @@ function construirHtmlTicket(array $t): string
 
     $metodo = $h($nombresMetodos[$metodoPago] ?? $metodoPago);
     $textoReferencia = $h($referencia !== "" ? $referencia : "Sin referencia");
+
+    /* Referencia UBB permanente del servicio (UBBC<cliente>S<servicio>), la que el cliente usa para pagar. */
+    $referenciaUbb = trim((string)($t["referencia_ubb"] ?? ""));
+    $filaReferenciaUbb = $referenciaUbb !== ""
+        ? '<tr><td>Referencia UBB</td><td class="der"><strong>' . $h($referenciaUbb) . '</strong></td></tr>'
+        : "";
 
     $zona = new DateTimeZone("America/Mexico_City");
     // Registrar pago guarda la fecha a las 12:00 (sin hora real); UISP y el banco sí traen hora.
@@ -356,8 +363,9 @@ function construirHtmlTicket(array $t): string
             <td>Método de pago</td>
             <td class="der"><strong>' . $metodo . '</strong></td>
         </tr>
+        ' . $filaReferenciaUbb . '
         <tr>
-            <td>Referencia</td>
+            <td>' . ($referenciaUbb !== "" ? "Referencia del pago" : "Referencia") . '</td>
             <td class="der">' . $textoReferencia . '</td>
         </tr>
         ' . $filaOrigen . '
@@ -426,10 +434,11 @@ function generarPdfTicket(string $html): string
 }
 
 /*
- * Datos legibles del cliente y servicio para el ticket (nombre, códigos, paquete).
+ * Datos legibles del cliente y servicio para el ticket (nombre, códigos, paquete) y,
+ * con la conexión de UBB Pagos, la referencia UBB permanente del servicio.
  * Si la base remota no responde, devuelve lo que tenga y el ticket usa los números.
  */
-function obtenerDatosTicket(int $idCliente, ?int $idServicio): array
+function obtenerDatosTicket(int $idCliente, ?int $idServicio, ?mysqli $conexionPagos = null): array
 {
     $datos = [
         "nombre" => "",
@@ -437,7 +446,31 @@ function obtenerDatosTicket(int $idCliente, ?int $idServicio): array
         "codigo_servicio" => "",
         "paquete" => "",
         "tecnologia" => "",
+        "referencia_ubb" => "",
     ];
+
+    if ($conexionPagos instanceof mysqli && $idServicio !== null) {
+        try {
+            $stmt = $conexionPagos->prepare(
+                "SELECT referencia_base FROM referencias_servicio
+                 WHERE id_cliente = ? AND id_servicio = ?
+                 LIMIT 1"
+            );
+
+            if ($stmt) {
+                $stmt->bind_param("ii", $idCliente, $idServicio);
+
+                if ($stmt->execute()) {
+                    $fila = $stmt->get_result()->fetch_assoc();
+                    $datos["referencia_ubb"] = $fila ? trim((string)$fila["referencia_base"]) : "";
+                }
+
+                $stmt->close();
+            }
+        } catch (Throwable $e) {
+            error_log("Referencia UBB del ticket: " . $e->getMessage());
+        }
+    }
 
     $remota = null;
 

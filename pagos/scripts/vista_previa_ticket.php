@@ -37,6 +37,7 @@ $html = construirHtmlTicket([
     'saldo_restante_centavos' => $pendiente ? 8900 : 0,
     'monto' => $pendiente ? '200.00' : '289.00',
     'referencia' => $pendiente ? 'UBB1095134211' : 'FAC-000005',
+    'referencia_ubb' => 'UBBC1095S1342',
     'metodo_pago' => $pendiente ? 'TRANSFERENCIA' : 'EFECTIVO',
     'fecha_pago' => '2026-11-26 12:00:00',
     'atendio' => 'Ana López · Operador',

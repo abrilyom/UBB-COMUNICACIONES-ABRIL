@@ -51,6 +51,7 @@ $nombreDescarga = "comprobante_pago_" . (int)$pago["id_pago"] . ".pdf";
 /* Mensualidades a las que se aplicó el pago. */
 $stmt = $conexion->prepare(
     "SELECT o.id_obligacion, o.periodo, o.concepto, o.monto AS monto_obligacion,
+            o.referencia_cobro,
             a.monto_aplicado,
             o.monto - COALESCE((
                 SELECT SUM(a2.monto_aplicado)
@@ -71,9 +72,18 @@ $aplicaciones = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
 
 $idServicio = $pago["id_servicio"] !== null ? (int)$pago["id_servicio"] : null;
-$datos = obtenerDatosTicket((int)$pago["id_cliente"], $idServicio);
+$datos = obtenerDatosTicket((int)$pago["id_cliente"], $idServicio, $conexion);
 
-$referencia = (string)($pago["referencia"] ?? "");
+$referencia = trim((string)($pago["referencia"] ?? ""));
+
+// Pagos guardados sin referencia (p. ej. en efectivo, antes del 01/12/2026): se muestra
+// la referencia de la mensualidad que cubrieron (UBBC…S…M<fecha>).
+if ($referencia === "") {
+    $referencia = implode(", ", array_values(array_unique(array_filter(array_map(
+        static fn($a) => trim((string)($a["referencia_cobro"] ?? "")),
+        $aplicaciones
+    ), "strlen"))));
+}
 
 $ticket = [
     "folio" => "PAG-" . str_pad((string)$pago["id_pago"], 6, "0", STR_PAD_LEFT),
@@ -90,6 +100,7 @@ $ticket = [
     "saldo_restante_centavos" => 0,
     "monto" => (string)$pago["monto"],
     "referencia" => $referencia,
+    "referencia_ubb" => $datos["referencia_ubb"],
     "metodo_pago" => strtoupper((string)$pago["metodo_pago"]),
     "fecha_pago" => (string)$pago["fecha_pago"],
     "ruta_logo" => __DIR__ . "/../assets/img/globo-ubb-transparente.png",
