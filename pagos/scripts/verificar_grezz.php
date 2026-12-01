@@ -67,10 +67,27 @@ if (is_file('/etc/ubb-grezz-prueba.token')) {
 }
 echo "\n";
 
-/** GET sencillo con la llave de consulta. */
-function getGrezz(string $ruta): array
+/**
+ * Oculta cualquier valor que parezca una llave (cadena larga sin espacios),
+ * por si la respuesta de Grezz la repitiera.
+ */
+function ocultarSecretos($valor)
 {
-    $token = @file_get_contents('/etc/ubb-grezz-consulta.token');
+    if (is_array($valor)) {
+        return array_map('ocultarSecretos', $valor);
+    }
+
+    if (is_string($valor) && preg_match('/^[A-Za-z0-9._~+\/=-]{24,}$/', $valor)) {
+        return '[oculto]';
+    }
+
+    return $valor;
+}
+
+/** GET sencillo con una llave (por defecto, la de consulta). */
+function getGrezz(string $ruta, string $archivoToken = '/etc/ubb-grezz-consulta.token'): array
+{
+    $token = @file_get_contents($archivoToken);
     $ch = curl_init(urlApiGrezz() . $ruta);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -91,15 +108,29 @@ function getGrezz(string $ruta): array
     ];
 }
 
-echo "== 3. GET /salud ==\n";
-$salud = getGrezz('/salud');
+echo "== 3. GET /salud (con cada llave) ==\n";
 
-if ($salud['error'] !== null) {
-    $mal("Sin conexión: {$salud['error']}");
-} elseif ($salud['http'] === 200) {
-    $ok('HTTP 200: ' . mb_substr($salud['cuerpo'], 0, 200));
-} else {
-    $mal("HTTP {$salud['http']}: " . mb_substr((string)$salud['cuerpo'], 0, 200));
+foreach ($llaves as $archivo => $uso) {
+    echo "  -- Llave de $uso ($archivo)\n";
+
+    if (!is_readable($archivo)) {
+        echo "     No se puede leer: se omite.\n";
+        continue;
+    }
+
+    $salud = getGrezz('/salud', $archivo);
+
+    if ($salud['error'] !== null) {
+        $mal("Sin conexión: {$salud['error']}");
+        continue;
+    }
+
+    ($salud['http'] === 200 ? $ok : $mal)("HTTP {$salud['http']}");
+    $json = json_decode((string)$salud['cuerpo'], true);
+    $texto = $json !== null
+        ? json_encode(ocultarSecretos($json), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)
+        : '(respuesta no es JSON, no se muestra)';
+    echo preg_replace('/^/m', '     ', $texto) . "\n";
 }
 echo "\n";
 
