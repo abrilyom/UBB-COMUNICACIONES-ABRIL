@@ -36,7 +36,11 @@ function servicioProtegido(int $idServicio): bool
  * ningún servicio se corta ni se reactiva solo, salvo que el proceso se
  * ejecute además con UBB_GREZZ_TODOS=1. En simulación, null = todos.
  */
-const UBB_SERVICIOS_PILOTO = null;
+const UBB_SERVICIOS_PILOTO = [
+    // Revisados por Grezz el 01/12/2026: activos, un solo equipo con MAC y conectados.
+    15, 37, 47, 99, 137, // DHCP
+    6, 7, 9, 10, 11,     // PPPoE
+];
 
 function servicioEnPiloto(int $idServicio): bool
 {
@@ -201,31 +205,64 @@ function huellasRedPlataforma(mysqli $plataforma, array $idsServicio): array
     }
 
     $huellas = [];
-    $r = $plataforma->query("
-        SELECT id_servicio, ip, mac
-        FROM integracion_winbox
-        WHERE id_servicio IN ($ids)
-    ");
+
+    // Usuario PPPoE (Jamileth, 01/12/2026): integracion_winbox.pppoe_name de
+    // los registros PPPOE ya RELACIONADOS con el servicio.
+    try {
+        $r = $plataforma->query("
+            SELECT id_servicio, ip, mac,
+                   IF(tipo_fuente = 'PPPOE' AND estado_vinculacion = 'RELACIONADO', pppoe_name, NULL) AS usuario_pppoe
+            FROM integracion_winbox
+            WHERE id_servicio IN ($ids)
+        ");
+    } catch (Throwable $e) {
+        // Sin esas columnas, solo IP y MAC.
+        $r = $plataforma->query("
+            SELECT id_servicio, ip, mac, NULL AS usuario_pppoe
+            FROM integracion_winbox
+            WHERE id_servicio IN ($ids)
+        ");
+    }
 
     while ($f = $r->fetch_assoc()) {
         $huellas[(int)$f['id_servicio']][] = [
             'ip' => trim((string)$f['ip']),
             'mac' => normalizarMacUbb($f['mac']),
+            'usuario' => normalizarUsuarioPppoe($f['usuario_pppoe']),
         ];
     }
 
     return $huellas;
 }
 
+function normalizarUsuarioPppoe(?string $usuario): string
+{
+    return mb_strtolower(trim((string)$usuario), 'UTF-8');
+}
+
 /**
  * Confirma que el servicio de Grezz es el mismo equipo que el de la
- * plataforma: al menos un registro con IP y/o MAC comparables y todas
- * iguales. Sin datos para comparar, devuelve false (no se corta).
+ * plataforma. En PPPoE basta con que el usuario PPPoE de Grezz sea el
+ * pppoe_name RELACIONADO de la plataforma. Si no, al menos un registro con
+ * IP y/o MAC comparables y todas iguales. Sin datos para comparar, devuelve
+ * false (no se corta).
  */
 function redCoincideConPlataforma(array $servicioGrezz, array $huellasServicio): bool
 {
     $ipG = trim((string)($servicioGrezz['ip'] ?? ''));
     $macG = normalizarMacUbb($servicioGrezz['mac'] ?? '');
+
+    // PPPoE: el usuario PPPoE identifica al cliente. La MAC que ve Grezz es la
+    // de la última conexión y puede ser de otro equipo de la instalación.
+    $usuarioG = normalizarUsuarioPppoe($servicioGrezz['usuario'] ?? '');
+
+    if ($usuarioG !== '' && tipoServicioGrezz($servicioGrezz) === 'PPPOE') {
+        foreach ($huellasServicio as $h) {
+            if (($h['usuario'] ?? '') === $usuarioG) {
+                return true;
+            }
+        }
+    }
 
     foreach ($huellasServicio as $h) {
         $comparables = 0;

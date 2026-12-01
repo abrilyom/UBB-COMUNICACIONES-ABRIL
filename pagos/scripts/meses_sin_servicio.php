@@ -22,9 +22,13 @@ declare(strict_types=1);
  *      CANCELADAS con motivo MES_DEL_CORTE (vencía antes del corte) o
  *      SERVICIO_CORTADO (vencía durante el corte). Las que tienen un pago
  *      parcial no se tocan y se listan para revisión.
- *    - La mensualidad del mes actual se cobra. Si el cliente paga en UBB Pagos
- *      (servicios que se facturan en la plataforma de Jamileth), se le suma la
- *      reconexión (cargo_reconexion). Si se factura y paga en UISP, UBB no
+ *    - La mensualidad del mes actual se cobra. Si su factura es de la
+ *      plataforma de Jamileth, la reconexión la trae esa factura
+ *      (facturas_cargos RECONEXION, acordado el 01/12/2026): Pagos no la suma
+ *      y quita la que había sumado antes; si la factura no la trae, se lista
+ *      para revisión. Si el cliente paga en UBB Pagos con una mensualidad
+ *      por plan (sin factura), Pagos sí le suma la reconexión
+ *      (cargo_reconexion). Si se factura y paga en UISP, UBB no
  *      puede cobrarla: solo avisa si su factura de UISP no trae la reconexión.
  *    - Si el corte sigue abierto y cambia el mes, la reconexión pasa a la
  *      mensualidad del nuevo mes y la anterior se cancela.
@@ -165,6 +169,28 @@ function cerrarCorteMss(mysqli $conexion, int $idCorte, string $fin): void
 }
 
 /** Suma (o resta, con centavos negativos) la reconexión al monto de una mensualidad. */
+/**
+ * ¿La factura de la plataforma trae el cargo de reconexión? (facturas_cargos,
+ * tipo RECONEXION; solo lectura). null si no se pudo consultar.
+ */
+function reconexionEnFacturaPlataformaMss(int $idFactura): ?bool
+{
+    static $plataforma = null;
+
+    try {
+        $plataforma ??= conectarPlataformaCli();
+        $stmt = $plataforma->prepare("SELECT 1 FROM facturas_cargos WHERE id_factura = ? AND tipo = 'RECONEXION' LIMIT 1");
+        $stmt->bind_param('i', $idFactura);
+        $stmt->execute();
+        $hay = $stmt->get_result()->num_rows > 0;
+        $stmt->close();
+
+        return $hay;
+    } catch (Throwable $e) {
+        return null;
+    }
+}
+
 function moverReconexionMss(mysqli $conexion, int $idObligacion, int $centavos): void
 {
     $monto = pesosMss($centavos);
@@ -588,9 +614,9 @@ try {
             if ($estadoReconexion !== 'CARGADA' && $cobraUbb) {
                 $revision[] = "$etiqueta: no tiene mensualidad de $periodoActual; la reconexión se cargará cuando exista.";
             }
-        } elseif ((int)$actual['id_obligacion'] === $idConReconexion) {
+        } elseif ((int)$actual['id_obligacion'] === $idConReconexion && $actual['id_factura'] === null) {
             $nuevoEstadoReconexion = $estadoReconexion; // Ya está en la mensualidad del mes.
-        } elseif (!$cobraUbb) {
+        } elseif (!$cobraUbb && $actual['id_factura'] === null) {
             // Se paga en UISP: la reconexión debe venir en su factura.
             $enFactura = false;
             $factura = null;
@@ -612,6 +638,34 @@ try {
                 $contadores['reconexiones_falta_en_uisp']++;
                 $faltaReconexionUisp[] = "$etiqueta: mensualidad {$actual['id_obligacion']} ($periodoActual)"
                     . (isset($factura['numero']) ? ", factura UISP {$factura['numero']}" : ', sin factura de UISP todavía');
+            }
+        } elseif ($actual['id_factura'] !== null) {
+            // Factura de la plataforma: la reconexión la pone Jamileth en su factura
+            // (facturas_cargos tipo RECONEXION). Acordado el 01/12/2026 para no
+            // cobrarla dos veces: Pagos ya no la suma, y quita la que había cargado.
+            if ($idConReconexion !== null && $estadoReconexion === 'CARGADA') {
+                if (aplicadoMss($conexion, $idConReconexion) > 0) {
+                    $revision[] = "$etiqueta: Pagos había sumado la reconexión en la mensualidad $idConReconexion, "
+                        . 'que ya tiene pagos; quítala a mano si la factura de la plataforma también la cobra.';
+                } else {
+                    echo "  - $etiqueta: se quita la reconexión que Pagos había sumado en la mensualidad $idConReconexion "
+                        . "(la cobra la factura de la plataforma).\n";
+                    if ($confirmar) {
+                        moverReconexionMss($conexion, $idConReconexion, -$cargoReconexion);
+                    }
+                }
+            }
+
+            $enFactura = reconexionEnFacturaPlataformaMss((int)$actual['id_factura']);
+            $nuevoDestino = (int)$actual['id_obligacion'];
+
+            if ($enFactura === true) {
+                $nuevoEstadoReconexion = 'EN_FACTURA';
+                $contadores['reconexiones_en_factura']++;
+            } else {
+                $nuevoEstadoReconexion = 'REVISION';
+                $revision[] = "$etiqueta: la factura {$actual['id_factura']} de la plataforma ($periodoActual) "
+                    . ($enFactura === false ? 'no trae el cargo de reconexión.' : 'no se pudo revisar (facturas_cargos).');
             }
         } elseif ($actual['estado'] !== 'PENDIENTE') {
             $nuevoEstadoReconexion = 'REVISION';

@@ -434,6 +434,10 @@ Los pagos de muchos clientes vienen de UISP; si uno no se capturó o no se aplic
 
 Si UISP marca la factura **pagada o anulada, no se debe y no se corta**, aunque Pagos no tenga el pago ("Pagado en UISP" en la salida). La reactivación (`reactivar_pagados.php`) tampoco cuenta esas mensualidades como adeudo.
 
+**Solo cuenta la mensualidad** (ingeniero y Jamileth, 01/12/2026): lo pagado se aplica primero a la mensualidad. Si la mensualidad está cubierta, no se corta aunque quede pendiente otro cargo (reconexión, cambio de domicilio, equipo dañado…). En UISP la mensualidad es la suma de los conceptos de servicio de la factura (menos el descuento); en la plataforma es `facturas.total` menos `facturas_cargos` (y menos la reconexión que haya sumado Pagos). **No hay saldo mínimo:** si falta aunque sea $1 de la mensualidad, se propone el corte.
+
+**Mismo equipo en PPPoE:** basta con que el usuario PPPoE de Grezz sea el `integracion_winbox.pppoe_name` de la plataforma (`tipo_fuente = 'PPPOE'`, `estado_vinculacion = 'RELACIONADO'`). La MAC que ve Grezz en PPPoE es la de la última conexión y puede ser de otro equipo. En DHCP sigue la IP/MAC.
+
 **Por qué pasa** (`scripts/diagnostico_pagos_uisp_faltantes.php`, 01/12/2026): muchos clientes pagaron por adelantado antes de que existieran las mensualidades en UBB. Por ejemplo, el servicio 1052 pagó $300 el 12/10 (fila 79 del CSV, sin ID de UISP ni aplicar); UISP usó $273 de ese pago en la factura de noviembre. Pagos solo vio los $27 del pago nuevo.
 
 ### Saldo a favor de UISP en Pagos (`aplicar_saldo_uisp.php`)
@@ -500,16 +504,16 @@ sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/verificar
 ### Pasos
 
 1. ✅ `git pull` en dns-server y `verificar_grezz.php`.
-2. **Paso 8 de la prueba real** con Grezz (la llave de prueba con otro servicio debe ser rechazada), en simulación:
+2. ⚠️ **Paso 8 no se hizo** (01/12/2026): la llave de prueba se borró antes. Grezz debe desactivarla de su lado, así ya no sirve para nada. Paso 8 original con Grezz (la llave de prueba con otro servicio debe ser rechazada), en simulación:
    `sudo docker exec -e UBB_GREZZ_TOKEN_FILE=/etc/ubb-grezz-prueba.token servidor-aviso-yomyom php /var/www/html/pagos/scripts/prueba_real_grezz.php --servicio=<prueba> --paso=8 --otro=<otro servicio>`
-3. Grezz entrega la llave de producción: se guarda en `/etc/ubb-grezz.token` (host y contenedor) y `verificar_grezz.php` debe dar HTTP 200 en `/salud` con esa llave.
-4. Con la lista de Grezz se llena `UBB_SERVICIOS_PILOTO` y se hace `git pull`. Aplicar `db/migraciones/2026-12-12_cortes_por_aprobar.sql` (primero en pruebas).
+3. ✅ Grezz entrega la llave de producción: se guarda en `/etc/ubb-grezz.token` (host y contenedor) y `verificar_grezz.php` debe dar HTTP 200 en `/salud` con esa llave. Hecho el 01/12/2026: responde `"token": "produccion"`.
+4. ✅ Con la lista de Grezz se llena `UBB_SERVICIOS_PILOTO` (DHCP 15, 37, 47, 99, 137 y PPPoE 6, 7, 9, 10, 11; los PPPoE todavía no pasan la revisión de IP/MAC) y se hace `git pull`. Aplicar `db/migraciones/2026-12-12_cortes_por_aprobar.sql` (primero en pruebas).
 5. Simulación de cada proceso con `-e UBB_GREZZ_REAL=1` pero **sin** `--confirmar` (no envía nada) para ver qué haría con el piloto.
 6. Revisar que no haya solicitudes `PENDIENTE` de la simulación (página Cortes y reactivaciones): al pasar a real se reintentarían de verdad.
 7. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión (`*/30 8-15 * * 1-5`, ver *Cortes con aprobación*), conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
 8. Avisar a Grezz (día y hora del primer corte), a Christian (avisos reales a Telegram) y al personal.
 9. El primer día, revisar la página y los logs; ampliar el piloto poco a poco.
-10. Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor, y avisarle a Grezz.
+10. ✅ Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor, y avisarle a Grezz.
 
 ## Pendiente
 
@@ -603,12 +607,13 @@ Regla del ingeniero (confirmada el 26/11/2026): **al reactivar se cobra el mes a
 |---|---|
 | Mensualidad sin pagos de un mes anterior al mes actual | `CANCELADA` con `no_cobro_motivo` = `MES_DEL_CORTE` (vencía antes del corte) o `SERVICIO_CORTADO` |
 | Mensualidad anterior con pago parcial | No se toca; a revisión |
-| Mensualidad del mes actual, cliente que paga en UBB Pagos (plataforma de Jamileth) | Se le suma la reconexión (`cargo_reconexion`, $39). Si el corte sigue y cambia el mes, la reconexión pasa al mes nuevo |
+| Mensualidad del mes actual con **factura de la plataforma** de Jamileth | **La reconexión la cobra su factura** (`facturas_cargos` tipo `RECONEXION`, acordado el 01/12/2026): Pagos no la suma y quita la que había sumado (si esa mensualidad no tiene pagos). Si la factura no la trae, queda en revisión |
+| Mensualidad del mes actual por plan (sin factura), cliente que paga en UBB Pagos | Se le suma la reconexión (`cargo_reconexion`, $39). Si el corte sigue y cambia el mes, la reconexión pasa al mes nuevo |
 | Cliente que paga en UISP, mensualidad por plan (sin factura de UISP) que vence durante el corte | `CANCELADA` (`SERVICIO_CORTADO`), aunque sea del mes actual: UISP no factura servicios suspendidos. Si UISP la factura después (el cliente regresó), `mensualidades_desde_uisp.php` la reabre y la liga a su factura |
 | Mensualidad del mes actual, cliente que paga en UISP | UBB no suma nada (el pago de UISP no cubriría los $39 y el servicio quedaría con adeudo vencido). **Al reactivarse**, si su factura de UISP no trae reconexión, se lista para que el personal la agregue; mientras sigue cortado no se avisa |
 | Mensualidad cancelada ligada a una factura | Se lista: el personal anula la factura en UISP y Jamileth la cancela en la plataforma. UBB no escribe en ninguna |
 
-`mensualidades_desde_uisp.php` y `sincronizar_facturas_plataforma.php` no reabren las mensualidades canceladas por corte (salvo la de plan que UISP sí llegue a facturar), y la plataforma conserva `cargo_reconexion` sobre el total de la factura. **Acordar con Jamileth** que no agregue reconexión en su factura (UBB ya la suma) y qué hace con un pago que trae $39 más que el saldo de la factura.
+`mensualidades_desde_uisp.php` y `sincronizar_facturas_plataforma.php` no reabren las mensualidades canceladas por corte (salvo la de plan que UISP sí llegue a facturar), y la plataforma conserva `cargo_reconexion` sobre el total de la factura. Desde el 01/12/2026 la reconexión de las facturas de la plataforma la pone Jamileth, no Pagos.
 
 **Deshacer** un corte mal detectado: `php meses_sin_servicio.php --deshacer=<id_corte> --confirmar` regresa sus mensualidades a `PENDIENTE`, quita la reconexión y lo marca `anulado` para no volver a aplicarlo.
 

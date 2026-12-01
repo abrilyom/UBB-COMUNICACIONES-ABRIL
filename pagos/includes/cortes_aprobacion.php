@@ -51,13 +51,21 @@ function cortesConAprobacion(): bool
  *
  * @return array{ok: bool, motivo: ?string, mensualidades: array<int, array>}
  */
-function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $limite, string $desde): array
-{
+function confirmarAdeudoConFacturas(
+    mysqli $conexion,
+    int $idServicio,
+    string $limite,
+    string $desde,
+    ?mysqli $plataforma = null
+): array {
     $stmt = $conexion->prepare("
         SELECT o.id_obligacion, o.fecha_vencimiento, o.monto, o.uisp_invoice_id, o.id_factura,
+               o.cargo_reconexion,
                COALESCE(a.total_pagado, 0) AS pagado,
                f.numero AS uisp_numero, f.estado AS uisp_estado, f.saldo AS uisp_saldo,
-               f.total AS uisp_total, DATE(f.fecha_emision) AS uisp_emision, f.pagos_json AS uisp_pagos
+               f.total AS uisp_total, f.descuento AS uisp_descuento, f.pagado AS uisp_pagado,
+               f.conceptos_json AS uisp_conceptos,
+               DATE(f.fecha_emision) AS uisp_emision, f.pagos_json AS uisp_pagos
         FROM obligaciones_pago o
         LEFT JOIN (
             SELECT po.id_obligacion, SUM(po.monto_aplicado) AS total_pagado
@@ -125,18 +133,47 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
                     $m['estado'] = 'PAGADA_UISP';
                     $m['confirmacion'] = "UISP la marca {$f['uisp_estado']}";
                 } elseif (in_array($f['uisp_estado'], ['PENDIENTE', 'PARCIAL'], true) && (float)$f['uisp_saldo'] > 0) {
-                    // Lo que se debe es lo que dice UISP.
-                    $m['estado'] = 'DEBE';
-                    $m['saldo'] = round((float)$f['uisp_saldo'], 2);
-                    $m['confirmacion'] = null;
+                    // Solo cuenta la mensualidad (regla del ingeniero, 01/12/2026): lo
+                    // pagado se aplica primero al servicio; otros cargos de la factura
+                    // (reconexión, cambio de domicilio…) no causan corte.
+                    $servicio = mensualidadDeFacturaUisp((string)$f['uisp_conceptos'], (float)$f['uisp_total'])
+                        - (float)$f['uisp_descuento'];
+                    $saldoServicio = round(min((float)$f['uisp_saldo'], max(0, $servicio - (float)$f['uisp_pagado'])), 2);
+
+                    if ($saldoServicio > 0) {
+                        $m['estado'] = 'DEBE';
+                        $m['saldo'] = $saldoServicio;
+                        $m['confirmacion'] = null;
+                    } else {
+                        $m['estado'] = 'CUBIERTA';
+                        $m['confirmacion'] = 'La mensualidad está pagada; solo debe otros cargos';
+                    }
                 } else {
                     $m['confirmacion'] = "La factura $numero está {$f['uisp_estado']} en UISP";
                 }
             }
         } elseif ($f['id_factura'] !== null) {
+            // Factura de la plataforma: los pagos los maneja UBB. La mensualidad
+            // es el total menos facturas_cargos (Jamileth, 01/12/2026), y lo pagado
+            // se aplica primero a la mensualidad.
             $m['factura'] = 'Plataforma, factura ' . $f['id_factura'];
-            $m['estado'] = 'DEBE'; // Los pagos de estas facturas los maneja UBB.
-            $m['confirmacion'] = null;
+            $cargos = $plataforma !== null ? cargosFacturaPlataforma($plataforma, (int)$f['id_factura']) : null;
+
+            if ($cargos === null) {
+                $m['confirmacion'] = 'No se pudieron leer los cargos de la factura en la plataforma';
+            } else {
+                $mensualidad = (float)$f['monto'] - (float)$f['cargo_reconexion'] - $cargos;
+                $saldoServicio = round(max(0, $mensualidad - (float)$f['pagado']), 2);
+
+                if ($saldoServicio > 0) {
+                    $m['estado'] = 'DEBE';
+                    $m['saldo'] = $saldoServicio;
+                    $m['confirmacion'] = null;
+                } else {
+                    $m['estado'] = 'CUBIERTA';
+                    $m['confirmacion'] = 'La mensualidad está pagada; solo debe otros cargos';
+                }
+            }
         } else {
             $m['factura'] = 'Sin factura (mensualidad por plan)';
             $m['confirmacion'] = 'No tiene factura de UISP ni de la plataforma para confirmar el adeudo';
@@ -149,7 +186,7 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
             $motivoDuda ??= $m['confirmacion'];
         }
 
-        if ($m['estado'] !== 'PAGADA_UISP') {
+        if (!in_array($m['estado'], ['PAGADA_UISP', 'CUBIERTA'], true)) {
             $todasPagadasEnUisp = false;
         }
 
@@ -157,11 +194,12 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
     }
 
     // Se corta si al menos una mensualidad vencida se debe de verdad. Las que
-    // UISP da por pagadas no cuentan. Si alguna está en duda, no se corta.
+    // UISP da por pagadas, o cuya mensualidad ya está cubierta (solo deben
+    // otros cargos), no cuentan. Si alguna está en duda, no se corta.
     if (!$filas) {
         $motivo = 'No se encontraron las mensualidades vencidas';
     } elseif ($todasPagadasEnUisp) {
-        $motivo = 'Pagado en UISP';
+        $motivo = 'Mensualidad pagada (en UISP, o solo debe otros cargos)';
     } elseif ($motivoDuda !== null) {
         $motivo = $motivoDuda;
     } elseif (!$hayAdeudoConfirmado) {
@@ -177,6 +215,51 @@ function confirmarAdeudoConFacturas(mysqli $conexion, int $idServicio, string $l
         'saldo' => round($saldoACortar, 2),
         'mensualidades' => $mensualidades,
     ];
+}
+
+/**
+ * Importe de la mensualidad dentro de una factura de UISP: la suma de los
+ * conceptos de tipo "service". Si no hay conceptos legibles, el total.
+ */
+function mensualidadDeFacturaUisp(string $conceptosJson, float $total): float
+{
+    $conceptos = json_decode($conceptosJson, true);
+
+    if (!is_array($conceptos) || !$conceptos) {
+        return $total;
+    }
+
+    $servicio = 0.0;
+    $hayServicio = false;
+
+    foreach ($conceptos as $c) {
+        if (($c['tipo'] ?? null) === 'service') {
+            $servicio += (float)($c['total'] ?? 0);
+            $hayServicio = true;
+        }
+    }
+
+    return $hayServicio ? $servicio : $total;
+}
+
+/**
+ * Suma de los cargos de una factura de la plataforma (facturas_cargos:
+ * RECONEXION, CAMBIO_PAQUETE, EQUIPO_DANADO, OTRO). Solo lectura.
+ * null si no se pudo consultar.
+ */
+function cargosFacturaPlataforma(mysqli $plataforma, int $idFactura): ?float
+{
+    try {
+        $stmt = $plataforma->prepare('SELECT COALESCE(SUM(importe), 0) FROM facturas_cargos WHERE id_factura = ?');
+        $stmt->bind_param('i', $idFactura);
+        $stmt->execute();
+        $suma = (float)$stmt->get_result()->fetch_row()[0];
+        $stmt->close();
+
+        return $suma;
+    } catch (Throwable $e) {
+        return null;
+    }
 }
 
 /** Fin de la última sincronización de facturas de UISP que se guardó sin errores. */

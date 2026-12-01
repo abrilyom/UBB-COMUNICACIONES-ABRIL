@@ -245,7 +245,7 @@ try {
         $plataforma,
         array_map(fn($fila) => (int)$fila['id_servicio'], $candidatos)
     );
-    $plataforma->close();
+    // La conexión sigue abierta: se usa para leer los cargos de las facturas.
 
     // Abonos que aún no se concilian pero mencionan al servicio.
     $stmtAbono = $conexion->prepare("
@@ -311,7 +311,7 @@ try {
         // Comprobar que Grezz y la plataforma hablan del mismo equipo.
         if (!redCoincideConPlataforma($redGrezz[$idServicio] ?? [], $huellasRed[$idServicio] ?? [])) {
             $contadores['red_distinta']++;
-            echo "  · La IP/MAC de Grezz no coincide con la de la plataforma (o no hay datos). "
+            echo "  · El equipo de Grezz no coincide con la plataforma (usuario PPPoE, IP o MAC; o no hay datos). "
                 . "No se corta: requiere revisión manual.\n\n";
             continue;
         }
@@ -330,11 +330,11 @@ try {
         }
 
         // El adeudo tiene que estar respaldado por su factura (UISP o plataforma).
-        $confirmacion = confirmarAdeudoConFacturas($conexion, $idServicio, $limite, $desdeSql);
+        $confirmacion = confirmarAdeudoConFacturas($conexion, $idServicio, $limite, $desdeSql, $plataforma);
 
         if ($confirmacion['pagado_en_uisp']) {
             $contadores['pagado_en_uisp']++;
-            echo "  · Pagado en UISP: no se corta.\n\n";
+            echo "  · {$confirmacion['motivo']}: no se corta.\n\n";
             continue;
         }
 
@@ -475,7 +475,7 @@ try {
     echo "No gestionables por Grezz (manual): {$contadores['no_gestionados']}\n";
     echo "IP/MAC sin coincidencia (manual):   {$contadores['red_distinta']}\n";
     echo "Detenidos por abono sin conciliar:  {$contadores['con_abono_sin_conciliar']}\n";
-    echo "Pagado en UISP (no se corta):       {$contadores['pagado_en_uisp']}\n";
+    echo "Mensualidad pagada (no se corta):   {$contadores['pagado_en_uisp']}\n";
     echo "Adeudo sin confirmar con factura:   {$contadores['sin_confirmar_factura']}\n";
     if ($conAprobacion) {
         echo "Por aprobar:                        {$contadores['por_aprobar']}\n";

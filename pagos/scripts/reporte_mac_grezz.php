@@ -50,7 +50,8 @@ const MOTIVOS_MAC = [
     'NO_EN_GREZZ' => 'Grezz no reporta el servicio',
     'SIN_RELACION' => 'Grezz no sabe cuál equipo es (error de relación)',
     'NO_EN_PLATAFORMA' => 'Grezz lo reporta, pero no existe en la plataforma',
-    'SIN_DATOS_PLATAFORMA' => 'La plataforma no tiene IP ni MAC',
+    'USUARIO_DISTINTO' => 'PPPoE: el usuario de Grezz no es el pppoe_name de la plataforma',
+    'SIN_DATOS_PLATAFORMA' => 'La plataforma no tiene usuario PPPoE, IP ni MAC',
     'SIN_DATOS_GREZZ' => 'Grezz no trae IP ni MAC',
     'SOLO_IP_DISTINTA' => 'Misma MAC, distinta IP (en PPPoE la IP cambia al reconectarse)',
     'SOLO_MAC_DISTINTA' => 'Misma IP, distinta MAC (¿cambiaron el equipo?)',
@@ -131,6 +132,7 @@ foreach ($ids as $id) {
     $macG = normalizarMacUbb($g['mac'] ?? '');
     $ipsP = array_values(array_unique(array_filter(array_column($h, 'ip'))));
     $macsP = array_values(array_unique(array_filter(array_column($h, 'mac'))));
+    $usuariosP = array_values(array_unique(array_filter(array_column($h, 'usuario'))));
 
     if ($g === null) {
         $motivo = 'NO_EN_GREZZ';
@@ -138,11 +140,15 @@ foreach ($ids as $id) {
         $motivo = 'SIN_RELACION';
     } elseif ($p === null) {
         $motivo = 'NO_EN_PLATAFORMA';
+    } elseif (redCoincideConPlataforma($g, $h)) {
+        $motivo = 'COINCIDE';
+    } elseif (tipoServicioGrezz($g) === 'PPPOE' && $usuariosP) {
+        $motivo = 'USUARIO_DISTINTO';
     } elseif (!$ipsP && !$macsP) {
         $motivo = 'SIN_DATOS_PLATAFORMA';
     } elseif ($ipG === '' && $macG === '') {
         $motivo = 'SIN_DATOS_GREZZ';
-    } elseif (!redCoincideConPlataforma($g, $h)) {
+    } else {
         $macIgual = $macG !== '' && in_array($macG, $macsP, true);
         $ipIgual = $ipG !== '' && in_array($ipG, $ipsP, true);
         $motivo = match (true) {
@@ -150,8 +156,6 @@ foreach ($ids as $id) {
             $ipIgual && !$macIgual => 'SOLO_MAC_DISTINTA',
             default => 'NO_COINCIDE',
         };
-    } else {
-        $motivo = 'COINCIDE';
     }
 
     $conteo[$motivo] = ($conteo[$motivo] ?? 0) + 1;
@@ -178,6 +182,7 @@ foreach ($ids as $id) {
         'mac_grezz' => $macG,
         'ip_plataforma' => implode(' | ', $ipsP),
         'mac_plataforma' => implode(' | ', $macsP),
+        'usuario_plataforma' => implode(' | ', $usuariosP),
         'adeudo_vencido' => isset($conAdeudo[$id]) ? number_format($conAdeudo[$id], 2, '.', '') : '',
         'motivo' => $motivo,
         'explicacion' => MOTIVOS_MAC[$motivo],
