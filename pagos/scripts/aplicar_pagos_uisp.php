@@ -27,6 +27,10 @@ declare(strict_types=1);
  *     confirmar) o un pago PAGADO igual en ±3 días: revisión, para no contar
  *     el mismo dinero dos veces.
  *   - El pago se crea como PAGADO con referencia UISP-<id de pago UISP>.
+ *   - También se aplica a las mensualidades de facturas de la plataforma de Jamileth
+ *     (si cubrió la factura de UISP de un mes que ya cobra la plataforma, va a la
+ *     mensualidad de ese mes). La plataforma ve lo aplicado a cada factura en la vista
+ *     vw_pagos_por_factura.
  *   - No llama a Grezz ni suspende o reactiva servicios.
  *
  * Uso:
@@ -186,19 +190,15 @@ try {
         $clientesUisp[$fila['uisp_id']][] = (int)$fila['id_cliente'];
     }
 
-    // Clientes que se facturan en la plataforma: pagan en UBB con su factura, no en UISP.
-    $clientesFacturaPlataforma = [];
-    $r = $plataforma->query("SELECT DISTINCT id_cliente FROM servicios WHERE factura_en_plataforma = 1");
-    while ($fila = $r->fetch_row()) {
-        $clientesFacturaPlataforma[(int)$fila[0]] = true;
-    }
     $plataforma->close();
     $plataforma = null;
 
-    // Las mensualidades de facturas de la plataforma se cobran en UBB con su factura
-    // (pagos.id_factura): un pago de UISP nunca se aplica a ellas.
-    $sinFacturaPlataforma = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'id_factura'")->num_rows > 0
-        ? 'AND id_factura IS NULL' : '';
+    /*
+     * Los pagos de UISP también se aplican a las mensualidades de facturas de la plataforma
+     * (obligaciones_pago.id_factura). La plataforma ve lo que cada pago cubre de cada
+     * factura en la vista vw_pagos_por_factura (db/migraciones/2026-12-10_…).
+     */
+    $tieneIdFactura = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'id_factura'")->num_rows > 0;
 
     $estados = $reintentar
         ? "(estado_aplicacion IS NULL OR estado_aplicacion = 'REVISION')"
@@ -263,13 +263,6 @@ try {
             }
             $idCliente = $clientes[0];
 
-            if (isset($clientesFacturaPlataforma[$idCliente])) {
-                throw new RevisionPagoUisp(
-                    "El cliente UBB $idCliente se factura en la plataforma: su pago debe registrarse en UBB "
-                    . 'con su factura (FAC-…), no en UISP.'
-                );
-            }
-
             // Si ya existe el pago (ejecución interrumpida), solo se marca.
             $stmt = $conexion->prepare('SELECT id_pago, id_servicio FROM pagos WHERE referencia = ? LIMIT 1');
             $stmt->bind_param('s', $referencia);
@@ -297,7 +290,6 @@ try {
                   AND concepto = 'MENSUALIDAD'
                   AND estado = 'PENDIENTE'
                   AND fecha_vencimiento IS NOT NULL
-                  $sinFacturaPlataforma
                 ORDER BY fecha_vencimiento ASC, id_obligacion ASC
                 FOR UPDATE
             ");
@@ -357,6 +349,37 @@ try {
                 $r = $conexion->query("SELECT uisp_invoice_id, periodo_inicio FROM uisp_facturas WHERE uisp_invoice_id IN ($idsFacturas)");
                 while ([$idF, $inicioF] = $r->fetch_row()) {
                     $periodos[(int)$idF] = $inicioF;
+                }
+
+                // Factura de UISP de un mes que ya cobra la plataforma (su mensualidad se convirtió
+                // en la de la factura de la plataforma y se soltó de UISP): el pago va a esa
+                // mensualidad. Solo si hay exactamente una para ese cliente y mes.
+                if ($tieneIdFactura) {
+                    $usadas = array_column($ligadas, 'id_obligacion');
+                    $stmtMes = $conexion->prepare("
+                        SELECT uisp_invoice_id, id_obligacion, id_servicio, periodo, monto, estado
+                        FROM obligaciones_pago
+                        WHERE id_cliente = ? AND periodo = ? AND concepto = 'MENSUALIDAD'
+                          AND id_factura IS NOT NULL
+                        FOR UPDATE
+                    ");
+                    foreach ($coberturas as $c) {
+                        $idF = (int)$c['factura'];
+                        $inicioF = $periodos[$idF] ?? null;
+                        if (isset($ligadas[$idF]) || $inicioF === null || $inicioF < UISP_MENSUALIDADES_DESDE) {
+                            continue;
+                        }
+                        $periodoF = str_replace('-', '', substr((string)$inicioF, 0, 7));
+                        $stmtMes->bind_param('is', $idCliente, $periodoF);
+                        $stmtMes->execute();
+                        $delMes = $stmtMes->get_result()->fetch_all(MYSQLI_ASSOC);
+
+                        if (count($delMes) === 1 && !in_array($delMes[0]['id_obligacion'], $usadas, false)) {
+                            $ligadas[$idF] = $delMes[0];
+                            $usadas[] = $delMes[0]['id_obligacion'];
+                        }
+                    }
+                    $stmtMes->close();
                 }
 
                 $historicas = [];
@@ -762,7 +785,6 @@ try {
                 WHERE id_cliente = ? AND id_servicio = ?
                   AND concepto = 'MENSUALIDAD' AND estado = 'PENDIENTE'
                   AND fecha_vencimiento IS NOT NULL
-                  $sinFacturaPlataforma
                 ORDER BY fecha_vencimiento ASC, id_obligacion ASC
                 FOR UPDATE
             ");
