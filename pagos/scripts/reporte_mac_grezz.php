@@ -52,7 +52,9 @@ const MOTIVOS_MAC = [
     'NO_EN_PLATAFORMA' => 'Grezz lo reporta, pero no existe en la plataforma',
     'SIN_DATOS_PLATAFORMA' => 'La plataforma no tiene IP ni MAC',
     'SIN_DATOS_GREZZ' => 'Grezz no trae IP ni MAC',
-    'NO_COINCIDE' => 'La IP/MAC de Grezz y la de la plataforma son distintas',
+    'SOLO_IP_DISTINTA' => 'Misma MAC, distinta IP (en PPPoE la IP cambia al reconectarse)',
+    'SOLO_MAC_DISTINTA' => 'Misma IP, distinta MAC (¿cambiaron el equipo?)',
+    'NO_COINCIDE' => 'La IP y la MAC de Grezz y de la plataforma son distintas',
     'COINCIDE' => 'Coincide',
 ];
 
@@ -117,6 +119,7 @@ while ($f = $r->fetch_assoc()) {
 }
 
 $filas = [];
+$porTipo = [];
 $conteo = [];
 
 foreach ($ids as $id) {
@@ -140,12 +143,20 @@ foreach ($ids as $id) {
     } elseif ($ipG === '' && $macG === '') {
         $motivo = 'SIN_DATOS_GREZZ';
     } elseif (!redCoincideConPlataforma($g, $h)) {
-        $motivo = 'NO_COINCIDE';
+        $macIgual = $macG !== '' && in_array($macG, $macsP, true);
+        $ipIgual = $ipG !== '' && in_array($ipG, $ipsP, true);
+        $motivo = match (true) {
+            $macIgual && !$ipIgual => 'SOLO_IP_DISTINTA',
+            $ipIgual && !$macIgual => 'SOLO_MAC_DISTINTA',
+            default => 'NO_COINCIDE',
+        };
     } else {
         $motivo = 'COINCIDE';
     }
 
     $conteo[$motivo] = ($conteo[$motivo] ?? 0) + 1;
+    $tipo = $g ? (tipoServicioGrezz($g) ?? 'SIN_TIPO') : 'SIN_TIPO';
+    $porTipo[$motivo][$tipo] = ($porTipo[$motivo][$tipo] ?? 0) + 1;
 
     if ($motivo === 'COINCIDE' && !$todos) {
         continue;
@@ -177,9 +188,9 @@ if ($csv) {
     ob_end_clean();
     $salida = fopen('php://output', 'w');
     fwrite($salida, "\xEF\xBB\xBF"); // Para que Excel lea bien los acentos.
-    fputcsv($salida, array_keys($filas[0] ?? ['id_servicio' => '']));
+    fputcsv($salida, array_keys($filas[0] ?? ['id_servicio' => '']), ',', '"', '');
     foreach ($filas as $fila) {
-        fputcsv($salida, $fila);
+        fputcsv($salida, $fila, ',', '"', '');
     }
     fclose($salida);
     exit(0);
@@ -190,12 +201,16 @@ echo "Servicios revisados: " . count($ids) . " (plataforma " . count($plataforma
 foreach (MOTIVOS_MAC as $clave => $texto) {
     if (isset($conteo[$clave])) {
         $deben = count(array_filter($filas, fn($f) => $f['motivo'] === $clave && $f['adeudo_vencido'] !== ''));
+        $tipos = $porTipo[$clave] ?? [];
+        ksort($tipos);
         printf(
-            "%-22s %4d  %s%s\n",
+            "%-22s %4d  %s%s\n%27s%s\n",
             $clave,
             $conteo[$clave],
             $texto,
-            $clave !== 'COINCIDE' ? " ($deben con adeudo vencido)" : ''
+            $clave !== 'COINCIDE' ? " ($deben con adeudo vencido)" : '',
+            '',
+            implode(', ', array_map(fn($t, $n) => "$t $n", array_keys($tipos), $tipos))
         );
     }
 }
