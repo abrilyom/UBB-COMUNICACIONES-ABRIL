@@ -29,30 +29,30 @@ require_once __DIR__ . '/conciliacion.php';
 require_once __DIR__ . '/automatizacion_servicios.php';
 
 const MOTIVOS_RELACION_GREZZ = [
-    'NO_EN_GREZZ' => 'Grezz no reporta el servicio',
-    'SIN_RELACION' => 'Grezz no sabe cuál equipo es (error de relación)',
-    'NO_EN_PLATAFORMA' => 'Grezz lo reporta, pero no existe en la plataforma',
+    'NO_EN_GREZZ' => 'RADIUS no reporta el servicio',
+    'SIN_RELACION' => 'RADIUS no sabe cuál equipo es (error de relación)',
+    'NO_EN_PLATAFORMA' => 'RADIUS lo reporta, pero no existe en la plataforma',
     'EQUIPO_REPETIDO' => 'El mismo equipo está en otro servicio de la plataforma (cortar uno cortaría los dos)',
-    'USUARIO_DISTINTO' => 'PPPoE: el usuario de Grezz no es el pppoe_name de la plataforma',
+    'USUARIO_DISTINTO' => 'PPPoE: el usuario de RADIUS no es el pppoe_name de la plataforma',
     'SIN_USUARIO_PLATAFORMA' => 'PPPoE: la plataforma no tiene el usuario PPPoE (pppoe_name RELACIONADO)',
-    'SIN_USUARIO_GREZZ' => 'PPPoE: Grezz no trae el usuario',
+    'SIN_USUARIO_GREZZ' => 'PPPoE: RADIUS no trae el usuario',
     'SIN_DATOS_PLATAFORMA' => 'DHCP: la plataforma no tiene IP ni MAC',
-    'SIN_DATOS_GREZZ' => 'DHCP: Grezz no trae IP ni MAC',
+    'SIN_DATOS_GREZZ' => 'DHCP: RADIUS no trae IP ni MAC',
     'SOLO_IP_DISTINTA' => 'Misma MAC, distinta IP',
     'SOLO_MAC_DISTINTA' => 'Misma IP, distinta MAC (¿cambiaron el equipo?)',
-    'NO_COINCIDE' => 'La IP y la MAC de Grezz y de la plataforma son distintas',
+    'NO_COINCIDE' => 'La IP y la MAC de RADIUS y de la plataforma son distintas',
     'COINCIDE' => 'Coincide',
 ];
 
 const CASOS_REVISION_GREZZ = [
     'DEBE' => [
-        'titulo' => 'Debe y Grezz no lo tiene',
+        'titulo' => 'Debe y RADIUS no lo tiene',
         'que_hacer' => 'Nada: casi siempre ya no tiene internet. Si sí tiene, lo revisa el ingeniero.',
         'quien' => 'Nadie',
     ],
     'PAGO' => [
-        'titulo' => 'Está al corriente y Grezz no lo tiene',
-        'que_hacer' => 'Avisar a Grezz para que lo dé de alta o lo reactive desde su panel.',
+        'titulo' => 'Está al corriente y RADIUS no lo tiene',
+        'que_hacer' => 'Avisar a Grezz para que lo dé de alta o lo reactive en RADIUS desde su panel.',
         'quien' => 'Grezz',
     ],
     'EQUIPO' => [

@@ -42,7 +42,7 @@ try {
     $todas = clasificarRelacionGrezz($conexion, $conexion_plataforma);
 
     if ($todas === null) {
-        $errorCarga = "Grezz no respondió. Intenta nuevamente en unos minutos.";
+        $errorCarga = "RADIUS no respondió. Intenta nuevamente en unos minutos.";
     } else {
         $filas = array_values(array_filter($todas, fn($f) => $f["caso"] !== ""));
     }
@@ -120,7 +120,7 @@ $iconos = [
     <?php else: ?>
 
         <div class="cc-panel cr-aviso">
-            Pagos solo corta y reactiva en automático los servicios donde Grezz responde bien y el equipo coincide
+            Pagos solo corta y reactiva en automático los servicios donde RADIUS responde bien y el equipo coincide
             con la plataforma (mismo usuario PPPoE, IP o MAC). Los demás quedan aquí. Conforme Jamileth y el
             ingeniero completan los datos, el servicio sale de esta lista solo.
         </div>
@@ -158,7 +158,7 @@ $iconos = [
                         <tr>
                             <th class="mens-col-cliente">Cliente</th>
                             <th>Servicio</th>
-                            <th>Grezz</th>
+                            <th>RADIUS</th>
                             <th>Datos en la plataforma</th>
                             <th class="hist-num">Adeudo vencido</th>
                             <th>Por qué</th>
