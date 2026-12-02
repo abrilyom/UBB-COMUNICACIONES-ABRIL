@@ -32,9 +32,11 @@ const MOTIVOS_RELACION_GREZZ = [
     'SIN_RELACION' => 'Grezz no sabe cuál equipo es (error de relación)',
     'NO_EN_PLATAFORMA' => 'Grezz lo reporta, pero no existe en la plataforma',
     'USUARIO_DISTINTO' => 'PPPoE: el usuario de Grezz no es el pppoe_name de la plataforma',
-    'SIN_DATOS_PLATAFORMA' => 'La plataforma no tiene usuario PPPoE, IP ni MAC',
-    'SIN_DATOS_GREZZ' => 'Grezz no trae IP ni MAC',
-    'SOLO_IP_DISTINTA' => 'Misma MAC, distinta IP (en PPPoE la IP cambia al reconectarse)',
+    'SIN_USUARIO_PLATAFORMA' => 'PPPoE: la plataforma no tiene el usuario PPPoE (pppoe_name RELACIONADO)',
+    'SIN_USUARIO_GREZZ' => 'PPPoE: Grezz no trae el usuario',
+    'SIN_DATOS_PLATAFORMA' => 'DHCP: la plataforma no tiene IP ni MAC',
+    'SIN_DATOS_GREZZ' => 'DHCP: Grezz no trae IP ni MAC',
+    'SOLO_IP_DISTINTA' => 'Misma MAC, distinta IP',
     'SOLO_MAC_DISTINTA' => 'Misma IP, distinta MAC (¿cambiaron el equipo?)',
     'NO_COINCIDE' => 'La IP y la MAC de Grezz y de la plataforma son distintas',
     'COINCIDE' => 'Coincide',
@@ -142,8 +144,14 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
             $motivo = 'NO_EN_PLATAFORMA';
         } elseif (redCoincideConPlataforma($g, $h)) {
             $motivo = 'COINCIDE';
-        } elseif (tipoServicioGrezz($g) === 'PPPOE' && $usuariosP) {
-            $motivo = 'USUARIO_DISTINTO';
+        } elseif (tipoServicioGrezz($g) === 'PPPOE') {
+            // En PPPoE solo cuenta el usuario: la MAC de la plataforma viene
+            // revuelta en muchos PPPoE (Grezz, 02/12/2026).
+            $motivo = match (true) {
+                normalizarUsuarioPppoe($g['usuario'] ?? '') === '' => 'SIN_USUARIO_GREZZ',
+                !$usuariosP => 'SIN_USUARIO_PLATAFORMA',
+                default => 'USUARIO_DISTINTO',
+            };
         } elseif (!$ipsP && !$macsP) {
             $motivo = 'SIN_DATOS_PLATAFORMA';
         } elseif ($ipG === '' && $macG === '') {

@@ -436,7 +436,7 @@ Si UISP marca la factura **pagada o anulada, no se debe y no se corta**, aunque 
 
 **Solo cuenta la mensualidad** (ingeniero y Jamileth, 01/12/2026): lo pagado se aplica primero a la mensualidad. Si la mensualidad está cubierta, no se corta aunque quede pendiente otro cargo (reconexión, cambio de domicilio, equipo dañado…). En UISP la mensualidad es la suma de los conceptos de servicio de la factura (menos el descuento); en la plataforma es `facturas.total` menos `facturas_cargos` (y menos la reconexión que haya sumado Pagos). **No hay saldo mínimo:** si falta aunque sea $1 de la mensualidad, se propone el corte.
 
-**Mismo equipo en PPPoE:** basta con que el usuario PPPoE de Grezz sea el `integracion_winbox.pppoe_name` de la plataforma (`tipo_fuente = 'PPPOE'`, `estado_vinculacion = 'RELACIONADO'`). La MAC que ve Grezz en PPPoE es la de la última conexión y puede ser de otro equipo. En DHCP sigue la IP/MAC.
+**Mismo equipo en PPPoE:** solo cuenta el usuario PPPoE: el de Grezz debe ser el `integracion_winbox.pppoe_name` de la plataforma (`tipo_fuente = 'PPPOE'`, `estado_vinculacion = 'RELACIONADO'`). La IP y la MAC no se usan en PPPoE (Grezz, 02/12/2026: la columna de MAC de la plataforma viene revuelta en muchos PPPoE); sin usuario en alguno de los dos lados, no se corta. En DHCP sigue la IP/MAC.
 
 **Por qué pasa** (`scripts/diagnostico_pagos_uisp_faltantes.php`, 01/12/2026): muchos clientes pagaron por adelantado antes de que existieran las mensualidades en UBB. Por ejemplo, el servicio 1052 pagó $300 el 12/10 (fila 79 del CSV, sin ID de UISP ni aplicar); UISP usó $273 de ese pago en la factura de noviembre. Pagos solo vio los $27 del pago nuevo.
 

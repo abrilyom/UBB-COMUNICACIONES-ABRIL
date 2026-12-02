@@ -242,10 +242,10 @@ function normalizarUsuarioPppoe(?string $usuario): string
 
 /**
  * Confirma que el servicio de Grezz es el mismo equipo que el de la
- * plataforma. En PPPoE basta con que el usuario PPPoE de Grezz sea el
- * pppoe_name RELACIONADO de la plataforma. Si no, al menos un registro con
- * IP y/o MAC comparables y todas iguales. Sin datos para comparar, devuelve
- * false (no se corta).
+ * plataforma. En PPPoE, solo si el usuario PPPoE de Grezz es el pppoe_name
+ * RELACIONADO de la plataforma (la IP y la MAC no cuentan). En DHCP, al menos
+ * un registro con IP y/o MAC comparables y todas iguales. Sin datos para
+ * comparar, devuelve false (no se corta).
  */
 function redCoincideConPlataforma(array $servicioGrezz, array $huellasServicio): bool
 {
@@ -254,14 +254,23 @@ function redCoincideConPlataforma(array $servicioGrezz, array $huellasServicio):
 
     // PPPoE: el usuario PPPoE identifica al cliente. La MAC que ve Grezz es la
     // de la última conexión y puede ser de otro equipo de la instalación.
-    $usuarioG = normalizarUsuarioPppoe($servicioGrezz['usuario'] ?? '');
+    // Grezz (02/12/2026): en PPPoE se compara SOLO el usuario; la columna de
+    // MAC de la plataforma viene revuelta en muchos PPPoE. La IP y la MAC
+    // solo cuentan para DHCP.
+    if (tipoServicioGrezz($servicioGrezz) === 'PPPOE') {
+        $usuarioG = normalizarUsuarioPppoe($servicioGrezz['usuario'] ?? '');
 
-    if ($usuarioG !== '' && tipoServicioGrezz($servicioGrezz) === 'PPPOE') {
+        if ($usuarioG === '') {
+            return false;
+        }
+
         foreach ($huellasServicio as $h) {
             if (($h['usuario'] ?? '') === $usuarioG) {
                 return true;
             }
         }
+
+        return false;
     }
 
     foreach ($huellasServicio as $h) {
