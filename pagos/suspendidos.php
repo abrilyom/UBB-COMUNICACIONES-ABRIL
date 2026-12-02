@@ -301,10 +301,45 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Clientes suspendidos - UBB Comunicaciones</title>
+    <title>Servicios suspendidos - UBB Comunicaciones</title>
 
     <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
     <link rel="stylesheet" href="css/suspendidos.css?v=<?php echo filemtime(__DIR__ . '/css/suspendidos.css'); ?>">
+    <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
+    <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
+    <style>
+        .sus-pie {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 13px 16px;
+            border-top: 1px solid var(--cc-borde);
+            background: #fcf8fd;
+            color: var(--cc-texto-suave);
+            font-size: 13px;
+        }
+        .sus-pie .cs-paginacion { margin: 0; }
+        .sus-pie .cs-pagina.activa {
+            background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+            border-color: transparent !important;
+            color: #fff !important;
+        }
+        .sus-pie .cs-paginas-form { margin: 0; }
+        .sus-pie .cs-paginas-form select {
+            height: 34px;
+            border: 1px solid var(--cc-borde);
+            border-radius: 9px;
+            padding: 0 8px;
+            font: inherit;
+        }
+        .sus-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+        .sus-acciones button { cursor: pointer; font-family: inherit; }
+        .sus-kpi--activa { box-shadow: 0 0 0 2px var(--cc-acento), var(--cc-sombra) !important; }
+        .hist a.cc-kpi.sus-kpi:hover { transform: translateY(-2px); }
+        .hist-cliente .cs-sin-datos { color: #a34a08; font-weight: 700; }
+    </style>
 </head>
 
 <body>
@@ -312,84 +347,106 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
 <?php require __DIR__ . "/includes/encabezado.php"; ?>
 <?php require __DIR__ . "/includes/panel_lateral.php"; ?>
 
-<main class="contenedor clientes-suspendidos-page">
+<main class="contenedor cc hist suspendidos">
 
-    <section class="panel cs-panel">
+    <!-- =================================================
+         CABECERA
+    ================================================== -->
 
-        <header class="cs-encabezado">
+    <header class="cc-cabecera">
+        <div class="cc-cabecera-texto">
+            <span class="cc-cabecera-icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+            </span>
+            <div>
+                <h1>Servicios suspendidos</h1>
+                <p>Servicios que RADIUS reporta cortados, y si deben o no.</p>
+            </div>
+        </div>
+    </header>
 
-            <div class="cs-titulo-bloque">
+    <?php if ($errorCarga): ?>
 
-                <div class="cs-icono-principal" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="1.8"
-                         stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
-                        <path d="M12 9v4M12 17h.01"/>
-                    </svg>
+        <div class="cc-panel nt-error-panel"><?= escaparSuspendido($errorCarga) ?></div>
+
+    <?php else: ?>
+
+        <!-- =================================================
+             RESUMEN (las tarjetas de adeudo filtran)
+        ================================================== -->
+
+        <div class="cc-kpis hist-kpis">
+
+            <a class="cc-kpi cc-kpi--suspendidos sus-kpi <?= $adeudoSeleccionado === "" ? "sus-kpi--activa" : "" ?>"
+               href="<?= escaparSuspendido(urlClientesSuspendidos(1, $buscar, $paqueteSeleccionado, $porPagina, "")) ?>">
+                <div class="cc-kpi-cabeza">
+                    <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></span>
+                    <span class="cc-kpi-nombre">Suspendidos</span>
                 </div>
+                <strong class="cc-kpi-numero"><?= number_format($totalSuspendidos) ?></strong>
+                <span class="cc-kpi-detalle">Todos los servicios cortados</span>
+            </a>
 
-                <div>
-                    <span class="cs-eyebrow">SERVICIOS</span>
-                    <h1>Clientes suspendidos</h1>
-                    <p>Consulta los clientes cuyos servicios se encuentran suspendidos.</p>
+            <?php if ($adeudoDisponible): ?>
+            <a class="cc-kpi cc-kpi--proximos sus-kpi <?= $adeudoSeleccionado === "con" ? "sus-kpi--activa" : "" ?>"
+               href="<?= escaparSuspendido(urlClientesSuspendidos(1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado === "con" ? "" : "con")) ?>">
+                <div class="cc-kpi-cabeza">
+                    <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                    <span class="cc-kpi-nombre">Con adeudo vencido</span>
                 </div>
+                <strong class="cc-kpi-numero"><?= number_format($conteoAdeudo["con"]) ?></strong>
+                <span class="cc-kpi-detalle">El corte corresponde: deben mensualidades</span>
+            </a>
 
+            <a class="cc-kpi cc-kpi--pagos sus-kpi <?= $adeudoSeleccionado === "sin" ? "sus-kpi--activa" : "" ?>"
+               href="<?= escaparSuspendido(urlClientesSuspendidos(1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado === "sin" ? "" : "sin")) ?>">
+                <div class="cc-kpi-cabeza">
+                    <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v3M11 14h.01"/></svg></span>
+                    <span class="cc-kpi-nombre">Sin adeudo vencido</span>
+                </div>
+                <strong class="cc-kpi-numero"><?= number_format($conteoAdeudo["sin"]) ?></strong>
+                <span class="cc-kpi-detalle">Revisar: cortados sin deber, o sin datos del cliente</span>
+            </a>
+            <?php endif; ?>
+
+        </div>
+
+
+        <!-- =================================================
+             FILTROS (buscan solos al escribir)
+        ================================================== -->
+
+        <form method="GET" action="suspendidos.php" class="cc-panel hist-filtros" id="csFormularioFiltros">
+
+            <div class="hist-buscador adeudos-buscador">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input
+                    type="search"
+                    name="buscar"
+                    id="csBuscar"
+                    placeholder="Buscar por cliente, teléfono, ID o paquete..."
+                    aria-label="Buscar servicio suspendido"
+                    value="<?= escaparSuspendido($buscar) ?>"
+                    autocomplete="off"
+                >
             </div>
 
-            <div class="cs-total">
-                <span>Total de servicios suspendidos</span>
-                <strong>
-                    <?= $errorCarga ? "—" : number_format($totalSuspendidos) ?>
-                </strong>
-            </div>
-
-        </header>
-
-        <?php if ($errorCarga): ?>
-
-            <div class="cs-alerta" role="alert">
-                <?= escaparSuspendido($errorCarga) ?>
-            </div>
-
-        <?php else: ?>
-
-            <form method="GET" action="suspendidos.php"
-                  class="cs-filtros" id="csFormularioFiltros">
-
-                <div class="cs-busqueda">
-                    <svg viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="2"
-                         stroke-linecap="round" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7"/>
-                        <path d="m20 20-4-4"/>
-                    </svg>
-
-                    <input
-                        type="search"
-                        name="buscar"
-                        id="csBuscar"
-                        placeholder="Buscar por cliente, teléfono, ID o paquete..."
-                        value="<?= escaparSuspendido($buscar) ?>"
-                        autocomplete="off"
-                    >
-                </div>
-
-                <select name="paquete" id="csPaquete" class="cs-select">
+            <label class="hist-campo">
+                <span>Paquete</span>
+                <select name="paquete" id="csPaquete">
                     <option value="">Todos los paquetes</option>
-
                     <?php foreach ($paquetes as $paquete): ?>
-                        <option
-                            value="<?= escaparSuspendido($paquete) ?>"
-                            <?= $paqueteSeleccionado === $paquete ? "selected" : "" ?>
-                        >
+                        <option value="<?= escaparSuspendido($paquete) ?>" <?= $paqueteSeleccionado === $paquete ? "selected" : "" ?>>
                             <?= escaparSuspendido($paquete) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
+            </label>
 
-                <?php if ($adeudoDisponible): ?>
-                <select name="adeudo" id="csAdeudo" class="cs-select" aria-label="Filtrar por adeudo">
+            <?php if ($adeudoDisponible): ?>
+            <label class="hist-campo">
+                <span>Adeudo</span>
+                <select name="adeudo" id="csAdeudo">
                     <option value="">Con y sin adeudo</option>
                     <?php foreach (SUSPENDIDOS_ADEUDO as $clave => $texto): ?>
                         <option value="<?= $clave ?>" <?= $adeudoSeleccionado === $clave ? "selected" : "" ?>>
@@ -397,38 +454,53 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
                         </option>
                     <?php endforeach; ?>
                 </select>
-                <?php endif; ?>
+            </label>
+            <?php endif; ?>
 
-                <input type="hidden" name="por_pagina"
-                       value="<?= $porPagina ?>">
+            <input type="hidden" name="por_pagina" value="<?= $porPagina ?>">
 
-                <a href="suspendidos.php" class="cs-btn cs-btn-secundario">
-                    Limpiar
-                </a>
+            <?php if ($buscar !== "" || $paqueteSeleccionado !== "" || $adeudoSeleccionado !== ""): ?>
+                <div class="hist-activos">
+                    <span class="hist-activos-texto">Mostrando resultados filtrados:</span>
+                    <?php if ($buscar !== ""): ?>
+                        <span class="hist-activos-etiqueta">Búsqueda: «<?= escaparSuspendido($buscar) ?>»</span>
+                    <?php endif; ?>
+                    <?php if ($paqueteSeleccionado !== ""): ?>
+                        <span class="hist-activos-etiqueta">Paquete: <?= escaparSuspendido($paqueteSeleccionado) ?></span>
+                    <?php endif; ?>
+                    <?php if ($adeudoSeleccionado !== ""): ?>
+                        <span class="hist-activos-etiqueta"><?= escaparSuspendido(SUSPENDIDOS_ADEUDO[$adeudoSeleccionado]) ?></span>
+                    <?php endif; ?>
+                    <a class="hist-limpiar" href="suspendidos.php">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                        Limpiar filtros
+                    </a>
+                </div>
+            <?php endif; ?>
 
-            </form>
+        </form>
 
-            <div class="cs-tabla-contenedor">
 
-                <table class="cs-tabla">
+        <!-- =================================================
+             TABLA
+        ================================================== -->
 
+        <section class="cc-panel hist-tabla suspendidos-resultados">
+
+            <div class="hist-tabla-scroll">
+                <table>
                     <thead>
                         <tr>
-                            <th>CLIENTE</th>
-                            <th>ID SERVICIO</th>
-                            <th>PAQUETE</th>
-                            <th>TECNOLOGÍA</th>
-                            <th>FECHA DE SUSPENSIÓN</th>
-                            <th>ADEUDO</th>
-                            <th>ESTADO</th>
-                            <th>ACCIONES</th>
+                            <th class="mens-col-cliente">Cliente</th>
+                            <th>Servicio</th>
+                            <th>Adeudo</th>
+                            <th>Estado</th>
+                            <th>Acciones</th>
                         </tr>
                     </thead>
-
                     <tbody>
 
                     <?php foreach ($registrosPagina as $fila): ?>
-
                         <?php
                         $nombre = trim(
                             ($fila["nombre"] ?? "") . " " .
@@ -463,212 +535,84 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
 
                         $nombreMostrar = $nombre !== "" ? $nombre : "Sin datos del cliente";
                         ?>
-
                         <tr>
-
-                            <td>
-                                <div class="cs-cliente">
-                                    <span class="cs-avatar" aria-hidden="true">
-                                        <svg viewBox="0 0 24 24" fill="none"
-                                             stroke="currentColor" stroke-width="1.8"
-                                             stroke-linecap="round">
-                                            <circle cx="12" cy="8" r="4"/>
-                                            <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
-                                        </svg>
-                                    </span>
-
-                                    <div>
-                                        <strong><?= escaparSuspendido($nombreMostrar) ?></strong>
-                                        <?php if ($fila["sin_datos_cliente"] && $nombre !== ""): ?>
-                                            <small class="cs-sin-datos">Sin datos del cliente</small>
-                                        <?php elseif ($fila["sin_datos_cliente"]): ?>
-                                            <small class="cs-sin-datos">Pedir datos cuando llame</small>
-                                        <?php endif; ?>
-                                    </div>
-                                </div>
+                            <td class="hist-cliente mens-col-cliente">
+                                <strong><?= escaparSuspendido($nombreMostrar) ?></strong>
+                                <?php if ($fila["sin_datos_cliente"] && $nombre !== ""): ?>
+                                    <span class="cs-sin-datos">Sin datos del cliente</span>
+                                <?php elseif ($fila["sin_datos_cliente"]): ?>
+                                    <span class="cs-sin-datos">Pedir datos cuando llame</span>
+                                <?php else: ?>
+                                    <span>Cliente #<?= escaparSuspendido($fila["id_cliente"]) ?><?= $fila["telefono"] ? " · " . escaparSuspendido($fila["telefono"]) : "" ?></span>
+                                <?php endif; ?>
                             </td>
-
-                            <td><?= escaparSuspendido($fila["id_servicio"]) ?></td>
-
-                            <td>
-                                <?= escaparSuspendido(
-                                    $fila["paquete_referencia"] ?: "Sin información"
-                                ) ?>
+                            <td class="hist-cliente">
+                                <strong>#<?= escaparSuspendido($fila["id_servicio"]) ?></strong>
+                                <span><?= escaparSuspendido(trim(($fila["paquete_referencia"] ?: "Sin paquete") . " · " . ($fila["tecnologia"] ?: ""), " ·")) ?></span>
                             </td>
-
-                            <td>
-                                <?= escaparSuspendido($fila["tecnologia"] ?: "Sin información") ?>
-                            </td>
-
-                            <td>No registrada</td>
-
                             <td>
                                 <span class="cs-adeudo cs-adeudo-<?= escaparSuspendido($fila["adeudo_clase"]) ?>">
                                     <?= escaparSuspendido($fila["adeudo_texto"]) ?>
                                 </span>
                             </td>
-
                             <td>
-                                <span class="cs-estado">
-                                    <?= escaparSuspendido($fila["estado"]) ?>
-                                </span>
+                                <span class="px-estado px-red-cortado"><?= escaparSuspendido($fila["estado"]) ?></span>
                             </td>
-
-                            <td class="cs-acciones">
-                                <button type="button" class="cs-btn-ver"
-                                    aria-label="Ver detalles de <?= escaparSuspendido($nombreMostrar) ?>"
-                                    data-nombre="<?= escaparSuspendido($nombreMostrar) ?>"
-                                    data-adeudo="<?= escaparSuspendido($fila["adeudo_texto"]) ?>"
-                                    data-telefono="<?= escaparSuspendido($fila["telefono"] ?: "Sin información") ?>"
-                                    data-correo="<?= escaparSuspendido($fila["correo"] ?: "Sin información") ?>"
-                                    data-direccion="<?= escaparSuspendido($direccionMostrar) ?>"
-                                    data-id-cliente="<?= escaparSuspendido($fila["id_cliente"]) ?>"
-                                    data-id-servicio="<?= escaparSuspendido($fila["id_servicio"]) ?>"
-                                    data-paquete="<?= escaparSuspendido($fila["paquete_referencia"] ?: "Sin información") ?>"
-                                    data-tecnologia="<?= escaparSuspendido($fila["tecnologia"] ?: "Sin información") ?>"
-                                    data-instalacion="<?= escaparSuspendido($fechaInstalacionMostrar) ?>"
-                                    data-contratacion="<?= escaparSuspendido(
-                                        !empty($fila["fecha_contratacion"])
-                                        ? date("d/m/Y", strtotime($fila["fecha_contratacion"]))
-                                        : "Sin información"
-                                    ) ?>"
-                                    data-estado="<?= escaparSuspendido($fila["estado"]) ?>">
-
-                                    <svg viewBox="0 0 24 24" fill="none"
-                                         stroke="currentColor" stroke-width="1.8"
-                                         stroke-linecap="round" stroke-linejoin="round"
-                                         aria-hidden="true">
-                                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
-                                        <circle cx="12" cy="12" r="3"/>
-                                    </svg>
-
-                                    Ver detalles
-                                </button>
+                            <td>
+                                <div class="sus-acciones">
+                                    <?php if (!empty($fila["id_cliente"])): ?>
+                                        <a class="hist-boton" href="ver_cliente.php?id=<?= (int)$fila["id_cliente"] ?>">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                                            Cliente
+                                        </a>
+                                    <?php endif; ?>
+                                    <button type="button" class="hist-boton cs-btn-ver"
+                                        aria-label="Ver detalles de <?= escaparSuspendido($nombreMostrar) ?>"
+                                        data-nombre="<?= escaparSuspendido($nombreMostrar) ?>"
+                                        data-adeudo="<?= escaparSuspendido($fila["adeudo_texto"]) ?>"
+                                        data-telefono="<?= escaparSuspendido($fila["telefono"] ?: "Sin información") ?>"
+                                        data-correo="<?= escaparSuspendido($fila["correo"] ?: "Sin información") ?>"
+                                        data-direccion="<?= escaparSuspendido($direccionMostrar) ?>"
+                                        data-id-cliente="<?= escaparSuspendido($fila["id_cliente"]) ?>"
+                                        data-id-servicio="<?= escaparSuspendido($fila["id_servicio"]) ?>"
+                                        data-paquete="<?= escaparSuspendido($fila["paquete_referencia"] ?: "Sin información") ?>"
+                                        data-tecnologia="<?= escaparSuspendido($fila["tecnologia"] ?: "Sin información") ?>"
+                                        data-instalacion="<?= escaparSuspendido($fechaInstalacionMostrar) ?>"
+                                        data-contratacion="<?= escaparSuspendido(
+                                            !empty($fila["fecha_contratacion"])
+                                            ? date("d/m/Y", strtotime($fila["fecha_contratacion"]))
+                                            : "Sin información"
+                                        ) ?>"
+                                        data-estado="<?= escaparSuspendido($fila["estado"]) ?>">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        Detalles
+                                    </button>
+                                </div>
                             </td>
-
                         </tr>
-
                     <?php endforeach; ?>
 
                     <?php if ($totalFiltrados === 0): ?>
                         <tr>
-                            <td colspan="8" class="cs-vacio">
+                            <td colspan="5" class="hist-vacio">
                                 No se encontraron servicios suspendidos con los criterios seleccionados.
                             </td>
                         </tr>
                     <?php endif; ?>
 
                     </tbody>
-
                 </table>
-
             </div>
 
-            <div class="cs-modal" id="csModalDetalles" aria-hidden="true">
-                <div class="cs-modal-fondo" data-cerrar-modal></div>
+            <footer class="sus-pie">
 
-                <section class="cs-modal-contenido" role="dialog"
-                         aria-modal="true" aria-labelledby="csModalTitulo">
-
-                    <header class="cs-modal-encabezado">
-                        <div>
-                            <span class="cs-modal-etiqueta">INFORMACIÓN DEL CLIENTE</span>
-                            <h2 id="csModalTitulo">Detalles del servicio suspendido</h2>
-                        </div>
-
-                        <button type="button" class="cs-modal-cerrar"
-                                data-cerrar-modal aria-label="Cerrar">×</button>
-                    </header>
-
-                    <div class="cs-modal-datos">
-                        <div class="cs-modal-dato cs-modal-dato-principal">
-                            <span>Cliente</span>
-                            <strong id="csDetalleNombre"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Teléfono</span>
-                            <strong id="csDetalleTelefono"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Correo</span>
-                            <strong id="csDetalleCorreo"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato cs-modal-dato-principal">
-                            <span>Dirección</span>
-                            <strong id="csDetalleDireccion"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>ID cliente</span>
-                            <strong id="csDetalleIdCliente"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>ID servicio</span>
-                            <strong id="csDetalleIdServicio"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Paquete</span>
-                            <strong id="csDetallePaquete"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Tecnología</span>
-                            <strong id="csDetalleTecnologia"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Fecha de contratación</span>
-                            <strong id="csDetalleContratacion"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Fecha de instalación</span>
-                            <strong id="csDetalleInstalacion"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Fecha de suspensión</span>
-                            <strong>No registrada</strong>
-                        </div>
-
-                        <div class="cs-modal-dato">
-                            <span>Estado</span>
-                            <strong id="csDetalleEstado"></strong>
-                        </div>
-
-                        <div class="cs-modal-dato cs-modal-dato-principal">
-                            <span>Adeudo</span>
-                            <strong id="csDetalleAdeudo"></strong>
-                        </div>
-                    </div>
-
-                    <footer class="cs-modal-pie">
-                        <button type="button" class="cs-btn-modal-cerrar"
-                                data-cerrar-modal>Cerrar</button>
-                    </footer>
-
-                </section>
-            </div>
-
-            <footer class="cs-pie-tabla">
-
-                <span class="cs-resumen">
-                    Mostrando <?= $desde ?> – <?= $hasta ?>
-                    de <?= number_format($totalFiltrados) ?> servicios
+                <span>
+                    Mostrando <?= $desde ?> – <?= $hasta ?> de <?= number_format($totalFiltrados) ?> servicios
                 </span>
 
                 <nav class="cs-paginacion" aria-label="Paginación">
-
                     <?php if ($pagina > 1): ?>
-                        <a class="cs-pagina"
-                           href="<?= escaparSuspendido(urlClientesSuspendidos(
-                               $pagina - 1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado
-                           )) ?>">‹</a>
+                        <a class="cs-pagina" href="<?= escaparSuspendido(urlClientesSuspendidos($pagina - 1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado)) ?>">‹</a>
                     <?php endif; ?>
 
                     <?php
@@ -677,106 +621,136 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
                     ?>
 
                     <?php if ($inicioPaginas > 1): ?>
-                        <a class="cs-pagina"
-                           href="<?= escaparSuspendido(urlClientesSuspendidos(
-                               1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado
-                           )) ?>">1</a>
-
-                        <?php if ($inicioPaginas > 2): ?>
-                            <span class="cs-puntos">…</span>
-                        <?php endif; ?>
+                        <a class="cs-pagina" href="<?= escaparSuspendido(urlClientesSuspendidos(1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado)) ?>">1</a>
+                        <?php if ($inicioPaginas > 2): ?><span class="cs-puntos">…</span><?php endif; ?>
                     <?php endif; ?>
 
                     <?php for ($i = $inicioPaginas; $i <= $finPaginas; $i++): ?>
                         <a class="cs-pagina <?= $i === $pagina ? "activa" : "" ?>"
-                           href="<?= escaparSuspendido(urlClientesSuspendidos(
-                               $i, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado
-                           )) ?>"
-                           <?= $i === $pagina ? 'aria-current="page"' : "" ?>>
-                            <?= $i ?>
-                        </a>
+                           href="<?= escaparSuspendido(urlClientesSuspendidos($i, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado)) ?>"
+                           <?= $i === $pagina ? 'aria-current="page"' : "" ?>><?= $i ?></a>
                     <?php endfor; ?>
 
                     <?php if ($finPaginas < $totalPaginas): ?>
-
-                        <?php if ($finPaginas < $totalPaginas - 1): ?>
-                            <span class="cs-puntos">…</span>
-                        <?php endif; ?>
-
-                        <a class="cs-pagina"
-                           href="<?= escaparSuspendido(urlClientesSuspendidos(
-                               $totalPaginas, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado
-                           )) ?>">
-                            <?= $totalPaginas ?>
-                        </a>
-
+                        <?php if ($finPaginas < $totalPaginas - 1): ?><span class="cs-puntos">…</span><?php endif; ?>
+                        <a class="cs-pagina" href="<?= escaparSuspendido(urlClientesSuspendidos($totalPaginas, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado)) ?>"><?= $totalPaginas ?></a>
                     <?php endif; ?>
 
                     <?php if ($pagina < $totalPaginas): ?>
-                        <a class="cs-pagina"
-                           href="<?= escaparSuspendido(urlClientesSuspendidos(
-                               $pagina + 1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado
-                           )) ?>">›</a>
+                        <a class="cs-pagina" href="<?= escaparSuspendido(urlClientesSuspendidos($pagina + 1, $buscar, $paqueteSeleccionado, $porPagina, $adeudoSeleccionado)) ?>">›</a>
                     <?php endif; ?>
-
                 </nav>
 
                 <form method="GET" action="suspendidos.php" class="cs-paginas-form">
-
-                    <input type="hidden" name="buscar"
-                           value="<?= escaparSuspendido($buscar) ?>">
-
-                    <input type="hidden" name="paquete"
-                           value="<?= escaparSuspendido($paqueteSeleccionado) ?>">
-
-                    <input type="hidden" name="adeudo"
-                           value="<?= escaparSuspendido($adeudoSeleccionado) ?>">
-
+                    <input type="hidden" name="buscar" value="<?= escaparSuspendido($buscar) ?>">
+                    <input type="hidden" name="paquete" value="<?= escaparSuspendido($paqueteSeleccionado) ?>">
+                    <input type="hidden" name="adeudo" value="<?= escaparSuspendido($adeudoSeleccionado) ?>">
                     <label for="csPorPagina">Por página</label>
-
-                    <select name="por_pagina" id="csPorPagina"
-                            onchange="this.form.submit()">
+                    <select name="por_pagina" id="csPorPagina" onchange="this.form.submit()">
                         <?php foreach ([7, 10, 15, 25] as $cantidad): ?>
-                            <option value="<?= $cantidad ?>"
-                                <?= $porPagina === $cantidad ? "selected" : "" ?>>
-                                <?= $cantidad ?>
-                            </option>
+                            <option value="<?= $cantidad ?>" <?= $porPagina === $cantidad ? "selected" : "" ?>><?= $cantidad ?></option>
                         <?php endforeach; ?>
                     </select>
-
                 </form>
 
             </footer>
 
-        <?php endif; ?>
+        </section>
 
-    </section>
+        <!-- Ventana con los datos del servicio -->
+        <div class="cs-modal" id="csModalDetalles" aria-hidden="true">
+            <div class="cs-modal-fondo" data-cerrar-modal></div>
+            <section class="cs-modal-contenido" role="dialog" aria-modal="true" aria-labelledby="csModalTitulo">
+                <header class="cs-modal-encabezado">
+                    <div>
+                        <span class="cs-modal-etiqueta">INFORMACIÓN DEL CLIENTE</span>
+                        <h2 id="csModalTitulo">Detalles del servicio suspendido</h2>
+                    </div>
+                    <button type="button" class="cs-modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+                </header>
+                <div class="cs-modal-datos">
+                    <div class="cs-modal-dato cs-modal-dato-principal"><span>Cliente</span><strong id="csDetalleNombre"></strong></div>
+                    <div class="cs-modal-dato"><span>Teléfono</span><strong id="csDetalleTelefono"></strong></div>
+                    <div class="cs-modal-dato"><span>Correo</span><strong id="csDetalleCorreo"></strong></div>
+                    <div class="cs-modal-dato cs-modal-dato-principal"><span>Dirección</span><strong id="csDetalleDireccion"></strong></div>
+                    <div class="cs-modal-dato"><span>ID cliente</span><strong id="csDetalleIdCliente"></strong></div>
+                    <div class="cs-modal-dato"><span>ID servicio</span><strong id="csDetalleIdServicio"></strong></div>
+                    <div class="cs-modal-dato"><span>Paquete</span><strong id="csDetallePaquete"></strong></div>
+                    <div class="cs-modal-dato"><span>Tecnología</span><strong id="csDetalleTecnologia"></strong></div>
+                    <div class="cs-modal-dato"><span>Fecha de contratación</span><strong id="csDetalleContratacion"></strong></div>
+                    <div class="cs-modal-dato"><span>Fecha de instalación</span><strong id="csDetalleInstalacion"></strong></div>
+                    <div class="cs-modal-dato"><span>Fecha de suspensión</span><strong>No registrada</strong></div>
+                    <div class="cs-modal-dato"><span>Estado</span><strong id="csDetalleEstado"></strong></div>
+                    <div class="cs-modal-dato cs-modal-dato-principal"><span>Adeudo</span><strong id="csDetalleAdeudo"></strong></div>
+                </div>
+                <footer class="cs-modal-pie">
+                    <button type="button" class="cs-btn-modal-cerrar" data-cerrar-modal>Cerrar</button>
+                </footer>
+            </section>
+        </div>
+
+    <?php endif; ?>
 
 </main>
 
 <script>
 (() => {
+    /* Búsqueda automática: al escribir (tras una pausa) o al cambiar un
+       filtro se piden los resultados y solo se reemplazan las tarjetas, la
+       tabla y el aviso de filtros, sin recargar ni perder el cursor. */
     const formulario = document.getElementById("csFormularioFiltros");
     const buscador = document.getElementById("csBuscar");
-    const paquete = document.getElementById("csPaquete");
-    const adeudo = document.getElementById("csAdeudo");
+    let espera = null;
+    let peticion = null;
 
-    adeudo?.addEventListener("change", () => formulario?.requestSubmit());
+    async function actualizar() {
+        const url = "suspendidos.php?" + new URLSearchParams(new FormData(formulario)).toString();
+        if (peticion) peticion.abort();
+        peticion = new AbortController();
+        document.body.classList.add("hist-cargando");
+        try {
+            const respuesta = await fetch(url, { signal: peticion.signal, credentials: "same-origin" });
+            if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
+            const nuevoDoc = new DOMParser().parseFromString(await respuesta.text(), "text/html");
 
-    if (formulario && buscador && paquete) {
-        let temporizador = null;
+            const avisoActual = formulario.querySelector(".hist-activos");
+            const avisoNuevo = nuevoDoc.querySelector(".hist-activos");
+            if (avisoActual) avisoActual.remove();
+            if (avisoNuevo) formulario.appendChild(avisoNuevo);
 
+            ["main .hist-kpis", "main .suspendidos-resultados"].forEach(selector => {
+                const actual = document.querySelector(selector);
+                const nuevo = nuevoDoc.querySelector(selector);
+                if (actual && nuevo) actual.replaceWith(nuevo);
+            });
+
+            history.replaceState(null, "", url);
+        } catch (error) {
+            if (error.name !== "AbortError") window.location.href = url;
+        } finally {
+            document.body.classList.remove("hist-cargando");
+        }
+    }
+
+    if (formulario && buscador) {
         buscador.addEventListener("input", () => {
-            clearTimeout(temporizador);
-            temporizador = setTimeout(() => formulario.requestSubmit(), 700);
+            clearTimeout(espera);
+            espera = setTimeout(actualizar, 400);
         });
-
-        paquete.addEventListener("change", () => {
-            clearTimeout(temporizador);
-            formulario.requestSubmit();
+        formulario.querySelectorAll("select").forEach(select => {
+            select.addEventListener("change", () => {
+                clearTimeout(espera);
+                actualizar();
+            });
+        });
+        formulario.addEventListener("submit", evento => {
+            evento.preventDefault();
+            clearTimeout(espera);
+            actualizar();
         });
     }
 
+    /* Ventana de detalles (funciona también con la tabla ya reemplazada). */
     const modal = document.getElementById("csModalDetalles");
     if (!modal) return;
 
@@ -797,27 +771,23 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
 
     let botonAnterior = null;
 
-    document.querySelectorAll(".cs-btn-ver").forEach(boton => {
-        boton.addEventListener("click", () => {
-            botonAnterior = boton;
-
-            Object.entries(campos).forEach(([dato, id]) => {
-                document.getElementById(id).textContent =
-                    boton.dataset[dato] || "Sin información";
-            });
-
-            modal.classList.add("cs-modal-abierto");
-            modal.setAttribute("aria-hidden", "false");
-            document.body.classList.add("cs-modal-activo");
-            modal.querySelector(".cs-modal-cerrar").focus();
+    document.addEventListener("click", evento => {
+        const boton = evento.target.closest(".cs-btn-ver");
+        if (!boton) return;
+        botonAnterior = boton;
+        Object.entries(campos).forEach(([dato, id]) => {
+            document.getElementById(id).textContent = boton.dataset[dato] || "Sin información";
         });
+        modal.classList.add("cs-modal-abierto");
+        modal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("cs-modal-activo");
+        modal.querySelector(".cs-modal-cerrar").focus();
     });
 
     function cerrarModal() {
         modal.classList.remove("cs-modal-abierto");
         modal.setAttribute("aria-hidden", "true");
         document.body.classList.remove("cs-modal-activo");
-
         if (botonAnterior) botonAnterior.focus();
     }
 
@@ -826,12 +796,7 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
     });
 
     document.addEventListener("keydown", evento => {
-        if (
-            evento.key === "Escape" &&
-            modal.classList.contains("cs-modal-abierto")
-        ) {
-            cerrarModal();
-        }
+        if (evento.key === "Escape" && modal.classList.contains("cs-modal-abierto")) cerrarModal();
     });
 })();
 </script>

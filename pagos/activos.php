@@ -228,16 +228,71 @@ $registrosPagina = array_slice(
 $desde = $totalFiltrados > 0 ? $inicio + 1 : 0;
 $hasta = min($inicio + $porPagina, $totalFiltrados);
 ?>
+<?php
+/* Resumen por situación de pago (para las tarjetas). */
+$conteoSituacion = ["al_corriente" => 0, "por_vencer" => 0, "con_adeudo" => 0];
+foreach ($activos as $filaConteo) {
+    $tipoConteo = $estadoPagos[(int)$filaConteo["id_servicio"]]["tipo"] ?? "futuro";
+    if (in_array($tipoConteo, ["gracia", "vencido"], true)) {
+        $conteoSituacion["con_adeudo"]++;
+    } elseif (in_array($tipoConteo, ["proximo", "hoy"], true)) {
+        $conteoSituacion["por_vencer"]++;
+    } else {
+        $conteoSituacion["al_corriente"]++;
+    }
+}
 
+$clasesSituacion = [
+    "futuro" => "px-red-con_servicio",
+    "proximo" => "px-estado-proximo",
+    "hoy" => "px-estado-hoy",
+    "gracia" => "px-estado-gracia",
+    "vencido" => "px-estado-vencido",
+];
+?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Clientes activos - UBB Comunicaciones</title>
+    <title>Servicios activos - UBB Comunicaciones</title>
 
     <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
     <link rel="stylesheet" href="css/clientes-activos.css?v=<?php echo filemtime(__DIR__ . '/css/clientes-activos.css'); ?>">
+    <link rel="stylesheet" href="css/vencidos.css?v=<?php echo filemtime(__DIR__ . '/css/vencidos.css'); ?>">
+    <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
+    <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
+    <style>
+        /* Paginación del listado (los números siguen la paleta del panel) */
+        .act-pie {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 13px 16px;
+            border-top: 1px solid var(--cc-borde);
+            background: #fcf8fd;
+            color: var(--cc-texto-suave);
+            font-size: 13px;
+        }
+        .act-pie .ca-paginacion { margin: 0; }
+        .act-pie .ca-pagina.activa {
+            background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+            border-color: transparent !important;
+            color: #fff !important;
+        }
+        .act-pie .ca-paginas-form { margin: 0; }
+        .act-pie .ca-paginas-form select {
+            height: 34px;
+            border: 1px solid var(--cc-borde);
+            border-radius: 9px;
+            padding: 0 8px;
+            font: inherit;
+        }
+        .act-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
+        .act-acciones button { cursor: pointer; font-family: inherit; }
+    </style>
 </head>
 
 <body>
@@ -245,103 +300,134 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
 <?php require __DIR__ . "/includes/encabezado.php"; ?>
 <?php require __DIR__ . "/includes/panel_lateral.php"; ?>
 
-<main class="contenedor clientes-activos-page">
+<main class="contenedor cc hist activos">
 
-    <section class="panel clientes-activos-panel">
+    <!-- =================================================
+         CABECERA
+    ================================================== -->
 
-        <header class="ca-encabezado">
-
-            <div class="ca-titulo-bloque">
-
-                <div class="ca-icono-principal">
-                    <svg viewBox="0 0 24 24" fill="none"
-                         stroke="currentColor" stroke-width="1.8"
-                         stroke-linecap="round" stroke-linejoin="round"
-                         aria-hidden="true">
-                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                        <circle cx="9" cy="7" r="4"/>
-                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-                    </svg>
-                </div>
-
-                <div>
-                    <span class="ca-eyebrow">CLIENTES</span>
-                    <h1>Clientes activos</h1>
-                    <p>Listado de clientes con servicio vigente en UBB Comunicaciones.</p>
-                </div>
-
+    <header class="cc-cabecera">
+        <div class="cc-cabecera-texto">
+            <span class="cc-cabecera-icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01M2 9a15 15 0 0 1 20 0"/></svg>
+            </span>
+            <div>
+                <h1>Servicios activos</h1>
+                <p>Servicios con internet según RADIUS, y cómo van con sus pagos.</p>
             </div>
+        </div>
+        <span class="cc-pildora cc-pildora--ok"><span class="cc-punto"></span><?= number_format($totalActivos) ?> activos</span>
+    </header>
 
-            <div class="ca-total">
-                <span>Total de clientes activos</span>
-                <strong><?= number_format($totalActivos) ?></strong>
+
+    <!-- =================================================
+         RESUMEN
+    ================================================== -->
+
+    <div class="cc-kpis hist-kpis">
+
+        <div class="cc-kpi cc-kpi--activos">
+            <div class="cc-kpi-cabeza">
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
+                <span class="cc-kpi-nombre">Al corriente</span>
             </div>
+            <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["al_corriente"]) ?></strong>
+            <span class="cc-kpi-detalle">Sin mensualidades por pagar</span>
+        </div>
 
-        </header>
-
-        <form method="GET" action="activos.php" class="ca-filtros" id="caFormularioFiltros">
-
-            <div class="ca-busqueda">
-                <svg viewBox="0 0 24 24" fill="none"
-                     stroke="currentColor" stroke-width="2"
-                     stroke-linecap="round" aria-hidden="true">
-                    <circle cx="11" cy="11" r="7"/>
-                    <path d="m20 20-4-4"/>
-                </svg>
-
-                <input
-                    type="search"
-                    name="buscar"
-                    id="caBuscar"
-                    placeholder="Buscar por nombre, ID, servicio o paquete..."
-                    value="<?= escaparActivo($buscar) ?>"
-                    autocomplete="off"
-                >
+        <a class="cc-kpi cc-kpi--proximos" href="adeudos.php?situacion=por_vencer">
+            <div class="cc-kpi-cabeza">
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v3l2 1"/></svg></span>
+                <span class="cc-kpi-nombre">Por vencer</span>
             </div>
+            <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["por_vencer"]) ?></strong>
+            <span class="cc-kpi-detalle">Vencen hoy o en los próximos días · Ver en Adeudos</span>
+        </a>
 
-            <select name="paquete" id="caPaquete" class="ca-select">
+        <a class="cc-kpi cc-kpi--suspendidos" href="adeudos.php">
+            <div class="cc-kpi-cabeza">
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                <span class="cc-kpi-nombre">Con adeudo</span>
+            </div>
+            <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["con_adeudo"]) ?></strong>
+            <span class="cc-kpi-detalle">En gracia o fuera de plazo, aún con internet · Ver en Adeudos</span>
+        </a>
+
+    </div>
+
+
+    <!-- =================================================
+         FILTROS (buscan solos al escribir)
+    ================================================== -->
+
+    <form method="GET" action="activos.php" class="cc-panel hist-filtros" id="caFormularioFiltros">
+
+        <div class="hist-buscador adeudos-buscador">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input
+                type="search"
+                name="buscar"
+                id="caBuscar"
+                placeholder="Buscar por nombre, ID, servicio o paquete..."
+                aria-label="Buscar servicio activo"
+                value="<?= escaparActivo($buscar) ?>"
+                autocomplete="off"
+            >
+        </div>
+
+        <label class="hist-campo">
+            <span>Paquete</span>
+            <select name="paquete" id="caPaquete">
                 <option value="">Todos los paquetes</option>
-
                 <?php foreach ($paquetes as $paquete): ?>
-                    <option
-                        value="<?= escaparActivo($paquete) ?>"
-                        <?= $paqueteSeleccionado === $paquete ? "selected" : "" ?>
-                    >
+                    <option value="<?= escaparActivo($paquete) ?>" <?= $paqueteSeleccionado === $paquete ? "selected" : "" ?>>
                         <?= escaparActivo($paquete) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
+        </label>
 
-            <input type="hidden" name="por_pagina"
-                   value="<?= $porPagina ?>">
+        <input type="hidden" name="por_pagina" value="<?= $porPagina ?>">
 
-            <a href="activos.php" class="ca-btn ca-btn-secundario">
-                Limpiar
-            </a>
+        <?php if ($buscar !== "" || $paqueteSeleccionado !== ""): ?>
+            <div class="hist-activos">
+                <span class="hist-activos-texto">Mostrando resultados filtrados:</span>
+                <?php if ($buscar !== ""): ?>
+                    <span class="hist-activos-etiqueta">Búsqueda: «<?= escaparActivo($buscar) ?>»</span>
+                <?php endif; ?>
+                <?php if ($paqueteSeleccionado !== ""): ?>
+                    <span class="hist-activos-etiqueta">Paquete: <?= escaparActivo($paqueteSeleccionado) ?></span>
+                <?php endif; ?>
+                <a class="hist-limpiar" href="activos.php">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    Limpiar filtros
+                </a>
+            </div>
+        <?php endif; ?>
 
-        </form>
+    </form>
 
-        <div class="ca-tabla-contenedor">
 
-            <table class="ca-tabla">
+    <!-- =================================================
+         TABLA
+    ================================================== -->
 
+    <section class="cc-panel hist-tabla activos-resultados">
+
+        <div class="hist-tabla-scroll">
+            <table>
                 <thead>
                     <tr>
-                        <th>CLIENTE</th>
-                        <th>ID SERVICIO</th>
-                        <th>PAQUETE</th>
-                        <th>PRÓXIMO VENCIMIENTO</th>
-                        <th>LÍMITE</th>
-                        <th>ESTADO / PAGO</th>
-                        <th>ACCIONES</th>
+                        <th class="mens-col-cliente">Cliente</th>
+                        <th>Servicio</th>
+                        <th>Próximo vencimiento</th>
+                        <th>Situación de pago</th>
+                        <th>Acciones</th>
                     </tr>
                 </thead>
-
                 <tbody>
 
                 <?php foreach ($registrosPagina as $fila): ?>
-
                     <?php
                     $nombre = trim(
                         ($fila["nombre"] ?? "") . " " .
@@ -353,9 +439,8 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
                     $situacionPago = $estadoPagos[(int)$fila["id_servicio"]] ?? null;
                     $fechaPago = $situacionPago["fecha_pago"] ?? null;
                     $fechaLimite = $situacionPago["limite"] ?? null;
-                    $textoSituacion = $situacionPago
-                        ? $situacionPago["situacion"] . " · " . textoAdeudo($situacionPago)
-                        : "Al corriente";
+                    $tipoSituacion = $situacionPago["tipo"] ?? "futuro";
+                    $textoSituacion = $situacionPago ? $situacionPago["situacion"] : "Al corriente";
                     $fechaInstalacion = $fila["fecha_instalacion"] ?? "";
                     $fechaInstalacionMostrar = $fechaInstalacion && $fechaInstalacion !== "0000-00-00"
                         ? date("d/m/Y", strtotime($fechaInstalacion))
@@ -380,138 +465,76 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
                         $direccionMostrar = "Sin información";
                     }
                     ?>
-
                     <tr>
-
+                        <td class="hist-cliente mens-col-cliente">
+                            <strong><?= escaparActivo($nombre) ?></strong>
+                            <span>Cliente #<?= escaparActivo($fila["id_cliente"]) ?><?= $fila["telefono"] ? " · " . escaparActivo($fila["telefono"]) : "" ?></span>
+                        </td>
+                        <td class="hist-cliente">
+                            <strong>#<?= escaparActivo($fila["id_servicio"]) ?></strong>
+                            <span><?= escaparActivo($fila["paquete_referencia"] ?: "Sin paquete") ?></span>
+                        </td>
+                        <td class="hist-cliente">
+                            <?php if ($fechaPago): ?>
+                                <strong><?= $fechaPago->format("d/m/Y") ?></strong>
+                                <span>Límite <?= $fechaLimite ? $fechaLimite->format("d/m/Y") : "—" ?></span>
+                            <?php else: ?>
+                                <span class="hist-suave">Sin adeudo</span>
+                            <?php endif; ?>
+                        </td>
                         <td>
-                            <div class="ca-cliente">
-                                <span class="ca-avatar">
-                                    <svg viewBox="0 0 24 24" fill="none"
-                                         stroke="currentColor" stroke-width="1.8"
-                                         stroke-linecap="round"
-                                         aria-hidden="true">
-                                        <circle cx="12" cy="8" r="4"/>
-                                        <path d="M4 21v-2a8 8 0 0 1 16 0v2"/>
-                                    </svg>
-                                </span>
-
-                                <strong><?= escaparActivo($nombre) ?></strong>
+                            <span class="px-estado <?= $clasesSituacion[$tipoSituacion] ?? "px-estado-revisar" ?>"><?= escaparActivo($textoSituacion) ?></span>
+                            <?php if ($situacionPago && $tipoSituacion !== "futuro"): ?>
+                                <small class="px-subtexto"><?= escaparActivo(textoAdeudo($situacionPago)) ?></small>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <div class="act-acciones">
+                                <a class="hist-boton" href="ver_cliente.php?id=<?= (int)$fila["id_cliente"] ?>">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                                    Cliente
+                                </a>
+                                <button type="button" class="hist-boton ca-btn-ver"
+                                    aria-label="Ver detalles de <?= escaparActivo($nombre) ?>"
+                                    data-nombre="<?= escaparActivo($nombre) ?>"
+                                    data-telefono="<?= escaparActivo($fila["telefono"] ?: "Sin información") ?>"
+                                    data-direccion="<?= escaparActivo($direccionMostrar) ?>"
+                                    data-id-cliente="<?= escaparActivo($fila["id_cliente"]) ?>"
+                                    data-id-servicio="<?= escaparActivo($fila["id_servicio"]) ?>"
+                                    data-paquete="<?= escaparActivo($fila["paquete_referencia"] ?: "Sin información") ?>"
+                                    data-instalacion="<?= escaparActivo($fechaInstalacionMostrar) ?>"
+                                    data-pago="<?= escaparActivo($fechaPago ? $fechaPago->format("d/m/Y") : "Sin información") ?>"
+                                    data-limite="<?= escaparActivo($fechaLimite ? $fechaLimite->format("d/m/Y") : "Sin información") ?>"
+                                    data-estado="<?= escaparActivo($fila["estado"]) ?>">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    Detalles
+                                </button>
                             </div>
                         </td>
-
-                        <td><?= escaparActivo($fila["id_servicio"]) ?></td>
-
-                        <td>
-                            <?= escaparActivo(
-                                $fila["paquete_referencia"] ?: "Sin información"
-                            ) ?>
-                        </td>
-
-                        <td>
-                            <?= $fechaPago
-                                ? $fechaPago->format("d/m/Y")
-                                : "Sin adeudo" ?>
-                        </td>
-
-                        <td>
-                            <?= $fechaLimite
-                                ? $fechaLimite->format("d/m/Y")
-                                : "—" ?>
-                        </td>
-
-                        <td>
-                            <span class="ca-estado">
-                                <?= escaparActivo($fila["estado"]) ?>
-                            </span>
-                            <small class="ca-situacion-pago"><?= escaparActivo($textoSituacion) ?></small>
-                        </td>
-
-                        <td class="ca-acciones">
-                            <button type="button" class="ca-btn-ver"
-                                aria-label="Ver detalles de <?= escaparActivo($nombre) ?>"
-                                data-nombre="<?= escaparActivo($nombre) ?>"
-                                data-telefono="<?= escaparActivo($fila["telefono"] ?: "Sin información") ?>"
-                                data-direccion="<?= escaparActivo($direccionMostrar) ?>"
-                                data-id-cliente="<?= escaparActivo($fila["id_cliente"]) ?>"
-                                data-id-servicio="<?= escaparActivo($fila["id_servicio"]) ?>"
-                                data-paquete="<?= escaparActivo($fila["paquete_referencia"] ?: "Sin información") ?>"
-                                data-instalacion="<?= escaparActivo($fechaInstalacionMostrar) ?>"
-                                data-pago="<?= escaparActivo($fechaPago ? $fechaPago->format("d/m/Y") : "Sin información") ?>"
-                                data-limite="<?= escaparActivo($fechaLimite ? $fechaLimite->format("d/m/Y") : "Sin información") ?>"
-                                data-estado="<?= escaparActivo($fila["estado"]) ?>">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                     stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
-                                     aria-hidden="true">
-                                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
-                                    <circle cx="12" cy="12" r="3"/>
-                                </svg>
-                                Ver detalles
-                            </button>
-                        </td>
-
                     </tr>
-
                 <?php endforeach; ?>
 
                 <?php if ($totalFiltrados === 0): ?>
                     <tr>
-                        <td colspan="7" class="ca-vacio">
-                            No se encontraron clientes con los criterios seleccionados.
+                        <td colspan="5" class="hist-vacio">
+                            No se encontraron servicios con los criterios seleccionados.
                         </td>
                     </tr>
                 <?php endif; ?>
 
                 </tbody>
-
             </table>
-
         </div>
 
-        <div class="ca-modal" id="caModalDetalles" aria-hidden="true">
-            <div class="ca-modal-fondo" data-cerrar-modal></div>
-            <section class="ca-modal-contenido" role="dialog" aria-modal="true"
-                     aria-labelledby="caModalTitulo">
-                <header class="ca-modal-encabezado">
-                    <div>
-                        <span class="ca-modal-etiqueta">INFORMACIÓN DEL CLIENTE</span>
-                        <h2 id="caModalTitulo">Detalles del servicio</h2>
-                    </div>
-                    <button type="button" class="ca-modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
-                </header>
-                <div class="ca-modal-datos">
-                    <div class="ca-modal-dato ca-modal-dato-principal"><span>Cliente</span><strong id="caDetalleNombre"></strong></div>
-                    <div class="ca-modal-dato"><span>Teléfono</span><strong id="caDetalleTelefono"></strong></div>
-                    <div class="ca-modal-dato ca-modal-dato-principal"><span>Dirección</span><strong id="caDetalleDireccion"></strong></div>
-                    <div class="ca-modal-dato"><span>ID cliente</span><strong id="caDetalleIdCliente"></strong></div>
-                    <div class="ca-modal-dato"><span>ID servicio</span><strong id="caDetalleIdServicio"></strong></div>
-                    <div class="ca-modal-dato"><span>Paquete</span><strong id="caDetallePaquete"></strong></div>
-                    <div class="ca-modal-dato"><span>Fecha de instalación</span><strong id="caDetalleInstalacion"></strong></div>
-                    <div class="ca-modal-dato"><span>Fecha de pago</span><strong id="caDetallePago"></strong></div>
-                    <div class="ca-modal-dato"><span>Fecha límite</span><strong id="caDetalleLimite"></strong></div>
-                    <div class="ca-modal-dato"><span>Estado</span><strong id="caDetalleEstado"></strong></div>
-                </div>
-                <footer class="ca-modal-pie">
-                    <button type="button" class="ca-btn-modal-cerrar" data-cerrar-modal>Cerrar</button>
-                </footer>
-            </section>
-        </div>
+        <footer class="act-pie">
 
-        <footer class="ca-pie-tabla">
-
-            <span class="ca-resumen">
-                Mostrando <?= $desde ?> – <?= $hasta ?>
-                de <?= number_format($totalFiltrados) ?> clientes
+            <span>
+                Mostrando <?= $desde ?> – <?= $hasta ?> de <?= number_format($totalFiltrados) ?> servicios
             </span>
 
             <nav class="ca-paginacion" aria-label="Paginación">
-
                 <?php if ($pagina > 1): ?>
-                    <a class="ca-pagina"
-                       href="<?= escaparActivo(urlClientesActivos(
-                           $pagina - 1, $buscar, $paqueteSeleccionado, $porPagina
-                       )) ?>">
-                        ‹
-                    </a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina - 1, $buscar, $paqueteSeleccionado, $porPagina)) ?>">‹</a>
                 <?php endif; ?>
 
                 <?php
@@ -520,107 +543,127 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
                 ?>
 
                 <?php if ($inicioPaginas > 1): ?>
-                    <a class="ca-pagina"
-                       href="<?= escaparActivo(urlClientesActivos(
-                           1, $buscar, $paqueteSeleccionado, $porPagina
-                       )) ?>">1</a>
-
-                    <?php if ($inicioPaginas > 2): ?>
-                        <span class="ca-puntos">…</span>
-                    <?php endif; ?>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina)) ?>">1</a>
+                    <?php if ($inicioPaginas > 2): ?><span class="ca-puntos">…</span><?php endif; ?>
                 <?php endif; ?>
 
                 <?php for ($i = $inicioPaginas; $i <= $finPaginas; $i++): ?>
-                    <a
-                        class="ca-pagina <?= $i === $pagina ? "activa" : "" ?>"
-                        href="<?= escaparActivo(urlClientesActivos(
-                            $i, $buscar, $paqueteSeleccionado, $porPagina
-                        )) ?>"
-                        <?= $i === $pagina ? 'aria-current="page"' : "" ?>
-                    >
-                        <?= $i ?>
-                    </a>
+                    <a class="ca-pagina <?= $i === $pagina ? "activa" : "" ?>"
+                       href="<?= escaparActivo(urlClientesActivos($i, $buscar, $paqueteSeleccionado, $porPagina)) ?>"
+                       <?= $i === $pagina ? 'aria-current="page"' : "" ?>><?= $i ?></a>
                 <?php endfor; ?>
 
                 <?php if ($finPaginas < $totalPaginas): ?>
-
-                    <?php if ($finPaginas < $totalPaginas - 1): ?>
-                        <span class="ca-puntos">…</span>
-                    <?php endif; ?>
-
-                    <a class="ca-pagina"
-                       href="<?= escaparActivo(urlClientesActivos(
-                           $totalPaginas, $buscar, $paqueteSeleccionado, $porPagina
-                       )) ?>">
-                        <?= $totalPaginas ?>
-                    </a>
-
+                    <?php if ($finPaginas < $totalPaginas - 1): ?><span class="ca-puntos">…</span><?php endif; ?>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($totalPaginas, $buscar, $paqueteSeleccionado, $porPagina)) ?>"><?= $totalPaginas ?></a>
                 <?php endif; ?>
 
                 <?php if ($pagina < $totalPaginas): ?>
-                    <a class="ca-pagina"
-                       href="<?= escaparActivo(urlClientesActivos(
-                           $pagina + 1, $buscar, $paqueteSeleccionado, $porPagina
-                       )) ?>">
-                        ›
-                    </a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina + 1, $buscar, $paqueteSeleccionado, $porPagina)) ?>">›</a>
                 <?php endif; ?>
-
             </nav>
 
             <form method="GET" action="activos.php" class="ca-paginas-form">
-
-                <input type="hidden" name="buscar"
-                       value="<?= escaparActivo($buscar) ?>">
-
-                <input type="hidden" name="paquete"
-                       value="<?= escaparActivo($paqueteSeleccionado) ?>">
-
+                <input type="hidden" name="buscar" value="<?= escaparActivo($buscar) ?>">
+                <input type="hidden" name="paquete" value="<?= escaparActivo($paqueteSeleccionado) ?>">
                 <label for="caPorPagina">Por página</label>
-
-                <select name="por_pagina" id="caPorPagina"
-                        onchange="this.form.submit()">
-
+                <select name="por_pagina" id="caPorPagina" onchange="this.form.submit()">
                     <?php foreach ([7, 10, 15, 25] as $cantidad): ?>
-                        <option value="<?= $cantidad ?>"
-                            <?= $porPagina === $cantidad ? "selected" : "" ?>>
-                            <?= $cantidad ?>
-                        </option>
+                        <option value="<?= $cantidad ?>" <?= $porPagina === $cantidad ? "selected" : "" ?>><?= $cantidad ?></option>
                     <?php endforeach; ?>
-
                 </select>
-
             </form>
 
         </footer>
 
     </section>
 
+    <!-- Ventana con los datos del servicio -->
+    <div class="ca-modal" id="caModalDetalles" aria-hidden="true">
+        <div class="ca-modal-fondo" data-cerrar-modal></div>
+        <section class="ca-modal-contenido" role="dialog" aria-modal="true" aria-labelledby="caModalTitulo">
+            <header class="ca-modal-encabezado">
+                <div>
+                    <span class="ca-modal-etiqueta">INFORMACIÓN DEL CLIENTE</span>
+                    <h2 id="caModalTitulo">Detalles del servicio</h2>
+                </div>
+                <button type="button" class="ca-modal-cerrar" data-cerrar-modal aria-label="Cerrar">×</button>
+            </header>
+            <div class="ca-modal-datos">
+                <div class="ca-modal-dato ca-modal-dato-principal"><span>Cliente</span><strong id="caDetalleNombre"></strong></div>
+                <div class="ca-modal-dato"><span>Teléfono</span><strong id="caDetalleTelefono"></strong></div>
+                <div class="ca-modal-dato ca-modal-dato-principal"><span>Dirección</span><strong id="caDetalleDireccion"></strong></div>
+                <div class="ca-modal-dato"><span>ID cliente</span><strong id="caDetalleIdCliente"></strong></div>
+                <div class="ca-modal-dato"><span>ID servicio</span><strong id="caDetalleIdServicio"></strong></div>
+                <div class="ca-modal-dato"><span>Paquete</span><strong id="caDetallePaquete"></strong></div>
+                <div class="ca-modal-dato"><span>Fecha de instalación</span><strong id="caDetalleInstalacion"></strong></div>
+                <div class="ca-modal-dato"><span>Fecha de pago</span><strong id="caDetallePago"></strong></div>
+                <div class="ca-modal-dato"><span>Fecha límite</span><strong id="caDetalleLimite"></strong></div>
+                <div class="ca-modal-dato"><span>Estado</span><strong id="caDetalleEstado"></strong></div>
+            </div>
+            <footer class="ca-modal-pie">
+                <button type="button" class="ca-btn-modal-cerrar" data-cerrar-modal>Cerrar</button>
+            </footer>
+        </section>
+    </div>
+
 </main>
 
 <script>
 (() => {
-    // BUSQUEDA Y FILTROS AUTOMATICOS
+    /* Búsqueda automática: al escribir (tras una pausa) o al cambiar el
+       paquete se piden los resultados y solo se reemplaza la tabla y el
+       aviso de filtros, sin recargar ni perder el cursor. */
     const formulario = document.getElementById("caFormularioFiltros");
     const buscador = document.getElementById("caBuscar");
     const paquete = document.getElementById("caPaquete");
+    let espera = null;
+    let peticion = null;
+
+    async function actualizar() {
+        const url = "activos.php?" + new URLSearchParams(new FormData(formulario)).toString();
+        if (peticion) peticion.abort();
+        peticion = new AbortController();
+        document.body.classList.add("hist-cargando");
+        try {
+            const respuesta = await fetch(url, { signal: peticion.signal, credentials: "same-origin" });
+            if (!respuesta.ok) throw new Error("HTTP " + respuesta.status);
+            const nuevoDoc = new DOMParser().parseFromString(await respuesta.text(), "text/html");
+
+            const avisoActual = formulario.querySelector(".hist-activos");
+            const avisoNuevo = nuevoDoc.querySelector(".hist-activos");
+            if (avisoActual) avisoActual.remove();
+            if (avisoNuevo) formulario.appendChild(avisoNuevo);
+
+            const actual = document.querySelector("main .activos-resultados");
+            const nuevo = nuevoDoc.querySelector("main .activos-resultados");
+            if (actual && nuevo) actual.replaceWith(nuevo);
+
+            history.replaceState(null, "", url);
+        } catch (error) {
+            if (error.name !== "AbortError") window.location.href = url;
+        } finally {
+            document.body.classList.remove("hist-cargando");
+        }
+    }
 
     if (formulario && buscador && paquete) {
-        let temporizador = null;
-
         buscador.addEventListener("input", () => {
-            clearTimeout(temporizador);
-            temporizador = setTimeout(() => {
-                formulario.requestSubmit();
-            }, 1000);
+            clearTimeout(espera);
+            espera = setTimeout(actualizar, 400);
         });
-
         paquete.addEventListener("change", () => {
-            clearTimeout(temporizador);
-            formulario.requestSubmit();
+            clearTimeout(espera);
+            actualizar();
+        });
+        formulario.addEventListener("submit", evento => {
+            evento.preventDefault();
+            clearTimeout(espera);
+            actualizar();
         });
     }
 
+    /* Ventana de detalles (funciona también con la tabla ya reemplazada). */
     const modal = document.getElementById("caModalDetalles");
     if (!modal) return;
     const campos = {
@@ -631,17 +674,17 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
         limite: "caDetalleLimite", estado: "caDetalleEstado"
     };
     let botonAnterior = null;
-    document.querySelectorAll(".ca-btn-ver").forEach(boton => {
-        boton.addEventListener("click", () => {
-            botonAnterior = boton;
-            Object.entries(campos).forEach(([dato, id]) => {
-                document.getElementById(id).textContent = boton.dataset[dato] || "Sin información";
-            });
-            modal.classList.add("ca-modal-abierto");
-            modal.setAttribute("aria-hidden", "false");
-            document.body.classList.add("ca-modal-activo");
-            modal.querySelector(".ca-modal-cerrar").focus();
+    document.addEventListener("click", evento => {
+        const boton = evento.target.closest(".ca-btn-ver");
+        if (!boton) return;
+        botonAnterior = boton;
+        Object.entries(campos).forEach(([dato, id]) => {
+            document.getElementById(id).textContent = boton.dataset[dato] || "Sin información";
         });
+        modal.classList.add("ca-modal-abierto");
+        modal.setAttribute("aria-hidden", "false");
+        document.body.classList.add("ca-modal-activo");
+        modal.querySelector(".ca-modal-cerrar").focus();
     });
     function cerrarModal() {
         modal.classList.remove("ca-modal-abierto");

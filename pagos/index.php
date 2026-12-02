@@ -552,7 +552,7 @@ function e_tablero($valor): string
                 <span class="cc-kpi-fuente">Fuente: servicios (RADIUS)</span>
             </a>
 
-            <a class="cc-kpi cc-kpi--pagos" href="pagos_hoy.php">
+            <a class="cc-kpi cc-kpi--pagos" href="historial.php?periodo=hoy&amp;estado=PAGADO">
                 <div class="cc-kpi-cabeza">
                     <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg></span>
                     <span class="cc-kpi-nombre">Pagos registrados hoy</span>

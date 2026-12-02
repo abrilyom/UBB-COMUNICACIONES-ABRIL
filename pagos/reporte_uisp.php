@@ -138,175 +138,224 @@ function urlPagina($numero) {
 <!DOCTYPE html>
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Historial UISP | UBB Comunicaciones</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#f4f3f8;color:#322c47;
-font-family:Arial,Helvetica,sans-serif}
-header{background:#a96db5;color:#fff;padding:24px 5%}
-header h1{margin:0 0 7px;font-size:25px}
-header p{margin:0;color:#f5e4f8}
-main{max-width:1450px;margin:28px auto;padding:0 20px}
-.panel{background:#fff;border:1px solid #ebe2ed;border-radius:14px;
-padding:22px;margin-bottom:20px;box-shadow:0 4px 15px #36204d0b}
-.filtros{display:flex;flex-wrap:wrap;align-items:end;gap:14px}
-.campo{display:flex;flex-direction:column;gap:7px}
-label{font-size:13px;font-weight:bold}
-input,select,button,.limpiar{padding:11px;border:1px solid #ded1e1;
-border-radius:8px;font-size:14px}
-button{background:#a96db5;color:#fff;border:0;font-weight:bold;cursor:pointer}
-.limpiar{color:#83498f;text-decoration:none}
-.tarjetas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.tarjeta{background:#fff;border:1px solid #ebe2ed;border-radius:12px;padding:20px}
-.tarjeta small{color:#706780}
-.tarjeta strong{display:block;font-size:26px;color:#83498f;margin-top:8px}
-.tabla{overflow-x:auto}
-table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}
-th,td{padding:12px 10px;text-align:left;border-bottom:1px solid #f1eaf2}
-th{background:#f9f4fa;color:#83498f}
-td.numero{text-align:right;font-variant-numeric:tabular-nums}
-.pie{display:flex;justify-content:space-between;align-items:center;
-gap:12px;flex-wrap:wrap;margin-top:18px}
-.pie a{color:#83498f;text-decoration:none;font-weight:bold}
-.nota{color:#706780;font-size:13px;line-height:1.5}
-td.aplicacion{white-space:normal;min-width:260px;color:#635d72}
-.etiqueta{display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;
-font-weight:bold;background:#f1eaf2;color:#83498f;margin-right:4px}
-.etiqueta.ok{background:#e3f4e8;color:#1f7a3d}
-.etiqueta.revisar{background:#fdecea;color:#b3261e}
-@media(max-width:650px){.tarjetas{grid-template-columns:1fr}
-header h1{font-size:21px}.panel{padding:15px}}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Historial UISP | UBB Comunicaciones</title>
+    <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
+    <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
+    <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
+    <style>
+        .uisp .hist-campo input[type="date"] {
+            height: 42px;
+            padding: 0 12px;
+            border: 1px solid var(--cc-borde);
+            border-radius: 11px;
+            background: #fff;
+            color: var(--cc-texto);
+            font: inherit;
+            font-size: 14px;
+        }
+        .uisp .hist-campo input[type="date"]:focus {
+            outline: none;
+            border-color: var(--cc-morado-medio);
+            box-shadow: 0 0 0 3px rgba(154, 90, 166, .15);
+        }
+        .uisp-boton-filtro {
+            align-self: flex-end;
+            height: 42px;
+            padding: 0 16px;
+            font-size: 13px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .uisp-aplicacion { min-width: 240px; max-width: 360px; color: var(--cc-texto-suave); font-size: 12.5px; line-height: 1.45; }
+        .uisp-aplicacion .hist-pildora { margin-bottom: 4px; }
+        .uisp-pie {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 13px 16px;
+            border-top: 1px solid var(--cc-borde);
+            background: #fcf8fd;
+            color: var(--cc-texto-suave);
+            font-size: 13px;
+        }
+        .uisp-pie div { display: flex; gap: 8px; }
+        .uisp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        @media (max-width: 900px) { .uisp-kpis { grid-template-columns: minmax(0, 1fr); } }
+    </style>
 </head>
 <body>
-<header>
-  <h1>UBB COMUNICACIONES</h1>
-  <p>Historial de pagos importado desde UISP</p>
-</header>
-<main>
-  <section class="panel">
-    <h2>Consultar movimientos</h2>
-    <form method="get" class="filtros">
-      <div class="campo">
-        <label for="desde">Fecha inicial</label>
-        <input type="date" id="desde" name="desde" value="<?= h($desde) ?>">
-      </div>
-      <div class="campo">
-        <label for="hasta">Fecha final</label>
-        <input type="date" id="hasta" name="hasta" value="<?= h($hasta) ?>">
-      </div>
-      <div class="campo">
-        <label for="metodo">Método de pago</label>
-        <select id="metodo" name="metodo">
-          <option value="">Todos los métodos</option>
-          <?php foreach ($metodos as $opcion): ?>
-          <option value="<?= h($opcion) ?>" <?= $metodo === $opcion ? "selected" : "" ?>>
-            <?= h($opcion) ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <?php if ($tieneAplicacion): ?>
-      <div class="campo">
-        <label for="aplicacion">Aplicación a mensualidades</label>
-        <select id="aplicacion" name="aplicacion">
-          <option value="">Todos</option>
-          <?php foreach ($estadosAplicacion as $valor => $texto): ?>
-          <option value="<?= h($valor) ?>" <?= $aplicacion === $valor ? "selected" : "" ?>>
-            <?= h($texto) ?>
-          </option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <?php endif; ?>
-      <button type="submit">Aplicar filtros</button>
-      <a class="limpiar" href="reporte_uisp.php">Limpiar</a>
+
+<?php require __DIR__ . "/includes/encabezado.php"; ?>
+<?php require __DIR__ . "/includes/panel_lateral.php"; ?>
+
+<main class="contenedor cc hist uisp">
+
+    <!-- =================================================
+         CABECERA
+    ================================================== -->
+
+    <header class="cc-cabecera">
+        <div class="cc-cabecera-texto">
+            <span class="cc-cabecera-icono" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+            </span>
+            <div>
+                <h1>Historial UISP</h1>
+                <p>Pagos importados desde UISP y si ya se aplicaron a las mensualidades. Esta consulta no cambia pagos ni servicios.</p>
+            </div>
+        </div>
+    </header>
+
+
+    <!-- =================================================
+         FILTROS
+    ================================================== -->
+
+    <form method="get" class="cc-panel hist-filtros">
+        <label class="hist-campo">
+            <span>Fecha inicial</span>
+            <input type="date" id="desde" name="desde" value="<?= h($desde) ?>">
+        </label>
+        <label class="hist-campo">
+            <span>Fecha final</span>
+            <input type="date" id="hasta" name="hasta" value="<?= h($hasta) ?>">
+        </label>
+        <label class="hist-campo">
+            <span>Método de pago</span>
+            <select id="metodo" name="metodo" onchange="this.form.submit()">
+                <option value="">Todos los métodos</option>
+                <?php foreach ($metodos as $opcion): ?>
+                    <option value="<?= h($opcion) ?>" <?= $metodo === $opcion ? "selected" : "" ?>><?= h($opcion) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </label>
+        <?php if ($tieneAplicacion): ?>
+            <label class="hist-campo">
+                <span>Aplicación a mensualidades</span>
+                <select id="aplicacion" name="aplicacion" onchange="this.form.submit()">
+                    <option value="">Todos</option>
+                    <?php foreach ($estadosAplicacion as $valor => $texto): ?>
+                        <option value="<?= h($valor) ?>" <?= $aplicacion === $valor ? "selected" : "" ?>><?= h($texto) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </label>
+        <?php endif; ?>
+        <button type="submit" class="hist-boton hist-boton--principal uisp-boton-filtro">Aplicar fechas</button>
+
+        <?php if ($desde !== "" || $hasta !== "" || $metodo !== "" || $aplicacion !== ""): ?>
+            <div class="hist-activos">
+                <span class="hist-activos-texto">Mostrando resultados filtrados:</span>
+                <?php if ($desde !== ""): ?><span class="hist-activos-etiqueta">Desde: <?= h(date("d/m/Y", strtotime($desde))) ?></span><?php endif; ?>
+                <?php if ($hasta !== ""): ?><span class="hist-activos-etiqueta">Hasta: <?= h(date("d/m/Y", strtotime($hasta))) ?></span><?php endif; ?>
+                <?php if ($metodo !== ""): ?><span class="hist-activos-etiqueta">Método: <?= h($metodo) ?></span><?php endif; ?>
+                <?php if ($aplicacion !== ""): ?><span class="hist-activos-etiqueta"><?= h($estadosAplicacion[$aplicacion]) ?></span><?php endif; ?>
+                <a class="hist-limpiar" href="reporte_uisp.php">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                    Limpiar filtros
+                </a>
+            </div>
+        <?php endif; ?>
     </form>
-  </section>
 
-  <section class="tarjetas">
-    <div class="tarjeta">
-      <small>Movimientos encontrados</small>
-      <strong><?= number_format($totalRegistros) ?></strong>
-    </div>
-    <div class="tarjeta">
-      <small>Importe acumulado (MXN)</small>
-      <strong>$<?= number_format($totalImporte, 2) ?></strong>
-    </div>
-  </section>
 
-  <section class="panel" style="margin-top:20px">
-    <h2>Movimientos históricos</h2>
-    <p class="nota">
-      Datos importados desde UISP. Esta consulta no modifica la tabla
-      definitiva de pagos ni cambia el estado de los servicios.
-    </p>
-    <div class="tabla">
-      <table>
-        <thead>
-          <tr>
-            <th>ID cliente UISP</th>
-            <th>Cliente</th>
-            <th>Fecha original</th>
-            <th>Método</th>
-            <th>Moneda</th>
-            <th style="text-align:right">Importe</th>
-            <?php if ($tieneAplicacion): ?>
-            <th>Aplicación</th>
-            <?php endif; ?>
-          </tr>
-        </thead>
-        <tbody>
-        <?php if ($resultado->num_rows === 0): ?>
-          <tr><td colspan="<?= $tieneAplicacion ? 7 : 6 ?>">No hay movimientos con esos filtros.</td></tr>
-        <?php else: ?>
-          <?php while ($fila = $resultado->fetch_assoc()): ?>
-          <tr>
-            <td><?= h($fila["uisp_client_id"]) ?></td>
-            <td><?= h($fila["cliente_nombre_uisp"]) ?></td>
-            <td><?= h($fila["fecha_original_uisp"]) ?></td>
-            <td><?= h($fila["metodo_original_uisp"]) ?></td>
-            <td><?= h($fila["moneda"]) ?></td>
-            <td class="numero">$<?= number_format((float)$fila["monto"], 2) ?></td>
-            <?php if ($tieneAplicacion): ?>
-            <td class="aplicacion">
-              <?php if ($fila["estado_aplicacion"] === "APLICADO"): ?>
-                <span class="etiqueta ok">Aplicado</span>
-                cliente <?= h($fila["id_cliente_ubb"]) ?> · servicio <?= h($fila["id_servicio_ubb"]) ?>
-              <?php elseif ($fila["estado_aplicacion"] === "REVISION"): ?>
-                <span class="etiqueta revisar">Revisar</span>
-                <?= h($fila["motivo_revision"]) ?>
-              <?php elseif ($fila["estado_aplicacion"] === "HISTORICO"): ?>
-                <span class="etiqueta">Histórico</span>
-                <?= h($fila["motivo_revision"]) ?>
-              <?php elseif ($fila["uisp_payment_id"] !== null): ?>
-                <span class="etiqueta">Pendiente</span>
-              <?php else: ?>
-                <span class="etiqueta">Histórico CSV</span>
-              <?php endif; ?>
-            </td>
-            <?php endif; ?>
-          </tr>
-          <?php endwhile; ?>
-        <?php endif; ?>
-        </tbody>
-      </table>
+    <!-- =================================================
+         RESUMEN
+    ================================================== -->
+
+    <div class="cc-kpis hist-kpis uisp-kpis">
+        <div class="cc-kpi cc-kpi--pagos">
+            <div class="cc-kpi-cabeza">
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg></span>
+                <span class="cc-kpi-nombre">Movimientos encontrados</span>
+            </div>
+            <strong class="cc-kpi-numero"><?= number_format($totalRegistros) ?></strong>
+            <span class="cc-kpi-detalle">Pagos de UISP con estos filtros</span>
+        </div>
+        <div class="cc-kpi cc-kpi--activos">
+            <div class="cc-kpi-cabeza">
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
+                <span class="cc-kpi-nombre">Importe acumulado</span>
+            </div>
+            <strong class="cc-kpi-numero">$<?= number_format($totalImporte, 2) ?></strong>
+            <span class="cc-kpi-detalle">MXN, como viene de UISP</span>
+        </div>
     </div>
-    <div class="pie">
-      <span>Página <?= $pagina ?> de <?= $totalPaginas ?></span>
-      <span>
-        <?php if ($pagina > 1): ?>
-          <a href="<?= h(urlPagina($pagina - 1)) ?>">← Anterior</a>
-        <?php endif; ?>
-        &nbsp;&nbsp;
-        <?php if ($pagina < $totalPaginas): ?>
-          <a href="<?= h(urlPagina($pagina + 1)) ?>">Siguiente →</a>
-        <?php endif; ?>
-      </span>
-    </div>
-  </section>
+
+
+    <!-- =================================================
+         TABLA
+    ================================================== -->
+
+    <section class="cc-panel hist-tabla">
+        <div class="hist-tabla-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th class="mens-col-cliente">Cliente</th>
+                        <th>Fecha</th>
+                        <th>Método</th>
+                        <th class="hist-num">Importe</th>
+                        <?php if ($tieneAplicacion): ?><th>Aplicación</th><?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if ($resultado->num_rows === 0): ?>
+                    <tr><td colspan="<?= $tieneAplicacion ? 5 : 4 ?>" class="hist-vacio">No hay movimientos con esos filtros.</td></tr>
+                <?php else: ?>
+                    <?php while ($fila = $resultado->fetch_assoc()): ?>
+                        <?php $momento = strtotime(substr((string)$fila["fecha_original_uisp"], 0, 19)); ?>
+                        <tr>
+                            <td class="hist-cliente mens-col-cliente">
+                                <strong><?= h($fila["cliente_nombre_uisp"]) ?></strong>
+                                <span>Cliente UISP <?= h($fila["uisp_client_id"]) ?></span>
+                            </td>
+                            <td class="hist-fecha">
+                                <?= $momento ? date("d/m/Y", $momento) : h($fila["fecha_original_uisp"]) ?>
+                                <?php if ($momento): ?><span><?= date("H:i", $momento) ?></span><?php endif; ?>
+                            </td>
+                            <td><span class="hist-pildora hist-pildora--metodo"><?= h($fila["metodo_original_uisp"] ?: "Sin método") ?></span></td>
+                            <td class="hist-num hist-fuerte">$<?= number_format((float)$fila["monto"], 2) ?> <span class="hist-suave"><?= h($fila["moneda"]) ?></span></td>
+                            <?php if ($tieneAplicacion): ?>
+                                <td class="uisp-aplicacion">
+                                    <?php if ($fila["estado_aplicacion"] === "APLICADO"): ?>
+                                        <span class="hist-pildora hist-estado-pagado">Aplicado</span><br>
+                                        <a href="ver_cliente.php?id=<?= (int)$fila["id_cliente_ubb"] ?>">Cliente <?= h($fila["id_cliente_ubb"]) ?></a> · servicio <?= h($fila["id_servicio_ubb"]) ?>
+                                    <?php elseif ($fila["estado_aplicacion"] === "REVISION"): ?>
+                                        <span class="hist-pildora hist-estado-cancelado">Revisar</span><br>
+                                        <?= h($fila["motivo_revision"]) ?>
+                                    <?php elseif ($fila["estado_aplicacion"] === "HISTORICO"): ?>
+                                        <span class="hist-pildora">Histórico</span><br>
+                                        <?= h($fila["motivo_revision"]) ?>
+                                    <?php elseif ($fila["uisp_payment_id"] !== null): ?>
+                                        <span class="hist-pildora hist-estado-pendiente">Pendiente</span>
+                                    <?php else: ?>
+                                        <span class="hist-pildora">Histórico CSV</span>
+                                    <?php endif; ?>
+                                </td>
+                            <?php endif; ?>
+                        </tr>
+                    <?php endwhile; ?>
+                <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+        <div class="uisp-pie">
+            <span>Página <?= $pagina ?> de <?= $totalPaginas ?> · <?= number_format($totalRegistros) ?> movimientos</span>
+            <div>
+                <?php if ($pagina > 1): ?>
+                    <a class="hist-boton" href="<?= h(urlPagina($pagina - 1)) ?>">← Anterior</a>
+                <?php endif; ?>
+                <?php if ($pagina < $totalPaginas): ?>
+                    <a class="hist-boton" href="<?= h(urlPagina($pagina + 1)) ?>">Siguiente →</a>
+                <?php endif; ?>
+            </div>
+        </div>
+    </section>
+
 </main>
 </body>
 </html>
