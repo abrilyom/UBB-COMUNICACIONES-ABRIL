@@ -26,6 +26,9 @@ declare(strict_types=1);
  *   php reporte_mac_grezz.php            (resumen por motivo)
  *   php reporte_mac_grezz.php --csv      (CSV para Excel: los que tienen problema)
  *   php reporte_mac_grezz.php --csv --todos
+ *   php reporte_mac_grezz.php --csv --motivo=SIN_RELACION,NO_EN_GREZZ
+ *       (solo esos motivos; la columna dato_plataforma dice con qué se puede
+ *        relacionar cada servicio: usuario PPPoE, MAC, IP o nada)
  */
 
 require_once __DIR__ . '/../includes/entorno_cli.php';
@@ -34,12 +37,15 @@ require_once __DIR__ . '/../includes/automatizacion_servicios.php';
 
 $csv = false;
 $todos = false;
+$soloMotivos = null;
 
 foreach (array_slice($argv, 1) as $opcion) {
     if ($opcion === '--csv') {
         $csv = true;
     } elseif ($opcion === '--todos') {
         $todos = true;
+    } elseif (str_starts_with($opcion, '--motivo=')) {
+        $soloMotivos = array_filter(array_map('trim', explode(',', strtoupper(substr($opcion, 9)))));
     } else {
         fwrite(STDERR, "Opción desconocida: $opcion\n");
         exit(1);
@@ -58,6 +64,15 @@ const MOTIVOS_MAC = [
     'NO_COINCIDE' => 'La IP y la MAC de Grezz y de la plataforma son distintas',
     'COINCIDE' => 'Coincide',
 ];
+
+if ($soloMotivos !== null) {
+    $desconocidos = array_diff($soloMotivos, array_keys(MOTIVOS_MAC));
+    if (!$soloMotivos || $desconocidos) {
+        fwrite(STDERR, 'Motivo desconocido: ' . implode(', ', $desconocidos ?: ['(vacío)'])
+            . "\nVálidos: " . implode(', ', array_keys(MOTIVOS_MAC)) . "\n");
+        exit(1);
+    }
+}
 
 // En CSV, nada más que el CSV debe salir (la conexión imprime el entorno).
 if ($csv) {
@@ -162,9 +177,16 @@ foreach ($ids as $id) {
     $tipo = $g ? (tipoServicioGrezz($g) ?? 'SIN_TIPO') : 'SIN_TIPO';
     $porTipo[$motivo][$tipo] = ($porTipo[$motivo][$tipo] ?? 0) + 1;
 
-    if ($motivo === 'COINCIDE' && !$todos) {
+    if ($soloMotivos !== null ? !in_array($motivo, $soloMotivos, true) : ($motivo === 'COINCIDE' && !$todos)) {
         continue;
     }
+
+    // Con qué dato de la plataforma se puede relacionar el servicio en RADIUS.
+    $datoPlataforma = implode(' + ', array_filter([
+        $usuariosP ? 'usuario PPPoE' : null,
+        $macsP ? 'MAC' : null,
+        $ipsP ? 'IP' : null,
+    ])) ?: 'ninguno';
 
     $nombre = $p ? trim(implode(' ', array_filter([$p['nombre'] ?? '', $p['apellido_paterno'] ?? '', $p['apellido_materno'] ?? '']))) : '';
 
@@ -183,6 +205,7 @@ foreach ($ids as $id) {
         'ip_plataforma' => implode(' | ', $ipsP),
         'mac_plataforma' => implode(' | ', $macsP),
         'usuario_plataforma' => implode(' | ', $usuariosP),
+        'dato_plataforma' => $datoPlataforma,
         'adeudo_vencido' => isset($conAdeudo[$id]) ? number_format($conAdeudo[$id], 2, '.', '') : '',
         'motivo' => $motivo,
         'explicacion' => MOTIVOS_MAC[$motivo],
