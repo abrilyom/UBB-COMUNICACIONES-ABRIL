@@ -3,11 +3,6 @@ require_once __DIR__ . "/includes/sesion.php";
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 $conexion_plataforma = require __DIR__ . "/conexion_plataforma.php";
-require_once __DIR__ . "/conexion.php";
-require_once __DIR__ . "/includes/estado_pagos.php";
-
-// Situación de pago según mensualidades y pagos reales.
-$estadoPagos = estadoPagosPorServicio($conexion);
 
 date_default_timezone_set("America/Mexico_City");
 
@@ -15,66 +10,30 @@ function escaparActivo($valor) {
     return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
-function calcularFechasActivo($fechaInstalacion) {
-    if (!$fechaInstalacion || $fechaInstalacion === "0000-00-00") {
-        return [null, null];
-    }
-
-    try {
-        $instalacion = new DateTimeImmutable($fechaInstalacion);
-        $hoy = new DateTimeImmutable("today");
-
-        $anio = (int)$hoy->format("Y");
-        $mes = (int)$hoy->format("n");
-        $dia = (int)$instalacion->format("j");
-
-        $ultimoDia = (int)(
-            new DateTimeImmutable(sprintf("%04d-%02d-01", $anio, $mes))
-        )->format("t");
-
-        $dia = min($dia, $ultimoDia);
-
-        $fechaPago = new DateTimeImmutable(
-            sprintf("%04d-%02d-%02d", $anio, $mes, $dia)
-        );
-
-        $limite = $fechaPago->modify("+10 days");
-
-        return [$fechaPago, $limite];
-    } catch (Exception $e) {
-        return [null, null];
-    }
-}
-
-function urlClientesActivos($pagina, $buscar, $paquete, $porPagina, $situacion = "") {
+function urlClientesActivos($pagina, $buscar, $paquete, $porPagina, $tecnologia = "") {
     return "?" . http_build_query([
         "pagina" => $pagina,
         "buscar" => $buscar,
         "paquete" => $paquete,
-        "situacion" => $situacion,
+        "tecnologia" => $tecnologia,
         "por_pagina" => $porPagina
     ]);
 }
 
-/* Situación de pago de un servicio activo, para las tarjetas y el filtro. */
-const ACTIVOS_SITUACIONES = [
-    "al_corriente" => "Al corriente",
-    "por_vencer" => "Por vencer",
-    "con_adeudo" => "Con adeudo",
+/* Tipo de conexión según RADIUS, para las tarjetas y el filtro. */
+const ACTIVOS_TECNOLOGIAS = [
+    "DHCP" => "DHCP",
+    "PPPOE" => "PPPoE",
 ];
 
-function situacionActivo(array $estadoPagos, $idServicio): string {
-    $tipo = $estadoPagos[(int)$idServicio]["tipo"] ?? "futuro";
-    if (in_array($tipo, ["gracia", "vencido"], true)) {
-        return "con_adeudo";
-    }
-    if (in_array($tipo, ["proximo", "hoy"], true)) {
-        return "por_vencer";
-    }
-    return "al_corriente";
+function tecnologiaActivo($tipo): string {
+    $tipo = strtoupper(trim((string)$tipo));
+    return isset(ACTIVOS_TECNOLOGIAS[$tipo]) ? $tipo : "OTRO";
 }
 
-/* CONSULTA DE ESTADOS REALES DESDE GREZZ */
+/* CONSULTA DE ESTADOS REALES DESDE RADIUS
+   Mismo criterio que la tarjeta "Servicios activos" del Centro de control:
+   todo servicio que RADIUS reporta en estado ACTIVO. */
 require_once __DIR__ . "/api/cliente_grezz.php";
 
 $consultaGrezz = listarServiciosGrezz();
@@ -89,30 +48,24 @@ if (
     exit("No fue posible verificar los servicios con RADIUS. Intenta nuevamente más tarde.");
 }
 
-$serviciosGrezz = $consultaGrezz["respuesta"]["servicios"];
 $activosGrezz = [];
 
-foreach ($serviciosGrezz as $servicioGrezz) {
-    $id = filter_var(
-        $servicioGrezz["id_servicio"] ?? null,
-        FILTER_VALIDATE_INT
-    );
+foreach ($consultaGrezz["respuesta"]["servicios"] as $servicioGrezz) {
+    $id = filter_var($servicioGrezz["id_servicio"] ?? null, FILTER_VALIDATE_INT);
+    $estado = strtoupper(trim((string)($servicioGrezz["estado_actual"] ?? "")));
 
-    if (
-        $id &&
-        ($servicioGrezz["estado_actual"] ?? null) === "ACTIVO"
-    ) {
+    if ($id && $estado === "ACTIVO") {
         $activosGrezz[$id] = $servicioGrezz;
     }
 }
 
+/* DATOS DEL CLIENTE DESDE LA PLATAFORMA (solo lectura) */
 $activos = [];
 
 if ($activosGrezz) {
-    $ids = array_keys($activosGrezz);
-    $idsSql = implode(",", array_map("intval", $ids));
+    $idsSql = implode(",", array_map("intval", array_keys($activosGrezz)));
 
-    $sql = "
+    $resultado = $conexion_plataforma->query("
         SELECT
             s.id_servicio,
             s.id_cliente,
@@ -130,15 +83,14 @@ if ($activosGrezz) {
             s.paquete_referencia,
             s.fecha_instalacion
         FROM servicios s
-        INNER JOIN clientes c ON c.id_cliente = s.id_cliente
+        LEFT JOIN clientes c ON c.id_cliente = s.id_cliente
         LEFT JOIN direcciones_servicio d
             ON d.id_direccion = s.id_direccion
            AND d.id_cliente = s.id_cliente
         WHERE s.id_servicio IN ($idsSql)
-        ORDER BY c.nombre, c.apellido_paterno, s.id_servicio
-    ";
+    ");
 
-    $resultado = $conexion_plataforma->query($sql);
+    $pendientes = $activosGrezz;
 
     while ($fila = $resultado->fetch_assoc()) {
         $idServicio = (int)$fila["id_servicio"];
@@ -148,47 +100,68 @@ if ($activosGrezz) {
             continue;
         }
 
-        $fila["estado"] = $datosGrezz["estado_actual"];
-        $fila["tecnologia"] = $datosGrezz["tipo"] ?? "Sin información";
+        $fila["estado"] = "ACTIVO";
+        $fila["tecnologia"] = tecnologiaActivo($datosGrezz["tipo"] ?? "");
         $fila["ip"] = $datosGrezz["ip"] ?? null;
-        $fila["mac"] = $datosGrezz["mac"] ?? null;
-        $fila["plan_grezz"] = $datosGrezz["plan"] ?? null;
-        $fila["vlan"] = $datosGrezz["vlan"] ?? null;
-        $fila["suspendido_por"] = $datosGrezz["suspendido_por"] ?? null;
-
+        $fila["sin_datos_cliente"] = trim(($fila["nombre"] ?? "") . ($fila["apellido_paterno"] ?? "")) === "";
         $activos[] = $fila;
+        unset($pendientes[$idServicio]);
     }
+
+    // Activos en RADIUS que no existen en la plataforma: también se muestran.
+    foreach ($pendientes as $idServicio => $datosGrezz) {
+        $activos[] = [
+            "id_servicio" => $idServicio,
+            "id_cliente" => "",
+            "nombre" => "",
+            "apellido_paterno" => "",
+            "apellido_materno" => "",
+            "telefono" => "",
+            "calle" => "", "numero_exterior" => "", "numero_interior" => "",
+            "colonia" => "", "municipio" => "", "estado_direccion" => "", "codigo_postal" => "",
+            "paquete_referencia" => $datosGrezz["plan"] ?? "",
+            "fecha_instalacion" => "",
+            "estado" => "ACTIVO",
+            "tecnologia" => tecnologiaActivo($datosGrezz["tipo"] ?? ""),
+            "ip" => $datosGrezz["ip"] ?? null,
+            "sin_datos_cliente" => true,
+        ];
+    }
+
+    usort($activos, fn($a, $b) =>
+        [(int)$a["sin_datos_cliente"], $a["nombre"], $a["apellido_paterno"], (int)$a["id_servicio"]]
+        <=>
+        [(int)$b["sin_datos_cliente"], $b["nombre"], $b["apellido_paterno"], (int)$b["id_servicio"]]
+    );
 }
 
 $totalActivos = count($activos);
 
-/* PARAMETROS DE BUSQUEDA Y PAGINACION */
-$buscar = trim((string)($_GET["buscar"] ?? ""));
-$paqueteSeleccionado = trim((string)($_GET["paquete"] ?? ""));
-$situacionSeleccionada = (string)($_GET["situacion"] ?? "");
-if (!isset(ACTIVOS_SITUACIONES[$situacionSeleccionada])) {
-    $situacionSeleccionada = "";
+$conteoTecnologia = ["DHCP" => 0, "PPPOE" => 0, "OTRO" => 0];
+foreach ($activos as $filaConteo) {
+    $conteoTecnologia[$filaConteo["tecnologia"]]++;
 }
 
-$porPagina = filter_var(
-    $_GET["por_pagina"] ?? 7,
-    FILTER_VALIDATE_INT
-);
+/* PARÁMETROS DE BÚSQUEDA Y PAGINACIÓN */
+$buscar = trim((string)($_GET["buscar"] ?? ""));
+$paqueteSeleccionado = trim((string)($_GET["paquete"] ?? ""));
+$tecnologiaSeleccionada = strtoupper((string)($_GET["tecnologia"] ?? ""));
+if (!isset(ACTIVOS_TECNOLOGIAS[$tecnologiaSeleccionada])) {
+    $tecnologiaSeleccionada = "";
+}
 
+$porPagina = filter_var($_GET["por_pagina"] ?? 7, FILTER_VALIDATE_INT);
 if (!in_array($porPagina, [7, 10, 15, 25], true)) {
     $porPagina = 7;
 }
 
 $paquetes = [];
-
 foreach ($activos as $fila) {
     $paquete = trim((string)($fila["paquete_referencia"] ?? ""));
-
     if ($paquete !== "") {
         $paquetes[$paquete] = $paquete;
     }
 }
-
 $paquetes = array_values($paquetes);
 sort($paquetes, SORT_NATURAL | SORT_FLAG_CASE);
 
@@ -196,80 +169,38 @@ sort($paquetes, SORT_NATURAL | SORT_FLAG_CASE);
 $activosFiltrados = [];
 
 foreach ($activos as $fila) {
-    $nombre = trim(
-        ($fila["nombre"] ?? "") . " " .
-        ($fila["apellido_paterno"] ?? "") . " " .
-        ($fila["apellido_materno"] ?? "")
-    );
-
+    $nombre = trim(($fila["nombre"] ?? "") . " " . ($fila["apellido_paterno"] ?? "") . " " . ($fila["apellido_materno"] ?? ""));
     $paquete = trim((string)($fila["paquete_referencia"] ?? ""));
 
-    $coincideBusqueda = true;
+    $texto = implode(" ", [
+        $nombre !== "" ? $nombre : "sin datos del cliente",
+        $fila["id_servicio"], $fila["id_cliente"], $fila["telefono"], $paquete, $fila["ip"]
+    ]);
 
-    if ($buscar !== "") {
-        $texto = $nombre . " " .
-            $fila["id_servicio"] . " " .
-            $fila["id_cliente"] . " " .
-            $paquete;
+    $coincideBusqueda = $buscar === "" || stripos($texto, $buscar) !== false;
+    $coincidePaquete = $paqueteSeleccionado === "" || $paquete === $paqueteSeleccionado;
+    $coincideTecnologia = $tecnologiaSeleccionada === "" || $fila["tecnologia"] === $tecnologiaSeleccionada;
 
-        $coincideBusqueda = stripos($texto, $buscar) !== false;
-    }
-
-    $coincidePaquete = (
-        $paqueteSeleccionado === "" ||
-        $paquete === $paqueteSeleccionado
-    );
-
-    $coincideSituacion = (
-        $situacionSeleccionada === "" ||
-        situacionActivo($estadoPagos, $fila["id_servicio"]) === $situacionSeleccionada
-    );
-
-    if ($coincideBusqueda && $coincidePaquete && $coincideSituacion) {
+    if ($coincideBusqueda && $coincidePaquete && $coincideTecnologia) {
         $activosFiltrados[] = $fila;
     }
 }
 
-/* PAGINACION */
+/* PAGINACIÓN */
 $totalFiltrados = count($activosFiltrados);
 $totalPaginas = max(1, (int)ceil($totalFiltrados / $porPagina));
 
-$pagina = filter_var(
-    $_GET["pagina"] ?? 1,
-    FILTER_VALIDATE_INT
-);
-
+$pagina = filter_var($_GET["pagina"] ?? 1, FILTER_VALIDATE_INT);
 if (!$pagina || $pagina < 1) {
     $pagina = 1;
 }
-
 $pagina = min($pagina, $totalPaginas);
-
 $inicio = ($pagina - 1) * $porPagina;
 
-$registrosPagina = array_slice(
-    $activosFiltrados,
-    $inicio,
-    $porPagina
-);
+$registrosPagina = array_slice($activosFiltrados, $inicio, $porPagina);
 
 $desde = $totalFiltrados > 0 ? $inicio + 1 : 0;
 $hasta = min($inicio + $porPagina, $totalFiltrados);
-?>
-<?php
-/* Resumen por situación de pago (para las tarjetas). */
-$conteoSituacion = ["al_corriente" => 0, "por_vencer" => 0, "con_adeudo" => 0];
-foreach ($activos as $filaConteo) {
-    $conteoSituacion[situacionActivo($estadoPagos, $filaConteo["id_servicio"])]++;
-}
-
-$clasesSituacion = [
-    "futuro" => "px-red-con_servicio",
-    "proximo" => "px-estado-proximo",
-    "hoy" => "px-estado-hoy",
-    "gracia" => "px-estado-gracia",
-    "vencido" => "px-estado-vencido",
-];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -284,7 +215,6 @@ $clasesSituacion = [
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
     <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
     <style>
-        /* Paginación del listado (los números siguen la paleta del panel) */
         .act-pie {
             display: flex;
             flex-wrap: wrap;
@@ -315,6 +245,8 @@ $clasesSituacion = [
         .act-acciones button { cursor: pointer; font-family: inherit; }
         .act-kpi--activa { box-shadow: 0 0 0 2px var(--cc-acento), var(--cc-sombra) !important; }
         .hist a.cc-kpi.act-kpi:hover { transform: translateY(-2px); }
+        .hist-cliente .act-sin-datos { color: #a34a08; font-weight: 700; }
+        .act-ip { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
     </style>
 </head>
 
@@ -341,47 +273,46 @@ $clasesSituacion = [
             </span>
             <div>
                 <h1>Servicios activos</h1>
-                <p>Servicios con internet según RADIUS, y cómo van con sus pagos.</p>
+                <p>Servicios que RADIUS reporta con internet (DHCP y PPPoE).</p>
             </div>
         </div>
-        <span class="cc-pildora cc-pildora--ok"><span class="cc-punto"></span><?= number_format($totalActivos) ?> activos</span>
     </header>
 
 
     <!-- =================================================
-         RESUMEN
+         RESUMEN (las tarjetas filtran dentro de la página)
     ================================================== -->
 
-    <div class="cc-kpis hist-kpis act-kpis">
+    <div class="cc-kpis hist-kpis">
 
-        <a class="cc-kpi cc-kpi--activos act-kpi <?= $situacionSeleccionada === "al_corriente" ? "act-kpi--activa" : "" ?>"
-           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada === "al_corriente" ? "" : "al_corriente")) ?>">
+        <a class="cc-kpi cc-kpi--activos act-kpi <?= $tecnologiaSeleccionada === "" ? "act-kpi--activa" : "" ?>"
+           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, "")) ?>">
             <div class="cc-kpi-cabeza">
-                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
-                <span class="cc-kpi-nombre">Al corriente</span>
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 3.2a4 4 0 0 1 0 7.6M20 21v-2a4 4 0 0 0-3-3.9"/></svg></span>
+                <span class="cc-kpi-nombre">Servicios activos</span>
             </div>
-            <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["al_corriente"]) ?></strong>
-            <span class="cc-kpi-detalle">Sin mensualidades por pagar</span>
+            <strong class="cc-kpi-numero"><?= number_format($totalActivos) ?></strong>
+            <span class="cc-kpi-detalle">Todos los que tienen internet</span>
         </a>
 
-        <a class="cc-kpi cc-kpi--proximos act-kpi <?= $situacionSeleccionada === "por_vencer" ? "act-kpi--activa" : "" ?>"
-           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada === "por_vencer" ? "" : "por_vencer")) ?>">
+        <a class="cc-kpi cc-kpi--pagos act-kpi <?= $tecnologiaSeleccionada === "DHCP" ? "act-kpi--activa" : "" ?>"
+           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada === "DHCP" ? "" : "DHCP")) ?>">
             <div class="cc-kpi-cabeza">
-                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v3l2 1"/></svg></span>
-                <span class="cc-kpi-nombre">Por vencer</span>
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M8 9.5a6 6 0 0 1 8 0M5.5 7a9.5 9.5 0 0 1 13 0"/></svg></span>
+                <span class="cc-kpi-nombre">DHCP</span>
             </div>
-            <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["por_vencer"]) ?></strong>
-            <span class="cc-kpi-detalle">Vencen hoy o en los próximos días</span>
+            <strong class="cc-kpi-numero"><?= number_format($conteoTecnologia["DHCP"]) ?></strong>
+            <span class="cc-kpi-detalle">Conexión por IP o MAC</span>
         </a>
 
-        <a class="cc-kpi cc-kpi--suspendidos act-kpi <?= $situacionSeleccionada === "con_adeudo" ? "act-kpi--activa" : "" ?>"
-           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada === "con_adeudo" ? "" : "con_adeudo")) ?>">
+        <a class="cc-kpi hist-kpi--confirmados act-kpi <?= $tecnologiaSeleccionada === "PPPOE" ? "act-kpi--activa" : "" ?>"
+           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada === "PPPOE" ? "" : "PPPOE")) ?>">
             <div class="cc-kpi-cabeza">
-                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
-                <span class="cc-kpi-nombre">Con adeudo</span>
+                <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+                <span class="cc-kpi-nombre">PPPoE</span>
             </div>
-            <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["con_adeudo"]) ?></strong>
-            <span class="cc-kpi-detalle">En gracia o fuera de plazo, aún con internet</span>
+            <strong class="cc-kpi-numero"><?= number_format($conteoTecnologia["PPPOE"]) ?></strong>
+            <span class="cc-kpi-detalle">Conexión con usuario y contraseña</span>
         </a>
 
     </div>
@@ -399,7 +330,7 @@ $clasesSituacion = [
                 type="search"
                 name="buscar"
                 id="caBuscar"
-                placeholder="Buscar por nombre, ID, servicio o paquete..."
+                placeholder="Buscar por nombre, teléfono, ID, servicio, paquete o IP..."
                 aria-label="Buscar servicio activo"
                 value="<?= escaparActivo($buscar) ?>"
                 autocomplete="off"
@@ -419,9 +350,9 @@ $clasesSituacion = [
         </label>
 
         <input type="hidden" name="por_pagina" value="<?= $porPagina ?>">
-        <input type="hidden" name="situacion" value="<?= escaparActivo($situacionSeleccionada) ?>">
+        <input type="hidden" name="tecnologia" value="<?= escaparActivo($tecnologiaSeleccionada) ?>">
 
-        <?php if ($buscar !== "" || $paqueteSeleccionado !== "" || $situacionSeleccionada !== ""): ?>
+        <?php if ($buscar !== "" || $paqueteSeleccionado !== "" || $tecnologiaSeleccionada !== ""): ?>
             <div class="hist-activos">
                 <span class="hist-activos-texto">Mostrando resultados filtrados:</span>
                 <?php if ($buscar !== ""): ?>
@@ -430,8 +361,8 @@ $clasesSituacion = [
                 <?php if ($paqueteSeleccionado !== ""): ?>
                     <span class="hist-activos-etiqueta">Paquete: <?= escaparActivo($paqueteSeleccionado) ?></span>
                 <?php endif; ?>
-                <?php if ($situacionSeleccionada !== ""): ?>
-                    <span class="hist-activos-etiqueta">Situación: <?= escaparActivo(ACTIVOS_SITUACIONES[$situacionSeleccionada]) ?></span>
+                <?php if ($tecnologiaSeleccionada !== ""): ?>
+                    <span class="hist-activos-etiqueta">Conexión: <?= escaparActivo(ACTIVOS_TECNOLOGIAS[$tecnologiaSeleccionada]) ?></span>
                 <?php endif; ?>
                 <a class="hist-limpiar" href="activos.php">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -455,8 +386,9 @@ $clasesSituacion = [
                     <tr>
                         <th class="mens-col-cliente">Cliente</th>
                         <th>Servicio</th>
-                        <th>Próximo vencimiento</th>
-                        <th>Situación de pago</th>
+                        <th>Conexión</th>
+                        <th>Instalación</th>
+                        <th>Estado</th>
                         <th>Acciones</th>
                     </tr>
                 </thead>
@@ -464,24 +396,15 @@ $clasesSituacion = [
 
                 <?php foreach ($registrosPagina as $fila): ?>
                     <?php
-                    $nombre = trim(
-                        ($fila["nombre"] ?? "") . " " .
-                        ($fila["apellido_paterno"] ?? "") . " " .
-                        ($fila["apellido_materno"] ?? "")
-                    );
+                    $nombre = trim(($fila["nombre"] ?? "") . " " . ($fila["apellido_paterno"] ?? "") . " " . ($fila["apellido_materno"] ?? ""));
+                    $nombreMostrar = $nombre !== "" ? $nombre : "Sin datos del cliente";
 
-                    // Situación según mensualidades y pagos reales.
-                    $situacionPago = $estadoPagos[(int)$fila["id_servicio"]] ?? null;
-                    $fechaPago = $situacionPago["fecha_pago"] ?? null;
-                    $fechaLimite = $situacionPago["limite"] ?? null;
-                    $tipoSituacion = $situacionPago["tipo"] ?? "futuro";
-                    $textoSituacion = $situacionPago ? $situacionPago["situacion"] : "Al corriente";
                     $fechaInstalacion = $fila["fecha_instalacion"] ?? "";
                     $fechaInstalacionMostrar = $fechaInstalacion && $fechaInstalacion !== "0000-00-00"
                         ? date("d/m/Y", strtotime($fechaInstalacion))
                         : "Sin información";
 
-                    $partesDireccion = [
+                    $direccionMostrar = implode(", ", array_filter([
                         $fila["calle"] ?? "",
                         !empty($fila["numero_exterior"]) ? "No. " . $fila["numero_exterior"] : "",
                         !empty($fila["numero_interior"]) ? "Int. " . $fila["numero_interior"] : "",
@@ -489,58 +412,53 @@ $clasesSituacion = [
                         $fila["municipio"] ?? "",
                         $fila["estado_direccion"] ?? "",
                         !empty($fila["codigo_postal"]) ? "C.P. " . $fila["codigo_postal"] : ""
-                    ];
-
-                    $direccionMostrar = implode(", ", array_filter(
-                        $partesDireccion,
-                        fn($parte) => trim((string)$parte) !== ""
-                    ));
+                    ], fn($parte) => trim((string)$parte) !== ""));
 
                     if ($direccionMostrar === "") {
                         $direccionMostrar = "Sin información";
                     }
+
+                    $textoTecnologia = ACTIVOS_TECNOLOGIAS[$fila["tecnologia"]] ?? "Sin información";
                     ?>
                     <tr>
                         <td class="hist-cliente mens-col-cliente">
-                            <strong><?= escaparActivo($nombre) ?></strong>
-                            <span>Cliente #<?= escaparActivo($fila["id_cliente"]) ?><?= $fila["telefono"] ? " · " . escaparActivo($fila["telefono"]) : "" ?></span>
+                            <strong><?= escaparActivo($nombreMostrar) ?></strong>
+                            <?php if ($fila["sin_datos_cliente"]): ?>
+                                <span class="act-sin-datos"><?= $fila["id_cliente"] === "" ? "No está en la plataforma" : "Pedir datos cuando llame" ?></span>
+                            <?php else: ?>
+                                <span>Cliente #<?= escaparActivo($fila["id_cliente"]) ?><?= $fila["telefono"] ? " · " . escaparActivo($fila["telefono"]) : "" ?></span>
+                            <?php endif; ?>
                         </td>
                         <td class="hist-cliente">
                             <strong>#<?= escaparActivo($fila["id_servicio"]) ?></strong>
                             <span><?= escaparActivo($fila["paquete_referencia"] ?: "Sin paquete") ?></span>
                         </td>
                         <td class="hist-cliente">
-                            <?php if ($fechaPago): ?>
-                                <strong><?= $fechaPago->format("d/m/Y") ?></strong>
-                                <span>Límite <?= $fechaLimite ? $fechaLimite->format("d/m/Y") : "—" ?></span>
-                            <?php else: ?>
-                                <span class="hist-suave">Sin adeudo</span>
-                            <?php endif; ?>
+                            <strong><?= escaparActivo($textoTecnologia) ?></strong>
+                            <?php if (!empty($fila["ip"])): ?><span class="act-ip"><?= escaparActivo($fila["ip"]) ?></span><?php endif; ?>
                         </td>
-                        <td>
-                            <span class="px-estado <?= $clasesSituacion[$tipoSituacion] ?? "px-estado-revisar" ?>"><?= escaparActivo($textoSituacion) ?></span>
-                            <?php if ($situacionPago && $tipoSituacion !== "futuro"): ?>
-                                <small class="px-subtexto"><?= escaparActivo(textoAdeudo($situacionPago)) ?></small>
-                            <?php endif; ?>
-                        </td>
+                        <td class="hist-fecha"><?= escaparActivo($fechaInstalacionMostrar) ?></td>
+                        <td><span class="px-estado px-red-con_servicio">Activo</span></td>
                         <td>
                             <div class="act-acciones">
-                                <a class="hist-boton" href="ver_cliente.php?id=<?= (int)$fila["id_cliente"] ?>">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
-                                    Cliente
-                                </a>
+                                <?php if ($fila["id_cliente"] !== ""): ?>
+                                    <a class="hist-boton" href="ver_cliente.php?id=<?= (int)$fila["id_cliente"] ?>">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+                                        Cliente
+                                    </a>
+                                <?php endif; ?>
                                 <button type="button" class="hist-boton ca-btn-ver"
-                                    aria-label="Ver detalles de <?= escaparActivo($nombre) ?>"
-                                    data-nombre="<?= escaparActivo($nombre) ?>"
+                                    aria-label="Ver detalles de <?= escaparActivo($nombreMostrar) ?>"
+                                    data-nombre="<?= escaparActivo($nombreMostrar) ?>"
                                     data-telefono="<?= escaparActivo($fila["telefono"] ?: "Sin información") ?>"
                                     data-direccion="<?= escaparActivo($direccionMostrar) ?>"
-                                    data-id-cliente="<?= escaparActivo($fila["id_cliente"]) ?>"
+                                    data-id-cliente="<?= escaparActivo($fila["id_cliente"] ?: "Sin información") ?>"
                                     data-id-servicio="<?= escaparActivo($fila["id_servicio"]) ?>"
                                     data-paquete="<?= escaparActivo($fila["paquete_referencia"] ?: "Sin información") ?>"
                                     data-instalacion="<?= escaparActivo($fechaInstalacionMostrar) ?>"
-                                    data-pago="<?= escaparActivo($fechaPago ? $fechaPago->format("d/m/Y") : "Sin información") ?>"
-                                    data-limite="<?= escaparActivo($fechaLimite ? $fechaLimite->format("d/m/Y") : "Sin información") ?>"
-                                    data-estado="<?= escaparActivo($fila["estado"]) ?>">
+                                    data-tecnologia="<?= escaparActivo($textoTecnologia) ?>"
+                                    data-ip="<?= escaparActivo($fila["ip"] ?: "Sin información") ?>"
+                                    data-estado="Activo">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
                                     Detalles
                                 </button>
@@ -551,8 +469,8 @@ $clasesSituacion = [
 
                 <?php if ($totalFiltrados === 0): ?>
                     <tr>
-                        <td colspan="5" class="hist-vacio">
-                            No se encontraron servicios con los criterios seleccionados.
+                        <td colspan="6" class="hist-vacio">
+                            No se encontraron servicios activos con los criterios seleccionados.
                         </td>
                     </tr>
                 <?php endif; ?>
@@ -564,12 +482,12 @@ $clasesSituacion = [
         <footer class="act-pie">
 
             <span>
-                Mostrando <?= $desde ?> – <?= $hasta ?> de <?= number_format($totalFiltrados) ?> servicios
+                Mostrando <?= $desde ?> – <?= $hasta ?> de <?= number_format($totalFiltrados) ?> servicios activos
             </span>
 
             <nav class="ca-paginacion" aria-label="Paginación">
                 <?php if ($pagina > 1): ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina - 1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>">‹</a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina - 1, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada)) ?>">‹</a>
                 <?php endif; ?>
 
                 <?php
@@ -578,30 +496,30 @@ $clasesSituacion = [
                 ?>
 
                 <?php if ($inicioPaginas > 1): ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>">1</a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada)) ?>">1</a>
                     <?php if ($inicioPaginas > 2): ?><span class="ca-puntos">…</span><?php endif; ?>
                 <?php endif; ?>
 
                 <?php for ($i = $inicioPaginas; $i <= $finPaginas; $i++): ?>
                     <a class="ca-pagina <?= $i === $pagina ? "activa" : "" ?>"
-                       href="<?= escaparActivo(urlClientesActivos($i, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>"
+                       href="<?= escaparActivo(urlClientesActivos($i, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada)) ?>"
                        <?= $i === $pagina ? 'aria-current="page"' : "" ?>><?= $i ?></a>
                 <?php endfor; ?>
 
                 <?php if ($finPaginas < $totalPaginas): ?>
                     <?php if ($finPaginas < $totalPaginas - 1): ?><span class="ca-puntos">…</span><?php endif; ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($totalPaginas, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>"><?= $totalPaginas ?></a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($totalPaginas, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada)) ?>"><?= $totalPaginas ?></a>
                 <?php endif; ?>
 
                 <?php if ($pagina < $totalPaginas): ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina + 1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>">›</a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina + 1, $buscar, $paqueteSeleccionado, $porPagina, $tecnologiaSeleccionada)) ?>">›</a>
                 <?php endif; ?>
             </nav>
 
             <form method="GET" action="activos.php" class="ca-paginas-form">
                 <input type="hidden" name="buscar" value="<?= escaparActivo($buscar) ?>">
                 <input type="hidden" name="paquete" value="<?= escaparActivo($paqueteSeleccionado) ?>">
-                <input type="hidden" name="situacion" value="<?= escaparActivo($situacionSeleccionada) ?>">
+                <input type="hidden" name="tecnologia" value="<?= escaparActivo($tecnologiaSeleccionada) ?>">
                 <label for="caPorPagina">Por página</label>
                 <select name="por_pagina" id="caPorPagina" onchange="this.form.submit()">
                     <?php foreach ([7, 10, 15, 25] as $cantidad): ?>
@@ -633,8 +551,8 @@ $clasesSituacion = [
                 <div class="ca-modal-dato"><span>ID servicio</span><strong id="caDetalleIdServicio"></strong></div>
                 <div class="ca-modal-dato"><span>Paquete</span><strong id="caDetallePaquete"></strong></div>
                 <div class="ca-modal-dato"><span>Fecha de instalación</span><strong id="caDetalleInstalacion"></strong></div>
-                <div class="ca-modal-dato"><span>Fecha de pago</span><strong id="caDetallePago"></strong></div>
-                <div class="ca-modal-dato"><span>Fecha límite</span><strong id="caDetalleLimite"></strong></div>
+                <div class="ca-modal-dato"><span>Conexión</span><strong id="caDetalleTecnologia"></strong></div>
+                <div class="ca-modal-dato"><span>IP</span><strong id="caDetalleIp"></strong></div>
                 <div class="ca-modal-dato"><span>Estado</span><strong id="caDetalleEstado"></strong></div>
             </div>
             <footer class="ca-modal-pie">
@@ -706,8 +624,8 @@ $clasesSituacion = [
         nombre: "caDetalleNombre", telefono: "caDetalleTelefono",
         direccion: "caDetalleDireccion", idCliente: "caDetalleIdCliente",
         idServicio: "caDetalleIdServicio", paquete: "caDetallePaquete",
-        instalacion: "caDetalleInstalacion", pago: "caDetallePago",
-        limite: "caDetalleLimite", estado: "caDetalleEstado"
+        instalacion: "caDetalleInstalacion", tecnologia: "caDetalleTecnologia",
+        ip: "caDetalleIp", estado: "caDetalleEstado"
     };
     let botonAnterior = null;
     document.addEventListener("click", evento => {
