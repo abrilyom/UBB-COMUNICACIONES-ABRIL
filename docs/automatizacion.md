@@ -486,6 +486,26 @@ En modo real, `UBB_SERVICIOS_PILOTO = null` **no** significa todos: ningún serv
 - **Próximas suspensiones:** servicios cuya gracia terminó en el último mes o termina en los próximos 7 días, con lo que pasará (corte automático, corte manual, protegido, fuera del piloto).
 - **Operaciones:** cada solicitud con fecha, cliente, acción, origen (automática o el usuario que la pidió), motivo, estado y respuesta de Grezz.
 
+### Revisión manual (acuerdo con Grezz, 02/12/2026)
+
+Lo automático es solo para los servicios donde la API de Grezz responde bien y el equipo coincide con la plataforma. Se empieza con los 10 del piloto y luego se van agregando los bien relacionados. Un `SIN_RELACION` no se reintenta: queda en la lista de revisión manual, en `pagos/revision_grezz.php` (enlace desde Cortes y reactivaciones). Esa lista separa tres casos:
+
+| Caso | Cuándo | Qué hacer | Quién |
+|---|---|---|---|
+| `DEBE` | Grezz no lo tiene (`NO_EN_GREZZ` o `SIN_RELACION`) y debe | Nada: casi siempre ya no tiene internet | Nadie |
+| `PAGO` | Grezz no lo tiene y está al corriente | Avisar a Grezz para que lo dé de alta o lo reactive desde su panel | Grezz |
+| `EQUIPO` | La plataforma no tiene usuario PPPoE, IP ni MAC, o Grezz lo tiene pero el equipo no coincide (o no existe en la plataforma) | El ingeniero revisa el equipo y Jamileth lo asigna | Ingeniero y Jamileth |
+
+- Los servicios dados de baja (`BAJA`) que Grezz no tiene no aparecen.
+- Conforme Jamileth y el ingeniero completan los datos, el servicio pasa a `COINCIDE` y sale de la lista solo.
+- Cada caso se puede descargar en CSV desde la página, solo entrando con usuario de la plataforma, porque lleva teléfonos.
+- La clasificación está en `includes/relacion_grezz.php` y la usa también `scripts/reporte_mac_grezz.php`, que ahora imprime el conteo por caso y acepta `--caso=DEBE,PAGO,EQUIPO`:
+
+```bash
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/reporte_mac_grezz.php
+sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/reporte_mac_grezz.php --csv --caso=PAGO > pago.csv
+```
+
 ### Verificar la conexión con Grezz
 
 `scripts/verificar_grezz.php` (solo lectura): modo, grupo piloto, tipos, llaves (sin mostrarlas), `GET /salud`, `GET /servicios` por estado y tipo, y con `--servicio=N` el detalle de un servicio.

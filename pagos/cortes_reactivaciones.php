@@ -375,7 +375,8 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             <strong>Cortes automáticos.</strong> Nadie tiene que aprobarlos: cada madrugada (2:00), de lunes a viernes
             sin festivos, Pagos corta solo a los servicios que pasan todas las revisiones (Grezz lo reporta activo,
             su equipo coincide, su factura dice que falta pagar y está en el grupo piloto), máximo
-            <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por madrugada. Abajo están los que vienen.
+            <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por madrugada. Abajo están los que vienen. Los que no se pueden cortar solos están en
+            <a href="revision_grezz.php">Revisión manual</a>.
         </div>
         <?php else: ?>
         <section class="cc-panel hist-tabla" id="por-aprobar">
@@ -488,6 +489,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                 último mes o termina en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. La suspensión corre en la
                 madrugada (2:00) de lunes a viernes, sin festivos; antes confirma el adeudo con su factura, que su
                 equipo coincida y que no haya un abono sin conciliar con su referencia.
+                Los que Pagos no puede cortar solo están en <a href="revision_grezz.php">Revisión manual</a>.
                 <?php if ($errorGrezz): ?><strong>Grezz no respondió: no se pudo saber quién ya está cortado.</strong><?php endif; ?>
             </p>
             <div class="hist-tabla-scroll">
