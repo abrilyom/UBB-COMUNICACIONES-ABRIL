@@ -212,7 +212,7 @@ $serviciosDistintos = count(array_unique(array_map(fn($o) => (string)$o["id_serv
                         <tr data-registro="1" data-busqueda="<?= escDetalle($busqueda) ?>">
                             <td class="hist-cliente mens-col-cliente">
                                 <strong><?php if ($idCliente > 0): ?><a href="ver_cliente.php?id=<?= $idCliente ?>"><?= escDetalle($cliente) ?></a><?php else: ?><?= escDetalle($cliente) ?><?php endif; ?></strong>
-                                <span>Cliente <?= $idCliente ?> · Servicio #<?= escDetalle($op["id_servicio"]) ?><?= $op["tipo_servicio"] ? " · " . escDetalle(strtoupper($op["tipo_servicio"])) : "" ?></span>
+                                <span>Cliente <?= $idCliente ?> · <a href="ver_servicio.php?id=<?= (int)$op["id_servicio"] ?>">Servicio #<?= (int)$op["id_servicio"] ?></a><?= $op["tipo_servicio"] ? " · " . escDetalle(strtoupper($op["tipo_servicio"])) : "" ?></span>
                             </td>
                             <td class="hist-cliente">
                                 <strong><?= escDetalle($fechaTexto($op["fecha_solicitud"])) ?></strong>

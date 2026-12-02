@@ -425,7 +425,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                                 </td>
                                 <td class="hist-cliente mens-col-cliente">
                                     <strong><?= escCortes($nombreCliente((int)$p["id_cliente"])) ?></strong>
-                                    <span>Servicio #<?= (int)$p["id_servicio"] ?><?= !empty($detalle["tipo"]) ? " · " . escCortes($detalle["tipo"]) : "" ?></span>
+                                    <span><a href="ver_servicio.php?id=<?= (int)$p["id_servicio"] ?>">Servicio #<?= (int)$p["id_servicio"] ?></a><?= !empty($detalle["tipo"]) ? " · " . escCortes($detalle["tipo"]) : "" ?></span>
                                     <?php if ($p["referencia"]): ?><span class="mens-ref"><?= escCortes($p["referencia"]) ?></span><?php endif; ?>
                                 </td>
                                 <td><?= escCortes(date("d/m/Y", strtotime($p["vencimiento"]))) ?></td>
@@ -513,7 +513,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                                 <span>Cliente <?= escCortes($p["id_cliente"]) ?></span>
                             </td>
                             <td class="hist-cliente">
-                                <strong>#<?= escCortes($p["id_servicio"]) ?></strong>
+                                <strong><a href="ver_servicio.php?id=<?= (int)$p["id_servicio"] ?>">#<?= (int)$p["id_servicio"] ?></a></strong>
                                 <span><?= escCortes($p["tipo"] ?? "Sin tipo") ?></span>
                             </td>
                             <td><?= escCortes(date("d/m/Y", strtotime($p["vencimiento"]))) ?></td>
@@ -606,7 +606,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                             </td>
                             <td class="hist-cliente mens-col-cliente">
                                 <strong><?php if ((int)$op["id_cliente"] > 0): ?><a href="ver_cliente.php?id=<?= (int)$op["id_cliente"] ?>"><?= escCortes($cliente) ?></a><?php else: ?><?= escCortes($cliente) ?><?php endif; ?></strong>
-                                <span>Servicio #<?= escCortes($op["id_servicio"]) ?><?= $op["tipo_servicio"] ? " · " . escCortes(strtoupper($op["tipo_servicio"])) : "" ?></span>
+                                <span><a href="ver_servicio.php?id=<?= (int)$op["id_servicio"] ?>">Servicio #<?= (int)$op["id_servicio"] ?></a><?= $op["tipo_servicio"] ? " · " . escCortes(strtoupper($op["tipo_servicio"])) : "" ?></span>
                             </td>
                             <td class="hist-cliente">
                                 <strong><?= $op["accion"] === "SUSPENDER" ? "Suspender" : "Reactivar" ?></strong>

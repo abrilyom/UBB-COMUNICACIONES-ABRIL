@@ -386,109 +386,7 @@ function exp_estado_clase(string $estado): string {
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
     <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
 
-    <style>
-        .expediente { display:grid; gap:18px; padding-bottom:35px; }
-
-        /* Cabecera: nombre del cliente, estado y acciones */
-        .exp-cabecera { margin-bottom:0 !important; }
-        .exp-cabecera .cc-cabecera-texto p { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
-        .exp-acciones { display:flex; flex-wrap:wrap; gap:8px; }
-        .exp-acciones .hist-boton { padding:9px 14px; font-size:13px; }
-
-        /* Datos de contacto */
-        .exp-datos {
-            display:grid; grid-template-columns:repeat(4,minmax(0,1fr));
-            gap:0; padding:0; overflow:hidden;
-        }
-        .exp-dato { display:flex; gap:12px; align-items:center; padding:16px 18px; min-width:0; }
-        .exp-dato + .exp-dato { border-left:1px solid var(--cc-borde); }
-        .exp-dato-icono {
-            display:grid; place-items:center; flex:0 0 38px; width:38px; height:38px;
-            border-radius:50%; background:var(--cc-morado-suave); color:var(--cc-morado-medio);
-        }
-        .exp-dato-icono svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
-        .exp-dato > div > span { display:block; color:var(--cc-texto-suave); font-size:11px; font-weight:700; letter-spacing:.4px; text-transform:uppercase; margin-bottom:3px; }
-        .exp-dato > div > strong { display:block; color:var(--cc-texto); font-size:14px; overflow-wrap:anywhere; }
-
-        /* Indicadores */
-        .exp-kpis { grid-template-columns:repeat(5,minmax(0,1fr)); margin-bottom:0 !important; }
-        .exp-kpis .cc-kpi-numero { font-size:28px; }
-        .exp-kpi--gris {
-            --cc-acento:#8a8a96; --cc-acento-fondo:#f4f4f7; --cc-acento-borde:#e3e3ea;
-            border-color:var(--cc-acento-borde);
-            background:linear-gradient(160deg,var(--cc-acento-fondo) 0%,var(--cc-acento-fondo) 60%,#fff 140%);
-        }
-
-        /* Secciones con tabla: panel blanco como en los listados */
-        .exp-seccion {
-            min-width:0; overflow:hidden;
-            background:#fff; border:1px solid var(--cc-borde);
-            border-radius:16px; box-shadow:var(--cc-sombra);
-        }
-        .cc .exp-seccion h3 {
-            margin:0; padding:18px 20px 0;
-            color:var(--cc-texto); font-size:17px; font-weight:800;
-        }
-        .exp-nota {
-            margin:10px 20px 0; padding:12px 15px; border-radius:11px;
-            background:#fcf8fd; border:1px solid #f0e4f3;
-            color:var(--cc-texto-suave); font-size:13px; line-height:1.6;
-        }
-        .exp-nota strong { color:var(--cc-texto); }
-        .exp-vacio {
-            margin:16px 20px 20px; padding:24px; border-radius:11px;
-            background:#fcf8fd; text-align:center; color:var(--cc-texto-suave);
-        }
-        .exp-tabla-scroll { overflow-x:auto; margin-top:16px; border-top:1px solid var(--cc-borde); }
-        .exp-tabla { width:100%; border-collapse:collapse; min-width:760px; }
-        .exp-tabla thead th {
-            padding:13px 16px; border-bottom:1px solid var(--cc-borde);
-            background:var(--cc-morado-suave); color:var(--cc-morado);
-            font-size:11px; font-weight:800; letter-spacing:.5px; text-align:left;
-            text-transform:uppercase; white-space:nowrap;
-        }
-        .exp-tabla tbody td {
-            padding:13px 16px; border-bottom:1px solid #f3eaf5;
-            color:var(--cc-texto); font-size:13.5px; text-align:left; vertical-align:top;
-        }
-        .exp-tabla tbody tr:last-child td { border-bottom:0; }
-        .exp-tabla tbody tr:hover { background:#fcf8fd; }
-        .exp-tabla small { display:block; color:var(--cc-texto-suave); font-size:12px; margin-top:3px; }
-        .exp-codigo { display:block; font-family:ui-monospace,"Cascadia Mono",Consolas,monospace; font-size:12.5px; color:var(--cc-texto-suave); }
-
-        /* Estados */
-        .exp-badge {
-            display:inline-block; padding:5px 11px; border-radius:999px;
-            font-size:11px; font-weight:800; letter-spacing:.3px; white-space:nowrap;
-        }
-        .exp-badge.activo,.exp-badge.pagado { background:var(--cc-ok-fondo); color:var(--cc-ok); }
-        .exp-badge.pendiente { background:var(--cc-atencion-fondo); color:var(--cc-atencion); }
-        .exp-badge.suspendido,.exp-badge.baja,.exp-badge.cancelado { background:var(--cc-error-fondo); color:var(--cc-error); }
-        .exp-badge.inactivo,.exp-badge.neutral { background:#eeeef2; color:#666; }
-        .exp-cortes-proximos { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 12px; }
-        .exp-corte-proximo { padding:10px 14px; border-radius:10px; background:var(--cc-atencion-fondo); color:var(--cc-atencion); }
-        .exp-corte-proximo.ya-toca { background:var(--cc-error-fondo); color:var(--cc-error); }
-        .exp-corte-proximo small { display:block; color:#666; margin-top:2px; }
-
-        /* Origen del pago en el historial */
-        .exp-origen { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.3px; }
-        .exp-origen--ubb { background:var(--cc-morado-suave); color:var(--cc-morado); }
-        .exp-origen--uisp { background:#e8eefc; color:#3d5aa8; }
-        .exp-debe { color:var(--cc-error); }
-        .exp-por-confirmar { color:var(--cc-atencion); }
-
-        @media(max-width:1200px) {
-            .exp-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); }
-        }
-        @media(max-width:900px) {
-            .exp-datos { grid-template-columns:repeat(2,minmax(0,1fr)); }
-            .exp-dato + .exp-dato { border-left:0; }
-            .exp-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
-        }
-        @media(max-width:520px) {
-            .exp-datos,.exp-kpis { grid-template-columns:1fr; }
-        }
-    </style>
+    <link rel="stylesheet" href="css/expediente.css?v=<?php echo filemtime(__DIR__ . '/css/expediente.css'); ?>">
 </head>
 <body>
 
@@ -667,7 +565,7 @@ function exp_estado_clase(string $estado): string {
                             ?>
                             <tr>
                                 <td>
-                                    <strong>#<?= (int)$s["id_servicio"] ?></strong>
+                                    <strong><a href="ver_servicio.php?id=<?= (int)$s["id_servicio"] ?>">#<?= (int)$s["id_servicio"] ?></a></strong>
                                     <small><?= exp_h($s["codigo_servicio"]) ?></small>
                                 </td>
                                 <td>
@@ -730,7 +628,7 @@ function exp_estado_clase(string $estado): string {
                 <div class="exp-cortes-proximos">
                     <?php foreach ($proximosCortes as $idServ => $pc): ?>
                         <div class="exp-corte-proximo <?= $pc["ya_toca"] ? "ya-toca" : "" ?>">
-                            <strong>Servicio #<?= (int)$idServ ?></strong>
+                            <strong><a href="ver_servicio.php?id=<?= (int)$idServ ?>">Servicio #<?= (int)$idServ ?></a></strong>
                             <?php if ($pc["ya_toca"]): ?>
                                 ya se puede cortar desde el <?= exp_h($pc["corte"]) ?>
                             <?php else: ?>
@@ -765,7 +663,7 @@ function exp_estado_clase(string $estado): string {
                         <?php foreach ($historialCortes["eventos"] as $ev): ?>
                             <tr>
                                 <td><?= exp_h($ev["fecha"]) ?></td>
-                                <td><strong>#<?= (int)$ev["id_servicio"] ?></strong></td>
+                                <td><strong><a href="ver_servicio.php?id=<?= (int)$ev["id_servicio"] ?>">#<?= (int)$ev["id_servicio"] ?></a></strong></td>
                                 <td>
                                     <span class="exp-badge <?= exp_h($ev["accion_clase"]) ?>"><?= exp_h($ev["accion"]) ?></span>
                                 </td>
