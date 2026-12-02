@@ -70,6 +70,14 @@ usort($porCaso["DEBE"], fn($a, $b) => (float)$b["adeudo_vencido"] <=> (float)$a[
 
 $puedeDescargar = usuarioSesion() !== null;
 $colores = ["DEBE" => "cc-kpi--pagos", "PAGO" => "cc-kpi--activos", "EQUIPO" => "cc-kpi--proximos"];
+$iconos = [
+    // Debe: signo de pesos
+    "DEBE" => '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+    // Pagó: palomita
+    "PAGO" => '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+    // Equipo: antena / router
+    "EQUIPO" => '<rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 16.5h.01M11 16.5h.01M8 9.5a6 6 0 0 1 8 0M5.5 7a9.5 9.5 0 0 1 13 0"/>',
+];
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -96,7 +104,7 @@ $colores = ["DEBE" => "cc-kpi--pagos", "PAGO" => "cc-kpi--activos", "EQUIPO" => 
     <header class="cc-cabecera">
         <div class="cc-cabecera-texto">
             <span class="cc-cabecera-icono" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+                <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg>
             </span>
             <div>
                 <h1>Revisión manual</h1>
@@ -117,10 +125,10 @@ $colores = ["DEBE" => "cc-kpi--pagos", "PAGO" => "cc-kpi--activos", "EQUIPO" => 
             ingeniero completan los datos, el servicio sale de esta lista solo.
         </div>
 
-        <div class="cc-kpis hist-kpis adeudos-kpis">
+        <div class="cc-kpis hist-kpis">
             <?php foreach (CASOS_REVISION_GREZZ as $clave => $c): ?>
             <a class="cc-kpi <?= $colores[$clave] ?> cr-kpi" href="#caso-<?= strtolower($clave) ?>">
-                <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre"><?= escRevision($c["titulo"]) ?></span></div>
+                <div class="cc-kpi-cabeza"><span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><?= $iconos[$clave] ?? "" ?></svg></span><span class="cc-kpi-nombre"><?= escRevision($c["titulo"]) ?></span></div>
                 <strong class="cc-kpi-numero"><?= number_format(count($porCaso[$clave])) ?></strong>
                 <span class="cc-kpi-detalle">Atiende: <?= escRevision($c["quien"]) ?></span>
                 <span class="cr-kpi-ver">Ver lista →</span>
@@ -135,7 +143,10 @@ $colores = ["DEBE" => "cc-kpi--pagos", "PAGO" => "cc-kpi--activos", "EQUIPO" => 
                 <strong>Qué hacer:</strong> <?= escRevision($c["que_hacer"]) ?>
                 <?php if ($porCaso[$clave]): ?>
                     <?php if ($puedeDescargar): ?>
-                        <a href="revision_grezz.php?csv=<?= $clave ?>">Descargar lista (CSV)</a>
+                        <a class="hist-boton" style="margin-left:6px" href="revision_grezz.php?csv=<?= $clave ?>">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+                            Descargar lista (CSV)
+                        </a>
                     <?php else: ?>
                         Para descargar la lista entra a Pagos desde la plataforma.
                     <?php endif; ?>

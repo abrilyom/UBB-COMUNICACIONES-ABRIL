@@ -117,3 +117,22 @@ a.cr-kpi { text-decoration: none; color: inherit; cursor: pointer; }
 }
 .cr-vistas a:hover { background: #f4ecf9; }
 .cr-vistas a.cr-vista--activa { background: #7b3fa0; border-color: #7b3fa0; color: #fff; }
+
+/* Título y ayuda dentro del panel de tabla: con margen, como en los demás listados */
+.hist-tabla > .cr-titulo {
+    padding: 18px 20px 0;
+    color: var(--cc-texto);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.hist-tabla > .cr-ayuda {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 20px 0;
+    margin-bottom: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+}
