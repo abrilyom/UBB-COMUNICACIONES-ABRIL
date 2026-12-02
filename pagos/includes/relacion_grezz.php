@@ -48,17 +48,17 @@ const CASOS_REVISION_GREZZ = [
     'DEBE' => [
         'titulo' => 'Debe y RADIUS no lo tiene',
         'que_hacer' => 'Nada: casi siempre ya no tiene internet. Si sí tiene, lo revisa el ingeniero.',
-        'quien' => 'Nadie',
+        'quien' => 'Requiere atención',
     ],
     'PAGO' => [
         'titulo' => 'Está al corriente y RADIUS no lo tiene',
         'que_hacer' => 'Avisar a Grezz para que lo dé de alta o lo reactive en RADIUS desde su panel.',
-        'quien' => 'Grezz',
+        'quien' => 'Atiende: RADIUS',
     ],
     'EQUIPO' => [
         'titulo' => 'No se sabe qué equipo tiene',
         'que_hacer' => 'El ingeniero revisa el equipo y Jamileth lo asigna en la plataforma.',
-        'quien' => 'Ingeniero y Jamileth',
+        'quien' => 'Requiere atención',
     ],
 ];
 
