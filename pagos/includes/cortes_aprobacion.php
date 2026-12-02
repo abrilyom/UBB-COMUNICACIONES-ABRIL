@@ -20,12 +20,12 @@ declare(strict_types=1);
  *      - Mensualidad sin factura (por plan): no hay con qué confirmarla y no
  *        se corta.
  *
- * 2. CORTES CON APROBACIÓN. Salvo que el proceso corra con
- *    UBB_CORTES_AUTOMATICOS=1, suspender_vencidos.php no corta solo: deja
- *    cada corte POR_APROBAR en cortes_por_aprobar con el detalle (mensualidad,
- *    factura, pagos). Una persona lo aprueba o lo descarta en Cortes y
- *    reactivaciones, y la siguiente ejecución envía a Grezz solo los
- *    aprobados del día, revisando todo otra vez.
+ * 2. CORTES AUTOMÁTICOS (decidido el 02/12/2026): nadie tiene que aprobar.
+ *    suspender_vencidos.php --confirmar --enviar, en la madrugada, corta todo
+ *    lo que pasa las revisiones (máximo UBB_MAX_SUSPENSIONES por madrugada).
+ *    Opcional: con UBB_CORTES_CON_APROBACION=1 (en el proceso y en la
+ *    página) vuelve el modo con aprobación: cada corte queda POR_APROBAR en
+ *    cortes_por_aprobar y una persona lo aprueba en Cortes y reactivaciones.
  */
 
 /** Horas máximas desde la última sincronización de una factura de UISP. */
@@ -40,9 +40,10 @@ const UBB_ESTADOS_PROPUESTA = [
     'VENCIDO' => 'No se decidió ese día',
 ];
 
+/** Por defecto los cortes son automáticos; la aprobación es opcional. */
 function cortesConAprobacion(): bool
 {
-    return getenv('UBB_CORTES_AUTOMATICOS') !== '1';
+    return getenv('UBB_CORTES_CON_APROBACION') === '1';
 }
 
 /**

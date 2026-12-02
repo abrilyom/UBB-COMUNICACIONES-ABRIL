@@ -75,7 +75,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 UPDATE cortes_por_aprobar
                 SET estado = ?, decidido_por = ?, decidido_en = NOW(), nota = NULLIF(?, '')
                 WHERE id_propuesta IN ($lista)
-                  AND fecha = CURDATE()
+                  AND fecha >= CURDATE()
                   AND estado IN ($estadosDesde)
             ");
             $stmt->bind_param("sss", $nuevo, $quien, $nota);
@@ -95,7 +95,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 if (isset($_GET["hecho"])) {
     $n = (int)($_GET["n"] ?? 0);
     $mensajeAccion = match ($_GET["hecho"]) {
-        "aprobar" => "$n corte(s) aprobado(s). Se envían a Grezz en la siguiente ejecución (máximo 30 minutos).",
+        "aprobar" => "$n corte(s) aprobado(s). Se envían a Grezz en la madrugada (2:00).",
         "descartar" => "$n corte(s) descartado(s) por hoy.",
         "regresar" => "$n corte(s) regresado(s) a por aprobar.",
         default => null,
@@ -122,7 +122,7 @@ try {
     try {
         $propuestas = $conexion->query("
             SELECT * FROM cortes_por_aprobar
-            WHERE fecha = CURDATE()
+            WHERE fecha >= CURDATE()
             ORDER BY FIELD(estado, 'POR_APROBAR', 'APROBADO', 'ENVIADO', 'DESCARTADO', 'YA_NO_APLICA'),
                      vencimiento, id_servicio
         ")->fetch_all(MYSQLI_ASSOC);
@@ -247,7 +247,7 @@ try {
         } elseif (!tipoGestionableAutomaticamente($tipo)) {
             $nota = ($tipo ?? "Sin tipo") . ": corte manual";
         } else {
-            $nota = "Pasa a cortes por aprobar";
+            $nota = cortesConAprobacion() ? "Pasa a cortes por aprobar" : "Se corta solo en la madrugada";
         }
 
         $proximas[] = [
@@ -259,7 +259,7 @@ try {
             "saldo" => (float)$f["saldo"],
             "tipo" => $tipo,
             "nota" => $nota,
-            "automatico" => $nota === "Pasa a cortes por aprobar",
+            "automatico" => in_array($nota, ["Pasa a cortes por aprobar", "Se corta solo en la madrugada"], true),
         ];
     }
 
@@ -362,14 +362,25 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <?php
         $porAprobar = count(array_filter($propuestas, fn($p) => $p["estado"] === "POR_APROBAR"));
         $puedeDecidir = puedeModificar() && usuarioSesion() !== null;
+        // Por defecto los cortes son automáticos: la sección de aprobación solo
+        // aparece con UBB_CORTES_CON_APROBACION=1 o si quedaron propuestas.
+        $mostrarAprobacion = cortesConAprobacion() || $propuestas;
         ?>
+        <?php if (!$mostrarAprobacion): ?>
+        <div class="cc-panel cr-aviso">
+            <strong>Cortes automáticos.</strong> Nadie tiene que aprobarlos: cada madrugada (2:00), de lunes a viernes
+            sin festivos, Pagos corta solo a los servicios que pasan todas las revisiones (Grezz lo reporta activo,
+            su equipo coincide, su factura dice que falta pagar y está en el grupo piloto), máximo
+            <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por madrugada. Abajo están los que vienen.
+        </div>
+        <?php else: ?>
         <section class="cc-panel hist-tabla" id="por-aprobar">
-            <h2 class="cr-titulo">Cortes por aprobar hoy<?= $porAprobar ? " ($porAprobar)" : "" ?></h2>
+            <h2 class="cr-titulo">Cortes por aprobar<?= $porAprobar ? " ($porAprobar)" : "" ?></h2>
             <p class="cr-ayuda">
                 Ningún corte se envía sin aprobación. Cada uno ya pasó todas las revisiones: Grezz lo reporta activo,
                 su IP/MAC coincide y su factura (UISP o plataforma) también dice que falta pagar. Revisa el detalle;
-                lo aprobado se envía a Grezz en la siguiente ejecución, desde las 10:00, y se vuelve a revisar
-                antes de enviarlo. Lo que no se decida hoy no se envía.
+                lo aprobado se envía a Grezz en la madrugada (2:00) y se vuelve a revisar
+                antes de enviarlo. Lo que no se decida antes de esa madrugada no se envía.
                 <?php if (!$puedeDecidir): ?><strong>Para aprobar o descartar entra a Pagos desde la plataforma.</strong><?php endif; ?>
             </p>
 
@@ -379,7 +390,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             <?php if ($errorPropuestas): ?>
                 <p class="hist-vacio"><?= escCortes($errorPropuestas) ?></p>
             <?php elseif (!$propuestas): ?>
-                <p class="hist-vacio">No hay cortes por aprobar hoy.</p>
+                <p class="hist-vacio">No hay cortes por aprobar.</p>
             <?php else: ?>
             <form method="post">
                 <div class="hist-tabla-scroll">
@@ -463,14 +474,16 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             </form>
             <?php endif; ?>
         </section>
+        <?php endif; ?>
 
         <!-- ================= PRÓXIMAS SUSPENSIONES ================= -->
         <section class="cc-panel hist-tabla">
             <h2 class="cr-titulo">Próximas suspensiones</h2>
             <p class="cr-ayuda">
                 Servicios con una mensualidad sin pagar cuya gracia (<?= UBB_DIAS_GRACIA ?> días) ya terminó en el
-                último mes o termina en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. La suspensión corre de lunes a
-                viernes a las 10:00, sin festivos; antes revisa que no haya un abono sin conciliar con su referencia.
+                último mes o termina en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. La suspensión corre en la
+                madrugada (2:00) de lunes a viernes, sin festivos; antes confirma el adeudo con su factura, que su
+                equipo coincida y que no haya un abono sin conciliar con su referencia.
                 <?php if ($errorGrezz): ?><strong>Grezz no respondió: no se pudo saber quién ya está cortado.</strong><?php endif; ?>
             </p>
             <div class="hist-tabla-scroll">

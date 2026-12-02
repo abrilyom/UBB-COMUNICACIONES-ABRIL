@@ -69,14 +69,14 @@ Ejemplo para `crontab -e` dentro del contenedor o servidor donde corre PHP:
 0 9 * * *        cd /var/www/html/pagos/scripts && php generar_recordatorios.php --confirmar >> /var/log/ubb/notificaciones.log 2>&1
 5 9 * * *        cd /var/www/html/pagos/scripts && php enviar_notificaciones.php --enviar >> /var/log/ubb/notificaciones.log 2>&1
 
-# Suspensiones diarias a las 10:00, después de conciliar
-0 10 * * *       cd /var/www/html/pagos/scripts && (php conciliar_automatico.php --confirmar && UBB_AUTOMATIZACION_DESDE=2026-12-01 php suspender_vencidos.php --confirmar) >> /var/log/ubb/suspension.log 2>&1
+# Suspensiones automáticas en la madrugada (2:00), después de conciliar (ver "Cortes automáticos en la madrugada")
+0 2 * * *        cd /var/www/html/pagos/scripts && (php conciliar_automatico.php --confirmar && UBB_AUTOMATIZACION_DESDE=2026-12-01 php suspender_vencidos.php --confirmar --enviar) >> /var/log/ubb/suspension.log 2>&1
 ```
 
 ### Frenos de seguridad de la suspensión
 
 - `UBB_AUTOMATIZACION_DESDE` (obligatoria para confirmar): solo se consideran las mensualidades que vencen desde esa fecha, para no cortar por adeudos históricos cobrados fuera del sistema.
-- `UBB_MAX_SUSPENSIONES` (20 por defecto): si en un día hay más servicios por suspender, no se envía nada hasta que una persona lo revise y ejecute con `--forzar`.
+- `UBB_MAX_SUSPENSIONES` (20 por defecto): máximo de cortes por madrugada; los demás esperan a la siguiente (`--forzar` quita el máximo).
 - Si Grezz no responde, no se suspende a nadie.
 
 ### Reactivación de los que pagaron por otro medio
@@ -414,7 +414,7 @@ Plan acordado con Grezz el 30/11/2026. La llave de prueba solo funciona para el 
 
 | Proceso | Cuándo | Qué pide a Grezz |
 |---|---|---|
-| `scripts/suspender_vencidos.php` | Cada 30 min de 8:00 a 15:30, de lunes a viernes sin festivos, después de conciliar | Deja **por aprobar** a los que pasaron los 10 días de gracia; desde las 10:00 manda `SUSPENDER` solo a los aprobados del día (máximo 20 por día) |
+| `scripts/suspender_vencidos.php` | A las 2:00, después de conciliar (el script no corta en sábado, domingo ni festivo) | `SUSPENDER` **automático**, sin aprobación, a los que pasaron los 10 días de gracia y todas las revisiones (máximo 20 por madrugada) |
 | `scripts/conciliar_automatico.php` | Cada 30 min | `REACTIVAR` al conciliar un pago del banco que deja la mensualidad pagada |
 | `scripts/reactivar_pagados.php` | Cada 5 min | `REACTIVAR` a los que cortó Pagos y pagaron por otro medio (ventanilla, UISP) |
 | `api/recuperar_pendientes.php` | Cada 10 min | Reintenta las solicitudes sin respuesta, con el mismo `solicitud_id`, durante 24 horas; después quedan `PENDIENTE` para revisión |
@@ -456,20 +456,22 @@ sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/aplicar_s
 
 Cron: al final de la línea de cada 15 minutos, después de `aplicar_pagos_uisp.php`.
 
-### Cortes con aprobación
+### Cortes automáticos en la madrugada
 
-`suspender_vencidos.php --confirmar` **no corta solo** (salvo con `UBB_CORTES_AUTOMATICOS=1`):
+Decidido el 02/12/2026: **los cortes son automáticos, nadie los aprueba.** El ingeniero pidió cortar en la madrugada.
 
-1. Cada ejecución deja en `cortes_por_aprobar` (`db/migraciones/2026-12-12_cortes_por_aprobar.sql`) los servicios que pasaron todas las revisiones, con las mensualidades, la factura que las confirma y los últimos pagos.
-2. En **Cortes y reactivaciones → Cortes por aprobar hoy**, una persona con sesión de la plataforma los aprueba o los descarta (descartar pide una nota). Queda quién y a qué hora.
-3. Desde las 10:00 (`UBB_HORA_CORTES`), la siguiente ejecución vuelve a revisar todo y manda a Grezz solo los aprobados del día, de uno en uno, hasta 20 al día.
-4. Si el cliente paga antes, la propuesta pasa a *Ya no aplica*. Lo que no se decide ese día queda *No se decidió* y no se envía; al día siguiente se vuelve a proponer si sigue debiendo.
+1. A las 2:00, `suspender_vencidos.php --confirmar --enviar` revisa cada servicio fuera de gracia (factura, equipo, piloto, abonos sin conciliar…) y manda `SUSPENDER` a Grezz de uno en uno a los que pasan.
+2. Máximo `UBB_MAX_SUSPENSIONES` (20) por madrugada, empezando por el adeudo más antiguo; los demás esperan a la siguiente. `--forzar` quita el máximo.
+3. En sábado, domingo o festivo el script no corta (`motivoDiaSinCortes()`).
+4. La página **Cortes y reactivaciones** muestra en *Próximas suspensiones* los que vienen ("Se corta solo en la madrugada") y en *Operaciones* lo que ya se envió.
 
-Cron (lunes a viernes; en festivo el script no hace nada):
+Cron (todos los días; el script decide si ese día se corta):
 
 ```cron
-*/30 8-15 * * 1-5 (docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/conciliar_automatico.php --confirmar && docker exec -e UBB_AUTOMATIZACION_DESDE=2026-12-01 servidor-aviso-yomyom php /var/www/html/pagos/scripts/suspender_vencidos.php --confirmar) >> /var/log/ubb/suspension.log 2>&1
+0 2 * * * (docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/conciliar_automatico.php --confirmar && docker exec -e UBB_AUTOMATIZACION_DESDE=2026-12-01 servidor-aviso-yomyom php /var/www/html/pagos/scripts/suspender_vencidos.php --confirmar --enviar) >> /var/log/ubb/suspension.log 2>&1
 ```
+
+**Opcional, con aprobación** (`UBB_CORTES_CON_APROBACION=1` en el proceso y en el contenedor de la página): durante el día `--confirmar` deja cada corte por aprobar en `cortes_por_aprobar` (`db/migraciones/2026-12-12_cortes_por_aprobar.sql`) para la próxima madrugada; una persona lo aprueba o lo descarta en *Cortes y reactivaciones*, y a las 2:00 solo se envían los aprobados.
 
 ### Freno del grupo piloto
 
@@ -496,7 +498,7 @@ sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/verificar
 
 - **Llave:** `/etc/ubb-grezz.token` es la de prueba y solo sirve para el servicio de prueba (en `/salud` da 401). Grezz hace la de producción **después del paso 8** de la prueba y la entrega en persona. Cuando se borre la llave de prueba de dns-server, él la borra de su lado.
 - **Grupo piloto:** Grezz manda 5 a 10 servicios ya revisados.
-- **Horario de cortes:** 10:00, **solo de lunes a viernes y sin festivos** (`motivoDiaSinCortes()` en `includes/automatizacion_servicios.php`; días extra en `UBB_DIAS_SIN_CORTE`). Las reactivaciones van cada 5 minutos a cualquier hora.
+- **Horario de cortes:** en la madrugada, 2:00 (lo pidió el ingeniero; antes eran las 10:00), **solo de lunes a viernes y sin festivos** (`motivoDiaSinCortes()` en `includes/automatizacion_servicios.php`; días extra en `UBB_DIAS_SIN_CORTE`). Las reactivaciones van cada 5 minutos a cualquier hora.
 - **De una en una:** un solo bloqueo (`ubb_grezz_envio`) para todas las solicitudes, así nunca van dos a la vez; con `ROUTER_SIN_RESPUESTA` se reintenta con el mismo `solicitud_id`. Máximo 20 cortes al día.
 - **Corte por error:** primero se manda "reactivar" desde Pagos; si no se puede, se le avisa a Grezz y lo reactiva desde su panel. Avisarle también si un corte responde algo distinto de `APLICADO` o `SIN_CAMBIOS` (salen como rechazadas en Cortes y reactivaciones).
 - **Primer corte real:** avisarle el día y la hora.
@@ -510,7 +512,7 @@ sudo docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/verificar
 4. ✅ Con la lista de Grezz se llena `UBB_SERVICIOS_PILOTO` (DHCP 15, 37, 47, 99, 137 y PPPoE 6, 7, 9, 10, 11; los PPPoE todavía no pasan la revisión de IP/MAC) y se hace `git pull`. Aplicar `db/migraciones/2026-12-12_cortes_por_aprobar.sql` (primero en pruebas).
 5. Simulación de cada proceso con `-e UBB_GREZZ_REAL=1` pero **sin** `--confirmar` (no envía nada) para ver qué haría con el piloto.
 6. Revisar que no haya solicitudes `PENDIENTE` de la simulación (página Cortes y reactivaciones): al pasar a real se reintentarían de verdad.
-7. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión (`*/30 8-15 * * 1-5`, ver *Cortes con aprobación*), conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
+7. Respaldar el crontab y agregar `-e UBB_GREZZ_REAL=1` el mismo día a: suspensión (`0 2 * * *`, ver *Cortes automáticos en la madrugada*), conciliación, reactivación y `recuperar_pendientes.php`. Agregar `meses_sin_servicio.php` a la línea de cada 15 minutos si no está.
 8. Avisar a Grezz (día y hora del primer corte), a Christian (avisos reales a Telegram) y al personal.
 9. El primer día, revisar la página y los logs; ampliar el piloto poco a poco.
 10. ✅ Borrar `/etc/ubb-grezz-prueba.token` del servidor y del contenedor, y avisarle a Grezz.

@@ -40,6 +40,9 @@ if (!$ids) {
     exit(1);
 }
 
+// Primer mes con mensualidades en Pagos (igual que mensualidades_desde_uisp.php).
+$desdeMensualidades = getenv('UBB_MENSUALIDADES_UISP_DESDE') ?: '2026-11-01';
+
 $pagos = conectarPagosCli();
 $plataforma = conectarPlataformaCli();
 $lista = implode(',', $ids);
@@ -144,6 +147,9 @@ foreach ($ids as $id) {
         $causa = 'UISP no tiene facturas de este cliente desde octubre (o no se han sincronizado). Revisar en UISP si se le facturó.';
     } elseif ($sinPeriodo) {
         $causa = 'Tiene factura en UISP, pero sin periodo legible en el concepto: mensualidades_desde_uisp.php no sabe de qué mes es.';
+    } elseif ($sinLigar && !array_filter($sinLigar, fn($f) => (string)$f['periodo_inicio'] >= $desdeMensualidades)) {
+        $causa = "Sus facturas de UISP sin ligar son de periodos anteriores a $desdeMensualidades (historia, no se cobran en Pagos). "
+            . 'UISP no tiene factura para el periodo que cobra la mensualidad de Pagos: revisar en UISP por qué no se generó.';
     } elseif ($sinLigar && !$uispServicio && $cuantos !== 1) {
         $causa = "Tiene factura en UISP sin ligar: al servicio le falta uisp_service_id y el cliente tiene $cuantos servicios que se facturan en UISP, así que no se sabe de cuál es. Jamileth debe capturar uisp_service_id.";
     } elseif ($sinLigar) {

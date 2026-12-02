@@ -17,23 +17,30 @@ declare(strict_types=1);
  *   - que cada mensualidad vencida esté respaldada por su factura (UISP con
  *     el mismo saldo, o la plataforma de Jamileth). Ver cortes_aprobacion.php.
  *
- * Cortes con aprobación (por defecto): no corta solo. Deja cada corte
- * POR_APROBAR en cortes_por_aprobar; una persona lo aprueba en Cortes y
- * reactivaciones y la siguiente ejecución (desde las UBB_HORA_CORTES, 10 por
- * defecto) envía a Grezz los aprobados del día, revisando todo otra vez.
- * Con UBB_CORTES_AUTOMATICOS=1 envía sin aprobación.
+ * Cortes AUTOMÁTICOS en la madrugada (ingeniero 01/12/2026; sin aprobación
+ * desde el 02/12/2026):
+ *   - A las 2:00 (--confirmar --enviar): corta todo lo que pasa las
+ *     revisiones, sin que nadie lo apruebe.
+ *   - Opcional, con UBB_CORTES_CON_APROBACION=1: durante el día (--confirmar)
+ *     deja cada corte POR_APROBAR para la próxima madrugada; una persona lo
+ *     aprueba en Cortes y reactivaciones, y a las 2:00 solo se envían los
+ *     aprobados.
  *
  * Frenos de seguridad:
  *   - UBB_AUTOMATIZACION_DESDE=AAAA-MM-DD (obligatoria para --confirmar):
  *     solo cuentan las mensualidades que vencen a partir de esa fecha.
  *     Evita cortar por adeudos históricos que se cobraron fuera del sistema.
- *   - UBB_MAX_SUSPENSIONES (por defecto 20): máximo de cortes al día. Sin
- *     aprobación, si hay más candidatos no se envía nada salvo con --forzar.
- *   - Solo de lunes a viernes y sin festivos.
+ *   - UBB_MAX_SUSPENSIONES (por defecto 20): máximo de cortes por madrugada.
+ *     Los que pasan las revisiones después de ese número esperan a la
+ *     siguiente madrugada (primero los de adeudo más antiguo). --forzar quita
+ *     el máximo.
+ *   - No se corta en las madrugadas de sábado, domingo ni festivos
+ *     (motivoDiaSinCortes).
  *
  * Uso:
  *   php suspender_vencidos.php               (simulación, no guarda nada)
- *   UBB_AUTOMATIZACION_DESDE=2026-12-01 php suspender_vencidos.php --confirmar
+ *   UBB_AUTOMATIZACION_DESDE=2026-12-01 php suspender_vencidos.php --confirmar --enviar  (2:00: corta)
+ *   Con aprobación: UBB_CORTES_CON_APROBACION=1 ... --confirmar (día: propone)
  *
  * Recomendado: ejecutar primero conciliar_automatico.php --confirmar
  * para que los pagos del día ya estén aplicados.
@@ -48,7 +55,7 @@ require_once __DIR__ . '/../includes/cortes_aprobacion.php';
 $opciones = array_slice($argv, 1);
 
 foreach ($opciones as $opcion) {
-    if (!in_array($opcion, ['--confirmar', '--forzar'], true)) {
+    if (!in_array($opcion, ['--confirmar', '--forzar', '--enviar'], true)) {
         fwrite(STDERR, "Opción desconocida: $opcion\n");
         exit(1);
     }
@@ -56,6 +63,8 @@ foreach ($opciones as $opcion) {
 
 $confirmar = in_array('--confirmar', $opciones, true);
 $forzar = in_array('--forzar', $opciones, true);
+// --enviar: la corrida de la madrugada, la única que manda cortes a Grezz.
+$enviar = in_array('--enviar', $opciones, true);
 $maxSuspensiones = (int)(getenv('UBB_MAX_SUSPENSIONES') ?: 20);
 $automatizacionDesde = getenv('UBB_AUTOMATIZACION_DESDE') ?: null;
 $nombreBloqueo = 'ubb_suspension_automatica';
@@ -77,7 +86,6 @@ $contadores = [
     'no_registradas' => 0,
 ];
 $conAprobacion = cortesConAprobacion();
-$horaCortes = (int)(getenv('UBB_HORA_CORTES') ?: 10);
 $idsVigentes = [];
 
 try {
@@ -85,17 +93,23 @@ try {
     obtenerBloqueoScript($conexion, $nombreBloqueo);
     $bloqueo = true;
 
-    echo $confirmar
-        ? "MODO: CONFIRMAR (se enviarán solicitudes a Grezz)\n"
-        : "MODO: SIMULACIÓN (no se guardará nada)\n";
+    echo match (true) {
+        $confirmar && $enviar => "MODO: MADRUGADA (se enviarán los cortes a Grezz)\n",
+        $confirmar => "MODO: PROPONER (se guardan los cortes por aprobar; no se envía nada)\n",
+        default => "MODO: SIMULACIÓN (no se guardará nada)\n",
+    };
 
     $hoy = new DateTimeImmutable('today');
     $limite = $hoy->modify('-' . UBB_DIAS_GRACIA . ' days')->format('Y-m-d');
 
-    // Solo de lunes a viernes y sin festivos (acordado con Grezz).
+    // Madrugada en que se cortaría: la de hoy al enviar; si no, la siguiente hábil.
+    $fechaCorte = $enviar ? $hoy : proximoDiaDeCorte($hoy);
+    $fechaPropuesta = $fechaCorte->format('Y-m-d');
+
+    // No se corta en madrugadas de fin de semana ni festivos (acordado con Grezz).
     $sinCortes = motivoDiaSinCortes($hoy);
 
-    if ($sinCortes !== null) {
+    if ($enviar && $sinCortes !== null) {
         if ($confirmar) {
             echo "Hoy no se corta ($sinCortes). No se envió nada.\n";
             $contadores['dia_sin_cortes'] = $sinCortes;
@@ -104,6 +118,11 @@ try {
         }
 
         echo "AVISO: hoy no se corta ($sinCortes); la simulación sigue solo para revisar.\n";
+    }
+
+    if ($confirmar && !$enviar && !$conAprobacion) {
+        echo "Cortes automáticos: solo se corta con --enviar, en la madrugada. No se hizo nada.\n";
+        exit(0);
     }
 
     if ($automatizacionDesde !== null) {
@@ -121,12 +140,11 @@ try {
 
     $desdeSql = $automatizacionDesde ?? '1000-01-01';
     $hoyTexto = $hoy->format('Y-m-d');
-    $puedeEnviarHoy = (int)date('G') >= $horaCortes;
 
     echo $conAprobacion
-        ? "Cortes CON APROBACIÓN: se envían solo los aprobados en Cortes y reactivaciones"
-            . ($puedeEnviarHoy ? ".\n" : " (desde las $horaCortes:00).\n")
-        : "Cortes SIN APROBACIÓN (UBB_CORTES_AUTOMATICOS=1).\n";
+        ? "Cortes CON APROBACIÓN para la madrugada del $fechaPropuesta (2:00): se envían solo los aprobados.\n"
+        : "Cortes AUTOMÁTICOS: se corta todo lo que pasa las revisiones, máximo $maxSuspensiones por madrugada"
+            . ($forzar ? ' (sin máximo: --forzar)' : '') . ".\n";
 
     if ($confirmar && $conAprobacion) {
         try {
@@ -186,7 +204,7 @@ try {
     if (!$candidatos) {
         echo "No hay servicios por suspender.\n";
         if ($confirmar && $conAprobacion) {
-            marcarPropuestasSinEfecto($conexion, $hoyTexto, []);
+            marcarPropuestasSinEfecto($conexion, $fechaPropuesta, []);
         }
         registrarEjecucion($conexion, 'SUSPENSION', $confirmar, $inicio, $contadores);
         exit(0);
@@ -208,16 +226,6 @@ try {
     }
 
     echo "\n";
-
-    // Con aprobación el freno es el máximo de envíos al día (más abajo).
-    if ($confirmar && !$conAprobacion && count($candidatos) > $maxSuspensiones && !$forzar) {
-        throw new RuntimeException(sprintf(
-            'Hay %d servicios por suspender y el máximo por ejecución es %d. ' .
-            'No se envió nada. Revisa la simulación; si es correcto, agrega --forzar.',
-            count($candidatos),
-            $maxSuspensiones
-        ));
-    }
 
     $serviciosGrezz = serviciosGrezz();
     $estadosGrezz = $serviciosGrezz === null ? null : mapaEstadosGrezz($serviciosGrezz);
@@ -362,7 +370,7 @@ try {
 
         // Cortes con aprobación: se envía solo lo aprobado hoy.
         if ($conAprobacion) {
-            $propuesta = $confirmar ? propuestaDeHoy($conexion, $idServicio, $hoyTexto) : null;
+            $propuesta = $confirmar ? propuestaDeHoy($conexion, $idServicio, $fechaPropuesta) : null;
             $estadoPropuesta = $propuesta['estado'] ?? null;
 
             if ($estadoPropuesta === 'DESCARTADO') {
@@ -380,7 +388,7 @@ try {
             if ($confirmar) {
                 guardarPropuestaCorte(
                     $conexion,
-                    $hoyTexto,
+                    $fechaPropuesta,
                     $idServicio,
                     $idCliente,
                     (float)$fila['saldo_vencido'],
@@ -402,15 +410,19 @@ try {
                 continue;
             }
 
-            if (!$puedeEnviarHoy) {
-                echo "  ⏳ Aprobado; se envía desde las $horaCortes:00.\n\n";
+            if (!$enviar) {
+                echo "  ⏳ Aprobado; se envía en la madrugada del $fechaPropuesta a las 2:00.\n\n";
                 continue;
             }
+        }
 
-            if (cortesEnviadosHoy($conexion) >= $maxSuspensiones) {
-                echo "  ⏳ Aprobado, pero ya se enviaron $maxSuspensiones cortes hoy (máximo). Queda para otro día.\n\n";
-                continue;
-            }
+        // Máximo de cortes por madrugada (acordado con Grezz): los demás esperan
+        // a la siguiente. En simulación se cuentan los que se solicitarían.
+        $yaEnviados = $confirmar ? cortesEnviadosHoy($conexion) : $contadores['solicitadas'];
+        if (!$forzar && $yaEnviados >= $maxSuspensiones) {
+            $contadores['esperan_maximo'] = ($contadores['esperan_maximo'] ?? 0) + 1;
+            echo "  ⏳ Ya van $maxSuspensiones cortes esta madrugada (máximo). Queda para la siguiente.\n\n";
+            continue;
         }
 
         $solicitud = solicitarCambioServicio(
@@ -463,7 +475,7 @@ try {
     $stmtAbono->close();
 
     if ($confirmar && $conAprobacion) {
-        $sinEfecto = marcarPropuestasSinEfecto($conexion, $hoyTexto, $idsVigentes);
+        $sinEfecto = marcarPropuestasSinEfecto($conexion, $fechaPropuesta, $idsVigentes);
         if ($sinEfecto > 0) {
             echo "$sinEfecto propuesta(s) de hoy ya no aplican (pagaron o cambió algo).\n\n";
         }
@@ -483,6 +495,9 @@ try {
     }
     echo ($confirmar ? "Suspensiones solicitadas:           " : "Suspensiones que se solicitarían:   ")
         . "{$contadores['solicitadas']}\n";
+    if (!empty($contadores['esperan_maximo'])) {
+        echo "Esperan a la siguiente madrugada:   {$contadores['esperan_maximo']} (máximo $maxSuspensiones)\n";
+    }
 
     if ($confirmar) {
         echo "No registradas (solicitud previa):  {$contadores['no_registradas']}\n";

@@ -441,3 +441,18 @@ function solicitarCambioServicio(
         'id_solicitud' => $solicitud['id_solicitud'],
     ];
 }
+
+/**
+ * Próxima madrugada (después de hoy) en que se puede cortar: salta fines de
+ * semana y festivos (motivoDiaSinCortes).
+ */
+function proximoDiaDeCorte(DateTimeImmutable $hoy): DateTimeImmutable
+{
+    $dia = $hoy->modify('+1 day');
+
+    for ($i = 0; $i < 14 && motivoDiaSinCortes($dia) !== null; $i++) {
+        $dia = $dia->modify('+1 day');
+    }
+
+    return $dia;
+}
