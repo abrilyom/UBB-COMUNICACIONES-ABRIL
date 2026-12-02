@@ -809,8 +809,8 @@ function e_tablero($valor): string
                 <dl class="cc-filas">
                     <div><dt>Fuera de gracia ya cortados</dt><dd><?= numeroAuto($auto_cortes['cortados']) ?></dd></div>
                     <div class="<?= (int)($auto_cortes['manuales'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Fuera de gracia con corte manual (PPPoE o sin relación en RADIUS)</dt><dd><?= numeroAuto($auto_cortes['manuales']) ?></dd></div>
-                    <div><dt><a href="cortes_reactivaciones.php?ver=suspensiones_hoy#operaciones">Suspensiones solicitadas hoy</a></dt><dd><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['suspensiones_hoy'] ?? 0)) ?></dd></div>
-                    <div><dt><a href="cortes_reactivaciones.php?ver=reactivaciones_hoy#operaciones">Reactivaciones solicitadas hoy</a></dt><dd><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['reactivaciones_hoy'] ?? 0)) ?></dd></div>
+                    <div><dt><a href="cortes_detalle.php?ver=suspensiones_hoy">Suspensiones solicitadas hoy</a></dt><dd><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['suspensiones_hoy'] ?? 0)) ?></dd></div>
+                    <div><dt><a href="cortes_detalle.php?ver=reactivaciones_hoy">Reactivaciones solicitadas hoy</a></dt><dd><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['reactivaciones_hoy'] ?? 0)) ?></dd></div>
                     <div class="<?= $total_reactivar > 0 ? 'cc-fila--alerta' : '' ?>"><dt><?php if ($total_reactivar > 0): ?><a href="#cc-reactivar">Pagaron y siguen cortados</a><?php else: ?>Pagaron y siguen cortados<?php endif; ?></dt><dd><?= $total_reactivar === 0 && !$reactivar['completo'] ? '—' : number_format($total_reactivar) ?></dd></div>
                     <div><dt><a href="suspendidos.php?adeudo=sin">Cortados sin adeudo (sin datos del cliente u otro motivo)</a></dt><dd><?= numeroAuto($auto_cortes['suspendidos_sin_adeudo'] ?? null) ?></dd></div>
                 </dl>
@@ -836,8 +836,8 @@ function e_tablero($valor): string
                 <dl class="cc-filas">
                     <div><dt>Modo de operación</dt><dd><?= $grezz_simulacion ? 'Simulación (no corta)' : 'Real' ?></dd></div>
                     <div><dt>Completadas · simuladas (7 días)</dt><dd><?= numeroAuto($grezz_semana === null ? null : (int)($grezz_semana['completadas'] ?? 0)) ?> · <?= numeroAuto($grezz_semana === null ? null : (int)($grezz_semana['simuladas'] ?? 0)) ?></dd></div>
-                    <div class="<?= $grezz_rechazadas > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_reactivaciones.php?ver=rechazadas#operaciones">Rechazadas por RADIUS (7 días)</a></dt><dd><?= numeroAuto($grezz_semana === null ? null : $grezz_rechazadas) ?></dd></div>
-                    <div class="<?= $grezz_pendientes > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_reactivaciones.php?ver=pendientes#operaciones">Sin confirmar por RADIUS</a></dt><dd><?= numeroAuto($auto_sol === null ? null : $grezz_pendientes) ?></dd></div>
+                    <div class="<?= $grezz_rechazadas > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_detalle.php?ver=rechazadas">Rechazadas por RADIUS (7 días)</a></dt><dd><?= numeroAuto($grezz_semana === null ? null : $grezz_rechazadas) ?></dd></div>
+                    <div class="<?= $grezz_pendientes > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_detalle.php?ver=pendientes">Sin confirmar por RADIUS</a></dt><dd><?= numeroAuto($auto_sol === null ? null : $grezz_pendientes) ?></dd></div>
                     <div><dt>Servicios reportados (DHCP y PPPoE)</dt><dd><?= $error_servicios ? '—' : number_format($total_estados) ?></dd></div>
                 </dl>
                 <footer class="cc-proceso-pie">
