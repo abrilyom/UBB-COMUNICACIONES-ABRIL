@@ -437,6 +437,7 @@ Si UISP marca la factura **pagada o anulada, no se debe y no se corta**, aunque 
 **Solo cuenta la mensualidad** (ingeniero y Jamileth, 01/12/2026): lo pagado se aplica primero a la mensualidad. Si la mensualidad está cubierta, no se corta aunque quede pendiente otro cargo (reconexión, cambio de domicilio, equipo dañado…). En UISP la mensualidad es la suma de los conceptos de servicio de la factura (menos el descuento); en la plataforma es `facturas.total` menos `facturas_cargos` (y menos la reconexión que haya sumado Pagos). **No hay saldo mínimo:** si falta aunque sea $1 de la mensualidad, se propone el corte.
 
 **Mismo equipo en PPPoE:** solo cuenta el usuario PPPoE: el de Grezz debe ser el `integracion_winbox.pppoe_name` de la plataforma (`tipo_fuente = 'PPPOE'`, `estado_vinculacion = 'RELACIONADO'`). La IP y la MAC no se usan en PPPoE (Grezz, 02/12/2026: la columna de MAC de la plataforma viene revuelta en muchos PPPoE); sin usuario en alguno de los dos lados, no se corta. En DHCP sigue la IP/MAC.
+**Equipo repetido en varios servicios:** si el mismo usuario PPPoE (o, en DHCP, la misma IP o MAC) está en más de un servicio de la plataforma, ninguno de esos servicios se corta solo, porque cortar uno cortaría también al otro (`equiposRepetidosPlataforma()` en `includes/automatizacion_servicios.php`). La suspensión lo cuenta como "Equipo repetido en otro servicio" y la página Revisión manual lo muestra en el caso `EQUIPO` con el motivo `EQUIPO_REPETIDO` y los servicios que comparten el equipo. Se arregla en la plataforma dejando cada equipo en su servicio. La MAC de los registros PPPoE no cuenta, porque viene revuelta.
 
 **Por qué pasa** (`scripts/diagnostico_pagos_uisp_faltantes.php`, 01/12/2026): muchos clientes pagaron por adelantado antes de que existieran las mensualidades en UBB. Por ejemplo, el servicio 1052 pagó $300 el 12/10 (fila 79 del CSV, sin ID de UISP ni aplicar); UISP usó $273 de ese pago en la factura de noviembre. Pagos solo vio los $27 del pago nuevo.
 
@@ -494,7 +495,7 @@ Lo automático es solo para los servicios donde la API de Grezz responde bien y 
 |---|---|---|---|
 | `DEBE` | Grezz no lo tiene (`NO_EN_GREZZ` o `SIN_RELACION`) y debe | Nada: casi siempre ya no tiene internet | Nadie |
 | `PAGO` | Grezz no lo tiene y está al corriente | Avisar a Grezz para que lo dé de alta o lo reactive desde su panel | Grezz |
-| `EQUIPO` | La plataforma no tiene usuario PPPoE, IP ni MAC, o Grezz lo tiene pero el equipo no coincide (o no existe en la plataforma) | El ingeniero revisa el equipo y Jamileth lo asigna | Ingeniero y Jamileth |
+| `EQUIPO` | La plataforma no tiene usuario PPPoE, IP ni MAC; Grezz lo tiene pero el equipo no coincide (o no existe en la plataforma); o el mismo equipo está en otro servicio (`EQUIPO_REPETIDO`) | El ingeniero revisa el equipo y Jamileth lo asigna | Ingeniero y Jamileth |
 
 - Los servicios dados de baja (`BAJA`) que Grezz no tiene no aparecen.
 - Conforme Jamileth y el ingeniero completan los datos, el servicio pasa a `COINCIDE` y sale de la lista solo.

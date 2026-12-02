@@ -16,7 +16,8 @@ declare(strict_types=1);
  *   PAGO    Grezz no lo tiene y está al corriente: avisar a Grezz para que
  *           lo dé de alta o lo reactive desde su panel.
  *   EQUIPO  No se sabe qué equipo tiene (la plataforma no tiene usuario
- *           PPPoE, IP ni MAC, o no coincide con Grezz): lo revisa el
+ *           PPPoE, IP ni MAC, no coincide con Grezz o el mismo equipo está
+ *           en otro servicio): lo revisa el
  *           ingeniero y Jamileth lo asigna.
  *
  * Los servicios que coinciden (COINCIDE) no van a revisión: en cuanto
@@ -31,6 +32,7 @@ const MOTIVOS_RELACION_GREZZ = [
     'NO_EN_GREZZ' => 'Grezz no reporta el servicio',
     'SIN_RELACION' => 'Grezz no sabe cuál equipo es (error de relación)',
     'NO_EN_PLATAFORMA' => 'Grezz lo reporta, pero no existe en la plataforma',
+    'EQUIPO_REPETIDO' => 'El mismo equipo está en otro servicio de la plataforma (cortar uno cortaría los dos)',
     'USUARIO_DISTINTO' => 'PPPoE: el usuario de Grezz no es el pppoe_name de la plataforma',
     'SIN_USUARIO_PLATAFORMA' => 'PPPoE: la plataforma no tiene el usuario PPPoE (pppoe_name RELACIONADO)',
     'SIN_USUARIO_GREZZ' => 'PPPoE: Grezz no trae el usuario',
@@ -99,6 +101,7 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
     $ids = array_values(array_unique(array_merge(array_keys($plataformaServicios), array_keys($grezz))));
     sort($ids);
     $huellas = huellasRedPlataforma($plataforma, $ids);
+    $repetidos = equiposRepetidosPlataforma($plataforma);
 
     // Servicios con una mensualidad fuera de gracia.
     $limite = (new DateTimeImmutable('today'))->modify('-' . UBB_DIAS_GRACIA . ' days')->format('Y-m-d');
@@ -166,6 +169,13 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
             };
         }
 
+        // Coincide, pero el mismo equipo está en otro servicio: no se corta
+        // solo (cortar uno cortaría también al otro).
+        $mismoEquipo = $g !== null ? serviciosConMismoEquipo($id, $g, $repetidos) : [];
+        if ($motivo === 'COINCIDE' && $mismoEquipo) {
+            $motivo = 'EQUIPO_REPETIDO';
+        }
+
         $sinDatosPlataforma = !$usuariosP && !$macsP && !$ipsP;
         $debe = isset($conAdeudo[$id]);
         $baja = strtoupper((string)($p['estado'] ?? '')) === 'BAJA';
@@ -211,8 +221,10 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
             'dato_plataforma' => $datoPlataforma,
             'adeudo_vencido' => $debe ? number_format($conAdeudo[$id], 2, '.', '') : '',
             'motivo' => $motivo,
-            'explicacion' => MOTIVOS_RELACION_GREZZ[$motivo],
+            'explicacion' => MOTIVOS_RELACION_GREZZ[$motivo]
+                . ($motivo === 'EQUIPO_REPETIDO' ? ': servicio ' . implode(', ', $mismoEquipo) : ''),
             'caso' => $caso,
+            'mismo_equipo_en' => implode(' | ', $mismoEquipo),
         ];
     }
 

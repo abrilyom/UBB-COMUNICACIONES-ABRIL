@@ -241,6 +241,92 @@ function normalizarUsuarioPppoe(?string $usuario): string
 }
 
 /**
+ * Equipos que la plataforma tiene en más de un servicio (error de captura).
+ *
+ * Un usuario PPPoE es un solo módem: si está en dos servicios y uno de ellos
+ * se corta, se corta también el que pagó. Lo mismo con la IP o la MAC en DHCP.
+ * Esos servicios no se cortan solos hasta que Jamileth deje cada equipo en
+ * su servicio.
+ *
+ * Devuelve [id_servicio => ['usuario' => [otros servicios], 'red' => [otros servicios]]]
+ * solo para los servicios con algo repetido. 'usuario' cuenta para PPPoE
+ * (pppoe_name RELACIONADO); 'red' (IP o MAC de registros que no son PPPoE)
+ * cuenta para DHCP, porque en PPPoE la MAC de la plataforma viene revuelta.
+ */
+function equiposRepetidosPlataforma(mysqli $plataforma): array
+{
+    try {
+        $r = $plataforma->query("
+            SELECT id_servicio, ip, mac,
+                   IF(tipo_fuente = 'PPPOE' AND estado_vinculacion = 'RELACIONADO', pppoe_name, NULL) AS usuario_pppoe,
+                   tipo_fuente = 'PPPOE' AS es_pppoe
+            FROM integracion_winbox
+            WHERE id_servicio IS NOT NULL
+        ");
+    } catch (Throwable $e) {
+        // Sin esas columnas, solo IP y MAC.
+        $r = $plataforma->query("
+            SELECT id_servicio, ip, mac, NULL AS usuario_pppoe, 0 AS es_pppoe
+            FROM integracion_winbox
+            WHERE id_servicio IS NOT NULL
+        ");
+    }
+
+    // dato => [id_servicio => true]
+    $porDato = ['usuario' => [], 'red' => []];
+
+    while ($f = $r->fetch_assoc()) {
+        $id = (int)$f['id_servicio'];
+        $usuario = normalizarUsuarioPppoe($f['usuario_pppoe']);
+
+        if ($usuario !== '') {
+            $porDato['usuario'][$usuario][$id] = true;
+        }
+
+        if (!(int)$f['es_pppoe']) {
+            $ip = trim((string)$f['ip']);
+            $mac = normalizarMacUbb($f['mac']);
+
+            if ($ip !== '') {
+                $porDato['red']['ip:' . $ip][$id] = true;
+            }
+            if ($mac !== '') {
+                $porDato['red']['mac:' . $mac][$id] = true;
+            }
+        }
+    }
+
+    $repetidos = [];
+
+    foreach ($porDato as $clase => $datos) {
+        foreach ($datos as $servicios) {
+            if (count($servicios) < 2) {
+                continue;
+            }
+            foreach (array_keys($servicios) as $id) {
+                $otros = array_diff(array_keys($servicios), [$id]);
+                $repetidos[$id][$clase] = array_values(array_unique(array_merge($repetidos[$id][$clase] ?? [], $otros)));
+                sort($repetidos[$id][$clase]);
+            }
+        }
+    }
+
+    return $repetidos;
+}
+
+/**
+ * Otros servicios de la plataforma que comparten el equipo con este, según
+ * el tipo que reporta Grezz (PPPoE: usuario; DHCP: IP o MAC). Vacío si no
+ * comparte nada.
+ */
+function serviciosConMismoEquipo(int $idServicio, array $servicioGrezz, array $repetidos): array
+{
+    $clase = tipoServicioGrezz($servicioGrezz) === 'PPPOE' ? 'usuario' : 'red';
+
+    return $repetidos[$idServicio][$clase] ?? [];
+}
+
+/**
  * Confirma que el servicio de Grezz es el mismo equipo que el de la
  * plataforma. En PPPoE, solo si el usuario PPPoE de Grezz es el pppoe_name
  * RELACIONADO de la plataforma (la IP y la MAC no cuentan). En DHCP, al menos

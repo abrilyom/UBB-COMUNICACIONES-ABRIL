@@ -77,6 +77,7 @@ $contadores = [
     'ya_suspendidos' => 0,
     'no_gestionados' => 0,
     'red_distinta' => 0,
+    'equipo_repetido' => 0,
     'con_abono_sin_conciliar' => 0,
     'pagado_en_uisp' => 0,
     'sin_confirmar_factura' => 0,
@@ -253,6 +254,8 @@ try {
         $plataforma,
         array_map(fn($fila) => (int)$fila['id_servicio'], $candidatos)
     );
+    // Equipos que la plataforma tiene en más de un servicio: no se cortan.
+    $equiposRepetidos = equiposRepetidosPlataforma($plataforma);
     // La conexión sigue abierta: se usa para leer los cargos de las facturas.
 
     // Abonos que aún no se concilian pero mencionan al servicio.
@@ -321,6 +324,15 @@ try {
             $contadores['red_distinta']++;
             echo "  · El equipo de Grezz no coincide con la plataforma (usuario PPPoE, IP o MAC; o no hay datos). "
                 . "No se corta: requiere revisión manual.\n\n";
+            continue;
+        }
+
+        // Un equipo en varios servicios: cortar uno cortaría también al otro.
+        $mismoEquipo = serviciosConMismoEquipo($idServicio, $redGrezz[$idServicio] ?? [], $equiposRepetidos);
+        if ($mismoEquipo) {
+            $contadores['equipo_repetido']++;
+            echo "  · Su equipo también está en el servicio " . implode(', ', $mismoEquipo)
+                . ". No se corta hasta que la plataforma deje cada equipo en su servicio.\n\n";
             continue;
         }
 
@@ -486,6 +498,7 @@ try {
     echo "Ya suspendidos en Grezz:            {$contadores['ya_suspendidos']}\n";
     echo "No gestionables por Grezz (manual): {$contadores['no_gestionados']}\n";
     echo "IP/MAC sin coincidencia (manual):   {$contadores['red_distinta']}\n";
+    echo "Equipo repetido en otro servicio:   {$contadores['equipo_repetido']}\n";
     echo "Detenidos por abono sin conciliar:  {$contadores['con_abono_sin_conciliar']}\n";
     echo "Mensualidad pagada (no se corta):   {$contadores['pagado_en_uisp']}\n";
     echo "Adeudo sin confirmar con factura:   {$contadores['sin_confirmar_factura']}\n";
