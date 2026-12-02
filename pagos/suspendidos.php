@@ -349,6 +349,11 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
 
 <main class="contenedor cc hist suspendidos">
 
+    <a class="volver-cc" href="index.php">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Regresar al centro de control
+    </a>
+
     <!-- =================================================
          CABECERA
     ================================================== -->

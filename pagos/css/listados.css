@@ -791,3 +791,37 @@
 .notificaciones .nt-btn-copiar {
     cursor: pointer;
 }
+
+
+/* =========================================================
+   FLECHA PARA REGRESAR AL CENTRO DE CONTROL
+   (páginas a las que se entra desde las tarjetas del tablero)
+========================================================= */
+
+.volver-cc {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+    padding: 6px 12px 6px 8px;
+    border-radius: 999px;
+    color: var(--cc-morado, #7d3f8c);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: background .15s ease;
+}
+
+.volver-cc:hover {
+    background: var(--cc-morado-suave, #f7eefa);
+}
+
+.volver-cc svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}

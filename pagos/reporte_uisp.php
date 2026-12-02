@@ -194,6 +194,11 @@ function urlPagina($numero) {
 
 <main class="contenedor cc hist uisp">
 
+    <a class="volver-cc" href="index.php">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Regresar al centro de control
+    </a>
+
     <!-- =================================================
          CABECERA
     ================================================== -->

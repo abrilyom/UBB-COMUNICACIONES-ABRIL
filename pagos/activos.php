@@ -46,13 +46,32 @@ function calcularFechasActivo($fechaInstalacion) {
     }
 }
 
-function urlClientesActivos($pagina, $buscar, $paquete, $porPagina) {
+function urlClientesActivos($pagina, $buscar, $paquete, $porPagina, $situacion = "") {
     return "?" . http_build_query([
         "pagina" => $pagina,
         "buscar" => $buscar,
         "paquete" => $paquete,
+        "situacion" => $situacion,
         "por_pagina" => $porPagina
     ]);
+}
+
+/* Situación de pago de un servicio activo, para las tarjetas y el filtro. */
+const ACTIVOS_SITUACIONES = [
+    "al_corriente" => "Al corriente",
+    "por_vencer" => "Por vencer",
+    "con_adeudo" => "Con adeudo",
+];
+
+function situacionActivo(array $estadoPagos, $idServicio): string {
+    $tipo = $estadoPagos[(int)$idServicio]["tipo"] ?? "futuro";
+    if (in_array($tipo, ["gracia", "vencido"], true)) {
+        return "con_adeudo";
+    }
+    if (in_array($tipo, ["proximo", "hoy"], true)) {
+        return "por_vencer";
+    }
+    return "al_corriente";
 }
 
 /* CONSULTA DE ESTADOS REALES DESDE GREZZ */
@@ -146,6 +165,10 @@ $totalActivos = count($activos);
 /* PARAMETROS DE BUSQUEDA Y PAGINACION */
 $buscar = trim((string)($_GET["buscar"] ?? ""));
 $paqueteSeleccionado = trim((string)($_GET["paquete"] ?? ""));
+$situacionSeleccionada = (string)($_GET["situacion"] ?? "");
+if (!isset(ACTIVOS_SITUACIONES[$situacionSeleccionada])) {
+    $situacionSeleccionada = "";
+}
 
 $porPagina = filter_var(
     $_GET["por_pagina"] ?? 7,
@@ -197,7 +220,12 @@ foreach ($activos as $fila) {
         $paquete === $paqueteSeleccionado
     );
 
-    if ($coincideBusqueda && $coincidePaquete) {
+    $coincideSituacion = (
+        $situacionSeleccionada === "" ||
+        situacionActivo($estadoPagos, $fila["id_servicio"]) === $situacionSeleccionada
+    );
+
+    if ($coincideBusqueda && $coincidePaquete && $coincideSituacion) {
         $activosFiltrados[] = $fila;
     }
 }
@@ -232,14 +260,7 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
 /* Resumen por situación de pago (para las tarjetas). */
 $conteoSituacion = ["al_corriente" => 0, "por_vencer" => 0, "con_adeudo" => 0];
 foreach ($activos as $filaConteo) {
-    $tipoConteo = $estadoPagos[(int)$filaConteo["id_servicio"]]["tipo"] ?? "futuro";
-    if (in_array($tipoConteo, ["gracia", "vencido"], true)) {
-        $conteoSituacion["con_adeudo"]++;
-    } elseif (in_array($tipoConteo, ["proximo", "hoy"], true)) {
-        $conteoSituacion["por_vencer"]++;
-    } else {
-        $conteoSituacion["al_corriente"]++;
-    }
+    $conteoSituacion[situacionActivo($estadoPagos, $filaConteo["id_servicio"])]++;
 }
 
 $clasesSituacion = [
@@ -292,6 +313,8 @@ $clasesSituacion = [
         }
         .act-acciones { display: flex; flex-wrap: wrap; gap: 6px; }
         .act-acciones button { cursor: pointer; font-family: inherit; }
+        .act-kpi--activa { box-shadow: 0 0 0 2px var(--cc-acento), var(--cc-sombra) !important; }
+        .hist a.cc-kpi.act-kpi:hover { transform: translateY(-2px); }
     </style>
 </head>
 
@@ -301,6 +324,11 @@ $clasesSituacion = [
 <?php require __DIR__ . "/includes/panel_lateral.php"; ?>
 
 <main class="contenedor cc hist activos">
+
+    <a class="volver-cc" href="index.php">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        Regresar al centro de control
+    </a>
 
     <!-- =================================================
          CABECERA
@@ -324,33 +352,36 @@ $clasesSituacion = [
          RESUMEN
     ================================================== -->
 
-    <div class="cc-kpis hist-kpis">
+    <div class="cc-kpis hist-kpis act-kpis">
 
-        <div class="cc-kpi cc-kpi--activos">
+        <a class="cc-kpi cc-kpi--activos act-kpi <?= $situacionSeleccionada === "al_corriente" ? "act-kpi--activa" : "" ?>"
+           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada === "al_corriente" ? "" : "al_corriente")) ?>">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
                 <span class="cc-kpi-nombre">Al corriente</span>
             </div>
             <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["al_corriente"]) ?></strong>
             <span class="cc-kpi-detalle">Sin mensualidades por pagar</span>
-        </div>
+        </a>
 
-        <a class="cc-kpi cc-kpi--proximos" href="adeudos.php?situacion=por_vencer">
+        <a class="cc-kpi cc-kpi--proximos act-kpi <?= $situacionSeleccionada === "por_vencer" ? "act-kpi--activa" : "" ?>"
+           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada === "por_vencer" ? "" : "por_vencer")) ?>">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v3l2 1"/></svg></span>
                 <span class="cc-kpi-nombre">Por vencer</span>
             </div>
             <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["por_vencer"]) ?></strong>
-            <span class="cc-kpi-detalle">Vencen hoy o en los próximos días · Ver en Adeudos</span>
+            <span class="cc-kpi-detalle">Vencen hoy o en los próximos días</span>
         </a>
 
-        <a class="cc-kpi cc-kpi--suspendidos" href="adeudos.php">
+        <a class="cc-kpi cc-kpi--suspendidos act-kpi <?= $situacionSeleccionada === "con_adeudo" ? "act-kpi--activa" : "" ?>"
+           href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada === "con_adeudo" ? "" : "con_adeudo")) ?>">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
                 <span class="cc-kpi-nombre">Con adeudo</span>
             </div>
             <strong class="cc-kpi-numero"><?= number_format($conteoSituacion["con_adeudo"]) ?></strong>
-            <span class="cc-kpi-detalle">En gracia o fuera de plazo, aún con internet · Ver en Adeudos</span>
+            <span class="cc-kpi-detalle">En gracia o fuera de plazo, aún con internet</span>
         </a>
 
     </div>
@@ -388,8 +419,9 @@ $clasesSituacion = [
         </label>
 
         <input type="hidden" name="por_pagina" value="<?= $porPagina ?>">
+        <input type="hidden" name="situacion" value="<?= escaparActivo($situacionSeleccionada) ?>">
 
-        <?php if ($buscar !== "" || $paqueteSeleccionado !== ""): ?>
+        <?php if ($buscar !== "" || $paqueteSeleccionado !== "" || $situacionSeleccionada !== ""): ?>
             <div class="hist-activos">
                 <span class="hist-activos-texto">Mostrando resultados filtrados:</span>
                 <?php if ($buscar !== ""): ?>
@@ -397,6 +429,9 @@ $clasesSituacion = [
                 <?php endif; ?>
                 <?php if ($paqueteSeleccionado !== ""): ?>
                     <span class="hist-activos-etiqueta">Paquete: <?= escaparActivo($paqueteSeleccionado) ?></span>
+                <?php endif; ?>
+                <?php if ($situacionSeleccionada !== ""): ?>
+                    <span class="hist-activos-etiqueta">Situación: <?= escaparActivo(ACTIVOS_SITUACIONES[$situacionSeleccionada]) ?></span>
                 <?php endif; ?>
                 <a class="hist-limpiar" href="activos.php">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -534,7 +569,7 @@ $clasesSituacion = [
 
             <nav class="ca-paginacion" aria-label="Paginación">
                 <?php if ($pagina > 1): ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina - 1, $buscar, $paqueteSeleccionado, $porPagina)) ?>">‹</a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina - 1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>">‹</a>
                 <?php endif; ?>
 
                 <?php
@@ -543,29 +578,30 @@ $clasesSituacion = [
                 ?>
 
                 <?php if ($inicioPaginas > 1): ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina)) ?>">1</a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos(1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>">1</a>
                     <?php if ($inicioPaginas > 2): ?><span class="ca-puntos">…</span><?php endif; ?>
                 <?php endif; ?>
 
                 <?php for ($i = $inicioPaginas; $i <= $finPaginas; $i++): ?>
                     <a class="ca-pagina <?= $i === $pagina ? "activa" : "" ?>"
-                       href="<?= escaparActivo(urlClientesActivos($i, $buscar, $paqueteSeleccionado, $porPagina)) ?>"
+                       href="<?= escaparActivo(urlClientesActivos($i, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>"
                        <?= $i === $pagina ? 'aria-current="page"' : "" ?>><?= $i ?></a>
                 <?php endfor; ?>
 
                 <?php if ($finPaginas < $totalPaginas): ?>
                     <?php if ($finPaginas < $totalPaginas - 1): ?><span class="ca-puntos">…</span><?php endif; ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($totalPaginas, $buscar, $paqueteSeleccionado, $porPagina)) ?>"><?= $totalPaginas ?></a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($totalPaginas, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>"><?= $totalPaginas ?></a>
                 <?php endif; ?>
 
                 <?php if ($pagina < $totalPaginas): ?>
-                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina + 1, $buscar, $paqueteSeleccionado, $porPagina)) ?>">›</a>
+                    <a class="ca-pagina" href="<?= escaparActivo(urlClientesActivos($pagina + 1, $buscar, $paqueteSeleccionado, $porPagina, $situacionSeleccionada)) ?>">›</a>
                 <?php endif; ?>
             </nav>
 
             <form method="GET" action="activos.php" class="ca-paginas-form">
                 <input type="hidden" name="buscar" value="<?= escaparActivo($buscar) ?>">
                 <input type="hidden" name="paquete" value="<?= escaparActivo($paqueteSeleccionado) ?>">
+                <input type="hidden" name="situacion" value="<?= escaparActivo($situacionSeleccionada) ?>">
                 <label for="caPorPagina">Por página</label>
                 <select name="por_pagina" id="caPorPagina" onchange="this.form.submit()">
                     <?php foreach ([7, 10, 15, 25] as $cantidad): ?>
