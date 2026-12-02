@@ -22,7 +22,7 @@ const DETALLE_USUARIOS_AUTOMATICOS = [
 ];
 
 const DETALLE_ESTADOS = [
-    "COMPLETADA" => "Confirmada por Grezz",
+    "COMPLETADA" => "Confirmada por RADIUS",
     "SIMULADA" => "Simulación",
     "PENDIENTE" => "Pendiente",
     "RECHAZADA" => "Rechazada",
@@ -33,39 +33,39 @@ $automaticos = "'" . implode("','", array_keys(DETALLE_USUARIOS_AUTOMATICOS)) . 
 $vistas = [
     "suspendidos" => [
         "titulo" => "Suspendidos automáticamente",
-        "texto" => "Servicios que UBB Pagos suspendió de forma automática y Grezz confirmó, en los últimos 30 días.",
+        "texto" => "Servicios que UBB Pagos suspendió de forma automática y RADIUS confirmó, en los últimos 30 días.",
         "where" => "accion = 'SUSPENDER' AND estado = 'COMPLETADA' AND usuario_solicitante IN ($automaticos)
                     AND fecha_solicitud >= NOW() - INTERVAL 30 DAY",
     ],
     "reactivados" => [
         "titulo" => "Reactivados automáticamente",
-        "texto" => "Servicios que se reactivaron solos al registrarse su pago y Grezz confirmó, en los últimos 30 días.",
+        "texto" => "Servicios que se reactivaron solos al registrarse su pago y RADIUS confirmó, en los últimos 30 días.",
         "where" => "accion = 'REACTIVAR' AND estado = 'COMPLETADA' AND usuario_solicitante IN ($automaticos)
                     AND fecha_solicitud >= NOW() - INTERVAL 30 DAY",
     ],
     "pendientes" => [
         "titulo" => "Pendientes",
-        "texto" => "Solicitudes enviadas a Grezz que todavía no tienen respuesta. Se reintentan solas.",
+        "texto" => "Solicitudes enviadas a RADIUS que todavía no tienen respuesta. Se reintentan solas.",
         "where" => "estado = 'PENDIENTE'",
     ],
     "rechazadas" => [
         "titulo" => "Rechazadas",
-        "texto" => "Solicitudes que Grezz rechazó en los últimos 7 días. Requieren revisión.",
+        "texto" => "Solicitudes que RADIUS rechazó en los últimos 7 días. Requieren revisión.",
         "where" => "estado = 'RECHAZADA' AND fecha_solicitud >= NOW() - INTERVAL 7 DAY",
     ],
     "simuladas" => [
         "titulo" => "Simulaciones",
-        "texto" => "Solicitudes hechas en modo simulación en los últimos 30 días: no se envió nada a Grezz.",
+        "texto" => "Solicitudes hechas en modo simulación en los últimos 30 días: no se envió nada a RADIUS.",
         "where" => "estado = 'SIMULADA' AND fecha_solicitud >= NOW() - INTERVAL 30 DAY",
     ],
     "suspensiones_hoy" => [
         "titulo" => "Suspensiones solicitadas hoy",
-        "texto" => "Todas las suspensiones que se pidieron hoy, automáticas o manuales, con lo que respondió Grezz.",
+        "texto" => "Todas las suspensiones que se pidieron hoy, automáticas o manuales, con lo que respondió RADIUS.",
         "where" => "accion = 'SUSPENDER' AND DATE(fecha_solicitud) = CURDATE()",
     ],
     "reactivaciones_hoy" => [
         "titulo" => "Reactivaciones solicitadas hoy",
-        "texto" => "Todas las reactivaciones que se pidieron hoy, automáticas o manuales, con lo que respondió Grezz.",
+        "texto" => "Todas las reactivaciones que se pidieron hoy, automáticas o manuales, con lo que respondió RADIUS.",
         "where" => "accion = 'REACTIVAR' AND DATE(fecha_solicitud) = CURDATE()",
     ],
 ];
@@ -191,7 +191,7 @@ $serviciosDistintos = count(array_unique(array_map(fn($o) => (string)$o["id_serv
                             <th>Acción</th>
                             <th>Motivo</th>
                             <th>Estado</th>
-                            <th>Respuesta de Grezz</th>
+                            <th>Respuesta de RADIUS</th>
                         </tr>
                     </thead>
                     <tbody>

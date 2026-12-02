@@ -40,7 +40,7 @@ try {
         (int)($consultaGrezz["codigo_http"] ?? 0) !== 200 ||
         !is_array($consultaGrezz["respuesta"]["servicios"] ?? null)
     ) {
-        throw new RuntimeException("No fue posible obtener el listado de servicios de Grezz.");
+        throw new RuntimeException("No fue posible obtener el listado de servicios de RADIUS.");
     }
 
     $serviciosGrezz = $consultaGrezz["respuesta"]["servicios"];
@@ -148,7 +148,7 @@ try {
 
 } catch (Throwable $e) {
     error_log("Error en módulo Suspendidos / Grezz: " . $e->getMessage());
-    $errorCarga = "No fue posible verificar los servicios suspendidos con Grezz. Intenta nuevamente más tarde.";
+    $errorCarga = "No fue posible verificar los servicios suspendidos con RADIUS. Intenta nuevamente más tarde.";
 }
 
 /* SITUACIÓN DE PAGO DE CADA SERVICIO CORTADO (ubb_pagos, solo lectura) */

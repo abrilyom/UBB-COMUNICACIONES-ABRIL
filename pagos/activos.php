@@ -67,7 +67,7 @@ if (
 ) {
     error_log("Error al consultar servicios activos en Grezz: " . ($consultaGrezz["error"] ?? "Respuesta inválida."));
     http_response_code(503);
-    exit("No fue posible verificar los servicios con Grezz. Intenta nuevamente más tarde.");
+    exit("No fue posible verificar los servicios con RADIUS. Intenta nuevamente más tarde.");
 }
 
 $serviciosGrezz = $consultaGrezz["respuesta"]["servicios"];

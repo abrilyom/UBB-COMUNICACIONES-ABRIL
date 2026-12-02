@@ -478,7 +478,7 @@ function reactivacionesFallidasTablero(
                 'id_servicio' => $id,
                 'id_cliente' => (int)$f['id_cliente'],
                 'tipo' => $grezz[$id]['tipo'] ?? ($f['tipo_servicio'] ? strtoupper((string)$f['tipo_servicio']) : null),
-                'motivo' => ($rechazada ? 'Grezz rechazó la reactivación' : 'Grezz no confirmó la reactivación')
+                'motivo' => ($rechazada ? 'RADIUS rechazó la reactivación' : 'RADIUS no confirmó la reactivación')
                     . ($respuesta !== '' ? ": $respuesta" : ''),
                 'etiqueta' => $rechazada ? 'Reactivación rechazada' : 'Sin confirmar',
                 'fecha' => (string)$f['fecha_solicitud'],

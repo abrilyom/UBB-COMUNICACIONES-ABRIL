@@ -35,7 +35,7 @@ const UBB_ESTADOS_PROPUESTA = [
     'POR_APROBAR' => 'Por aprobar',
     'APROBADO' => 'Aprobado, se envía en la siguiente ejecución',
     'DESCARTADO' => 'Descartado',
-    'ENVIADO' => 'Enviado a Grezz',
+    'ENVIADO' => 'Enviado a RADIUS',
     'YA_NO_APLICA' => 'Ya no aplica (pagó o cambió algo)',
     'VENCIDO' => 'No se decidió ese día',
 ];

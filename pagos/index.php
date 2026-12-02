@@ -85,7 +85,7 @@ try {
         !isset($consultaGrezz["respuesta"]["servicios"]) ||
         !is_array($consultaGrezz["respuesta"]["servicios"])
     ) {
-        throw new RuntimeException("Respuesta de Grezz no disponible o inválida.");
+        throw new RuntimeException("Respuesta de RADIUS no disponible o inválida.");
     }
 
     foreach ($consultaGrezz["respuesta"]["servicios"] as $servicioGrezz) {

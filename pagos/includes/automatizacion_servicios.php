@@ -523,7 +523,7 @@ function solicitarCambioServicio(
             'accion' => $accion,
             'registrada' => true,
             'estado' => 'PENDIENTE',
-            'mensaje' => 'Registrada, pero no se pudo enviar a Grezz: ' . $e->getMessage(),
+            'mensaje' => 'Registrada, pero no se pudo enviar a RADIUS: ' . $e->getMessage(),
             'id_solicitud' => $solicitud['id_solicitud'],
         ];
     }

@@ -385,7 +385,7 @@ $volver = $servicio ? "ver_cliente.php?id=" . (int)$servicio["id_cliente"] : "cl
         <!-- Red -->
         <section class="exp-seccion">
             <h3>Datos de red</h3>
-            <div class="exp-nota">IP, MAC y usuario PPPoE registrados en la plataforma. Con esto se confirma que el equipo que reporta Grezz es el de este servicio antes de cortar.</div>
+            <div class="exp-nota">IP, MAC y usuario PPPoE registrados en la plataforma. Con esto se confirma que el equipo que reporta RADIUS es el de este servicio antes de cortar.</div>
             <?php if ($red === null): ?>
                 <div class="exp-vacio">No se pudieron leer los datos de red de la plataforma.</div>
             <?php elseif (!$red): ?>
@@ -502,7 +502,7 @@ $volver = $servicio ? "ver_cliente.php?id=" . (int)$servicio["id_cliente"] : "cl
         <section class="exp-seccion">
             <h3>Cortes y reactivaciones</h3>
             <div class="exp-nota">
-                Lo que UBB Pagos le pidió a Grezz para este servicio, quién lo pidió y qué respondió Grezz.
+                Lo que UBB Pagos le pidió a RADIUS para este servicio, quién lo pidió y qué respondió RADIUS.
                 Lo más reciente va primero. Ver todas en <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
             </div>
             <?php foreach ($cortes["avisos"] as $aviso): ?>

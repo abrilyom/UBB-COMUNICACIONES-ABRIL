@@ -618,8 +618,8 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Cortes y reactivaciones</h3>
             <div class="exp-nota">
-                Lo que UBB Pagos le pidió a Grezz para este cliente (suspender o reactivar), quién lo pidió
-                (automático o una persona) y qué respondió Grezz; también los cortes que se propusieron
+                Lo que UBB Pagos le pidió a RADIUS para este cliente (suspender o reactivar), quién lo pidió
+                (automático o una persona) y qué respondió RADIUS; también los cortes que se propusieron
                 para aprobación y no se enviaron. Lo más reciente va primero.
                 Para aprobar o descartar un corte entra a <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
             </div>

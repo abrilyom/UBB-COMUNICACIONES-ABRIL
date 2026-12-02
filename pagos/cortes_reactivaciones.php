@@ -23,7 +23,7 @@ const CORTES_USUARIOS_AUTOMATICOS = [
 ];
 
 const CORTES_ESTADOS = [
-    "COMPLETADA" => "Confirmada por Grezz",
+    "COMPLETADA" => "Confirmada por RADIUS",
     "SIMULADA" => "Simulación",
     "PENDIENTE" => "Pendiente",
     "RECHAZADA" => "Rechazada",
@@ -95,7 +95,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 if (isset($_GET["hecho"])) {
     $n = (int)($_GET["n"] ?? 0);
     $mensajeAccion = match ($_GET["hecho"]) {
-        "aprobar" => "$n corte(s) aprobado(s). Se envían a Grezz en la madrugada (2:00).",
+        "aprobar" => "$n corte(s) aprobado(s). Se envían a RADIUS en la madrugada (2:00).",
         "descartar" => "$n corte(s) descartado(s) por hoy.",
         "regresar" => "$n corte(s) regresado(s) a por aprobar.",
         default => null,
@@ -241,9 +241,9 @@ try {
         } elseif (!servicioEnPiloto($id)) {
             $nota = "Fuera del grupo piloto: corte manual";
         } elseif ($estadoGrezz === "") {
-            $nota = $errorGrezz ? "Sin dato de Grezz" : "Grezz no lo reporta: corte manual";
+            $nota = $errorGrezz ? "Sin dato de RADIUS" : "RADIUS no lo reporta: corte manual";
         } elseif ($estadoGrezz !== "ACTIVO") {
-            $nota = "Grezz: $estadoGrezz (revisión manual)";
+            $nota = "RADIUS: $estadoGrezz (revisión manual)";
         } elseif (!tipoGestionableAutomaticamente($tipo)) {
             $nota = ($tipo ?? "Sin tipo") . ": corte manual";
         } else {
@@ -317,7 +317,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             </span>
             <div>
                 <h1>Cortes y reactivaciones</h1>
-                <p>Lo que UBB Pagos le pide a Grezz y lo que Grezz respondió.</p>
+                <p>Lo que UBB Pagos le pide a RADIUS y lo que RADIUS respondió.</p>
             </div>
         </div>
     </header>
@@ -331,7 +331,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <?php if ($modoSimulacion): ?>
             <div class="cc-panel cr-aviso">
                 El panel trabaja en <strong>simulación</strong>. Los procesos automáticos (cron) indican su propio
-                modo: las operaciones reales aparecen como <strong>Confirmada por Grezz</strong>.
+                modo: las operaciones reales aparecen como <strong>Confirmada por RADIUS</strong>.
             </div>
         <?php endif; ?>
 
@@ -339,19 +339,19 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             <a class="cc-kpi cc-kpi--suspendidos cr-kpi" href="cortes_detalle.php?ver=suspendidos">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Suspendidos automáticamente</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["suspendidos"]) ?></strong>
-                <span class="cc-kpi-detalle">Confirmados por Grezz, últimos 30 días</span>
+                <span class="cc-kpi-detalle">Confirmados por RADIUS, últimos 30 días</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
             <a class="cc-kpi cc-kpi--activos cr-kpi" href="cortes_detalle.php?ver=reactivados">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Reactivados automáticamente</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["reactivados"]) ?></strong>
-                <span class="cc-kpi-detalle">Confirmados por Grezz, últimos 30 días</span>
+                <span class="cc-kpi-detalle">Confirmados por RADIUS, últimos 30 días</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
             <a class="cc-kpi cc-kpi--proximos cr-kpi" href="cortes_detalle.php?ver=pendientes">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Pendientes</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["pendientes"]) ?></strong>
-                <span class="cc-kpi-detalle">Sin respuesta de Grezz; se reintentan solas</span>
+                <span class="cc-kpi-detalle">Sin respuesta de RADIUS; se reintentan solas</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
             <a class="cc-kpi cc-kpi--pagos cr-kpi" href="cortes_detalle.php?ver=rechazadas">
@@ -373,7 +373,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <?php if (!$mostrarAprobacion): ?>
         <div class="cc-panel cr-aviso">
             <strong>Cortes automáticos.</strong> Nadie tiene que aprobarlos: cada madrugada (2:00), de lunes a viernes
-            sin festivos, Pagos corta solo a los servicios que pasan todas las revisiones (Grezz lo reporta activo,
+            sin festivos, Pagos corta solo a los servicios que pasan todas las revisiones (RADIUS lo reporta activo,
             su equipo coincide, su factura dice que falta pagar y está en el grupo piloto), máximo
             <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por madrugada. Abajo están los que vienen. Los que no se pueden cortar solos están en
             <a href="revision_grezz.php">Revisión manual</a>.
@@ -382,9 +382,9 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <section class="cc-panel hist-tabla" id="por-aprobar">
             <h2 class="cr-titulo">Cortes por aprobar<?= $porAprobar ? " ($porAprobar)" : "" ?></h2>
             <p class="cr-ayuda">
-                Ningún corte se envía sin aprobación. Cada uno ya pasó todas las revisiones: Grezz lo reporta activo,
+                Ningún corte se envía sin aprobación. Cada uno ya pasó todas las revisiones: RADIUS lo reporta activo,
                 su IP/MAC coincide y su factura (UISP o plataforma) también dice que falta pagar. Revisa el detalle;
-                lo aprobado se envía a Grezz en la madrugada (2:00) y se vuelve a revisar
+                lo aprobado se envía a RADIUS en la madrugada (2:00) y se vuelve a revisar
                 antes de enviarlo. Lo que no se decida antes de esa madrugada no se envía.
                 <?php if (!$puedeDecidir): ?><strong>Para aprobar o descartar entra a Pagos desde la plataforma.</strong><?php endif; ?>
             </p>
@@ -490,7 +490,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                 madrugada (2:00) de lunes a viernes, sin festivos; antes confirma el adeudo con su factura, que su
                 equipo coincida y que no haya un abono sin conciliar con su referencia.
                 Los que Pagos no puede cortar solo están en <a href="revision_grezz.php">Revisión manual</a>.
-                <?php if ($errorGrezz): ?><strong>Grezz no respondió: no se pudo saber quién ya está cortado.</strong><?php endif; ?>
+                <?php if ($errorGrezz): ?><strong>RADIUS no respondió: no se pudo saber quién ya está cortado.</strong><?php endif; ?>
             </p>
             <div class="hist-tabla-scroll">
                 <table>
@@ -584,7 +584,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                             <th>Acción</th>
                             <th>Motivo</th>
                             <th>Estado</th>
-                            <th>Respuesta de Grezz</th>
+                            <th>Respuesta de RADIUS</th>
                         </tr>
                     </thead>
                     <tbody>

@@ -22,10 +22,10 @@ const HCORTES_ORIGENES = [
 ];
 
 const HCORTES_ESTADOS_GREZZ = [
-    'COMPLETADA' => ['Confirmada por Grezz', 'pagado'],
+    'COMPLETADA' => ['Confirmada por RADIUS', 'pagado'],
     'SIMULADA'   => ['Simulación (no se envió)', 'neutral'],
-    'PENDIENTE'  => ['Esperando a Grezz', 'pendiente'],
-    'RECHAZADA'  => ['Rechazada por Grezz', 'cancelado'],
+    'PENDIENTE'  => ['Esperando a RADIUS', 'pendiente'],
+    'RECHAZADA'  => ['Rechazada por RADIUS', 'cancelado'],
 ];
 
 const HCORTES_ESTADOS_PROPUESTA = [
@@ -75,7 +75,7 @@ function historialCortesCliente(mysqli $conexion, int $idCliente, int $limite = 
                 $f['referencia_pago'] ? 'Pago ' . $f['referencia_pago'] : '',
                 (string)($f['mensaje_respuesta'] ?? ''),
                 $resultadoGrezz !== '' && stripos((string)$f['mensaje_respuesta'], $resultadoGrezz) === false
-                    ? 'Grezz: ' . $resultadoGrezz : '',
+                    ? 'RADIUS: ' . $resultadoGrezz : '',
             ]);
 
             $eventos[] = [
@@ -95,7 +95,7 @@ function historialCortesCliente(mysqli $conexion, int $idCliente, int $limite = 
         }
     } catch (Throwable $e) {
         error_log("Historial de cortes, cliente {$idCliente}: " . $e->getMessage());
-        $avisos[] = 'No se pudieron leer las solicitudes a Grezz.';
+        $avisos[] = 'No se pudieron leer las solicitudes a RADIUS.';
     }
 
     // 2. Cortes propuestos que no se enviaron.
