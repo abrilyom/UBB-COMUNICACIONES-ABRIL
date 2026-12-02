@@ -6,7 +6,8 @@ date_default_timezone_set("America/Mexico_City");
 /*
  * ADEUDOS
  * Todos los servicios con mensualidades sin pagar, en una sola lista para
- * cobranza. Reemplaza a proximos.php y vencidos.php (que ahora redirigen aquí).
+ * cobranza. Reemplaza a vencidos.php (que ahora redirige aquí); Próximos a vencer
+ * tiene su propia página (proximos.php).
  *
  * Fuentes (solo lectura):
  *   - ubb_pagos: mensualidades (obligaciones_pago) y pagos aplicados. Misma

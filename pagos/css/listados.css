@@ -825,3 +825,8 @@
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+
+/* Un aviso de filtros oculto con "hidden" no debe verse */
+.hist-activos[hidden] {
+    display: none !important;
+}

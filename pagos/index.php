@@ -564,7 +564,7 @@ function e_tablero($valor): string
                 <span class="cc-kpi-fuente cc-tendencia <?= e_tablero($clase_tendencia_pagos) ?>"><?= e_tablero($texto_tendencia_pagos) ?></span>
             </a>
 
-            <a class="cc-kpi cc-kpi--proximos" href="adeudos.php?situacion=por_vencer">
+            <a class="cc-kpi cc-kpi--proximos" href="proximos.php">
                 <div class="cc-kpi-cabeza">
                     <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M12 13v3l2 1"/></svg></span>
                     <span class="cc-kpi-nombre">Próximas a vencer</span>
