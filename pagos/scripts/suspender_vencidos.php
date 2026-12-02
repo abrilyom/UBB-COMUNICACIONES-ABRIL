@@ -41,6 +41,8 @@ declare(strict_types=1);
  *   php suspender_vencidos.php               (simulación, no guarda nada)
  *   UBB_AUTOMATIZACION_DESDE=2026-12-01 php suspender_vencidos.php --confirmar --enviar  (2:00: corta)
  *   Con aprobación: UBB_CORTES_CON_APROBACION=1 ... --confirmar (día: propone)
+ *   --servicio=N: solo ese servicio (prueba de día; con --enviar corta aunque
+ *   no sea de madrugada, pero sigue sin cortar en fin de semana ni festivo).
  *
  * Recomendado: ejecutar primero conciliar_automatico.php --confirmar
  * para que los pagos del día ya estén aplicados.
@@ -53,8 +55,18 @@ require_once __DIR__ . '/../includes/notificaciones_cola.php';
 require_once __DIR__ . '/../includes/cortes_aprobacion.php';
 
 $opciones = array_slice($argv, 1);
+// --servicio=N: solo ese servicio (pruebas de día, p. ej. el 1339 de Grezz).
+$soloServicio = 0;
 
 foreach ($opciones as $opcion) {
+    if (str_starts_with($opcion, '--servicio=')) {
+        $soloServicio = (int)filter_var(substr($opcion, 11), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($soloServicio === 0) {
+            fwrite(STDERR, "--servicio necesita un número de servicio.\n");
+            exit(1);
+        }
+        continue;
+    }
     if (!in_array($opcion, ['--confirmar', '--forzar', '--enviar'], true)) {
         fwrite(STDERR, "Opción desconocida: $opcion\n");
         exit(1);
@@ -167,6 +179,13 @@ try {
     echo "Mensualidades consideradas desde: "
         . ($automatizacionDesde ?? 'TODAS (sin UBB_AUTOMATIZACION_DESDE)') . "\n\n";
 
+    if ($soloServicio > 0) {
+        if ($confirmar && $conAprobacion) {
+            throw new RuntimeException('--servicio no se puede usar con cortes con aprobación. No se envió nada.');
+        }
+        echo "SOLO EL SERVICIO $soloServicio (--servicio): los demás no se tocan.\n\n";
+    }
+
     // Mensualidad vencida más antigua con saldo, por servicio.
     $stmt = $conexion->prepare("
         SELECT o.id_servicio,
@@ -191,10 +210,11 @@ try {
           AND o.fecha_vencimiento < ?
           AND o.fecha_vencimiento >= ?
           AND o.monto > COALESCE(a.total_pagado, 0)
+          AND (? = 0 OR o.id_servicio = ?)
         GROUP BY o.id_servicio, o.id_cliente
         ORDER BY vencimiento_mas_antiguo ASC
     ");
-    $stmt->bind_param('ss', $limite, $desdeSql);
+    $stmt->bind_param('ssii', $limite, $desdeSql, $soloServicio, $soloServicio);
     $stmt->execute();
     $candidatos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();

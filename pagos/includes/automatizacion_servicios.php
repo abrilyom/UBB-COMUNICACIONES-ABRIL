@@ -40,6 +40,7 @@ const UBB_SERVICIOS_PILOTO = [
     // Revisados por Grezz el 01/12/2026: activos, un solo equipo con MAC y conectados.
     15, 37, 47, 99, 137, // DHCP
     6, 7, 9, 10, 11,     // PPPoE
+    1339,                // Módem de prueba de Grezz (PRUEBA-PPPOE), no es cliente.
 ];
 
 function servicioEnPiloto(int $idServicio): bool

@@ -36,6 +36,7 @@ declare(strict_types=1);
  * Uso:
  *   php reactivar_pagados.php               (simulación, no envía nada)
  *   php reactivar_pagados.php --confirmar   (envía las reactivaciones)
+ *   --servicio=N                            (solo ese servicio)
  *
  * Como todo lo de Grezz, es simulación salvo con UBB_GREZZ_REAL=1.
  */
@@ -49,8 +50,18 @@ const RP_USUARIO = 'REACTIVACION_AUTOMATICA';
 const RP_HORAS_REINTENTO = 24;
 
 $opciones = array_slice($argv, 1);
+// --servicio=N: solo ese servicio (pruebas, p. ej. el 1339 de Grezz).
+$soloServicio = 0;
 
 foreach ($opciones as $opcion) {
+    if (str_starts_with($opcion, '--servicio=')) {
+        $soloServicio = (int)filter_var(substr($opcion, 11), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($soloServicio === 0) {
+            fwrite(STDERR, "--servicio necesita un número de servicio.\n");
+            exit(1);
+        }
+        continue;
+    }
     if ($opcion !== '--confirmar') {
         fwrite(STDERR, "Opción desconocida: $opcion\n");
         exit(1);
@@ -83,6 +94,9 @@ try {
         ? "MODO: CONFIRMAR (se enviarán solicitudes a Grezz)\n"
         : "MODO: SIMULACIÓN (no se enviará nada)\n";
     echo 'Grezz: ' . (GREZZ_SIMULAR ? 'simulación' : 'REAL') . "\n\n";
+    if ($soloServicio > 0) {
+        echo "SOLO EL SERVICIO $soloServicio (--servicio): los demás no se tocan.\n\n";
+    }
 
     $serviciosGrezz = serviciosGrezz();
 
@@ -98,6 +112,10 @@ try {
 
     foreach ($serviciosGrezz as $s) {
         $id = filter_var($s['id_servicio'] ?? null, FILTER_VALIDATE_INT);
+
+        if ($soloServicio > 0 && (int)$id !== $soloServicio) {
+            continue;
+        }
 
         if ($id && strtoupper((string)($s['estado_actual'] ?? '')) === 'SUSPENDIDO') {
             $suspendidos[(int)$id] = $s;
