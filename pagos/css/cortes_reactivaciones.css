@@ -102,3 +102,17 @@
 
 .cr-mensaje--ok    { color: #1f6b3a; background: #e3f5e9; }
 .cr-mensaje--error { color: #a32929; background: #fde8e8; }
+
+/* Tarjetas que filtran la tabla de operaciones */
+a.cr-kpi { text-decoration: none; color: inherit; cursor: pointer; }
+.cr-kpi-ver { display: block; margin-top: 6px; font-size: .82rem; font-weight: 600; color: #7b3fa0; }
+.cr-kpi--activa { outline: 3px solid #7b3fa0; outline-offset: -3px; }
+.cr-filtro-tarjeta {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 12px 18px; margin-bottom: 12px; background: #f4ecf9; color: #4a2463;
+}
+.cr-filtro-tarjeta[hidden] { display: none; }
+.cr-filtro-tarjeta button {
+    border: 1px solid #7b3fa0; background: #fff; color: #7b3fa0; border-radius: 8px;
+    padding: 6px 12px; font: inherit; cursor: pointer;
+}

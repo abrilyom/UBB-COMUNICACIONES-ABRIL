@@ -155,6 +155,25 @@ try {
         $json = json_decode((string)($op["respuesta_json"] ?? ""), true);
         $op["resultado_grezz"] = is_array($json) ? (string)($json["resultado"] ?? "") : "";
 
+        // Tarjetas y enlaces (?ver=...) en los que aparece esta operación.
+        $grupos = [];
+        if ($op["estado"] === "PENDIENTE") {
+            $grupos[] = "pendientes";
+        }
+        if ($op["estado"] === "RECHAZADA" && $op["fecha_solicitud"] >= $hace7) {
+            $grupos[] = "rechazadas";
+        }
+        if ($op["estado"] === "SIMULADA" && $op["fecha_solicitud"] >= $hace30) {
+            $grupos[] = "simuladas";
+        }
+        if ($automatica && $op["estado"] === "COMPLETADA" && $op["fecha_solicitud"] >= $hace30) {
+            $grupos[] = $op["accion"] === "SUSPENDER" ? "suspendidos" : "reactivados";
+        }
+        if (substr((string)$op["fecha_solicitud"], 0, 10) === date("Y-m-d")) {
+            $grupos[] = $op["accion"] === "SUSPENDER" ? "suspensiones_hoy" : "reactivaciones_hoy";
+        }
+        $op["grupos"] = implode(" ", $grupos);
+
         if ($op["estado"] === "PENDIENTE") {
             $kpis["pendientes"]++;
         }
@@ -336,26 +355,30 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <?php endif; ?>
 
         <div class="cc-kpis hist-kpis adeudos-kpis">
-            <div class="cc-kpi cc-kpi--suspendidos">
+            <a class="cc-kpi cc-kpi--suspendidos cr-kpi" href="?ver=suspendidos#operaciones" data-ver="suspendidos">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Suspendidos automáticamente</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["suspendidos"]) ?></strong>
                 <span class="cc-kpi-detalle">Confirmados por Grezz, últimos 30 días</span>
-            </div>
-            <div class="cc-kpi cc-kpi--activos">
+                <span class="cr-kpi-ver">Ver clientes →</span>
+            </a>
+            <a class="cc-kpi cc-kpi--activos cr-kpi" href="?ver=reactivados#operaciones" data-ver="reactivados">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Reactivados automáticamente</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["reactivados"]) ?></strong>
                 <span class="cc-kpi-detalle">Confirmados por Grezz, últimos 30 días</span>
-            </div>
-            <div class="cc-kpi cc-kpi--proximos">
+                <span class="cr-kpi-ver">Ver clientes →</span>
+            </a>
+            <a class="cc-kpi cc-kpi--proximos cr-kpi" href="?ver=pendientes#operaciones" data-ver="pendientes">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Pendientes</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["pendientes"]) ?></strong>
                 <span class="cc-kpi-detalle">Sin respuesta de Grezz; se reintentan solas</span>
-            </div>
-            <div class="cc-kpi cc-kpi--pagos">
+                <span class="cr-kpi-ver">Ver clientes →</span>
+            </a>
+            <a class="cc-kpi cc-kpi--pagos cr-kpi" href="?ver=rechazadas#operaciones" data-ver="rechazadas">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Rechazadas</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["fallidas"]) ?></strong>
                 <span class="cc-kpi-detalle">Últimos 7 días; requieren revisión</span>
-            </div>
+                <span class="cr-kpi-ver">Ver clientes →</span>
+            </a>
         </div>
 
         <!-- ================= CORTES POR APROBAR ================= -->
@@ -531,7 +554,11 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         </section>
 
         <!-- ================= OPERACIONES ================= -->
-        <div class="cc-panel hist-filtros">
+        <div class="cc-panel cr-filtro-tarjeta" id="crFiltroTarjeta" hidden>
+            <span>Mostrando solo: <strong id="crFiltroTexto"></strong></span>
+            <button type="button" id="crQuitarTarjeta">Ver todas las operaciones</button>
+        </div>
+        <div class="cc-panel hist-filtros" id="operaciones">
             <div class="hist-buscador adeudos-buscador">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input type="search" id="crBuscar" placeholder="Buscar cliente, servicio, motivo o respuesta..."
@@ -595,13 +622,14 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                             data-busqueda="<?= escCortes($busqueda) ?>"
                             data-accion="<?= escCortes($op["accion"]) ?>"
                             data-estado="<?= escCortes($op["estado"]) ?>"
-                            data-origen="<?= $op["automatica"] ? "auto" : "manual" ?>">
+                            data-origen="<?= $op["automatica"] ? "auto" : "manual" ?>"
+                            data-grupos="<?= escCortes($op["grupos"]) ?>">
                             <td class="hist-cliente">
                                 <strong><?= escCortes($fechaTexto($op["fecha_solicitud"])) ?></strong>
                                 <span>Respuesta: <?= escCortes($fechaTexto($op["fecha_respuesta"])) ?></span>
                             </td>
                             <td class="hist-cliente mens-col-cliente">
-                                <strong><?= escCortes($cliente) ?></strong>
+                                <strong><?php if ((int)$op["id_cliente"] > 0): ?><a href="ver_cliente.php?id=<?= (int)$op["id_cliente"] ?>"><?= escCortes($cliente) ?></a><?php else: ?><?= escCortes($cliente) ?><?php endif; ?></strong>
                                 <span>Servicio #<?= escCortes($op["id_servicio"]) ?><?= $op["tipo_servicio"] ? " · " . escCortes(strtoupper($op["tipo_servicio"])) : "" ?></span>
                             </td>
                             <td class="hist-cliente">
@@ -651,12 +679,38 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
     const contador = document.getElementById("crVisibles");
     const filas = [...tabla.querySelectorAll("tbody tr[data-registro]")];
 
+    const TARJETAS = {
+        suspendidos: "Suspendidos automáticamente (confirmados por Grezz, últimos 30 días)",
+        reactivados: "Reactivados automáticamente (confirmados por Grezz, últimos 30 días)",
+        pendientes: "Pendientes (sin respuesta de Grezz)",
+        rechazadas: "Rechazadas (últimos 7 días)",
+        simuladas: "Simulaciones (últimos 30 días)",
+        suspensiones_hoy: "Suspensiones solicitadas hoy",
+        reactivaciones_hoy: "Reactivaciones solicitadas hoy",
+    };
+    const avisoTarjeta = document.getElementById("crFiltroTarjeta");
+    const textoTarjeta = document.getElementById("crFiltroTexto");
+    let tarjeta = "";
+
+    function elegirTarjeta(clave, desplazar) {
+        tarjeta = TARJETAS[clave] ? clave : "";
+        avisoTarjeta.hidden = !tarjeta;
+        textoTarjeta.textContent = tarjeta ? TARJETAS[tarjeta] : "";
+        document.querySelectorAll(".cr-kpi").forEach(k => k.classList.toggle("cr-kpi--activa", k.dataset.ver === tarjeta));
+        const url = new URL(location.href);
+        if (tarjeta) url.searchParams.set("ver", tarjeta); else url.searchParams.delete("ver");
+        history.replaceState(null, "", url.pathname + url.search + (tarjeta ? "#operaciones" : ""));
+        filtrar();
+        if (tarjeta && desplazar) avisoTarjeta.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
     function filtrar() {
         const texto = (buscar.value || "").toLocaleLowerCase("es").trim();
         let visibles = 0;
 
         filas.forEach(fila => {
             const mostrar = (fila.dataset.busqueda || "").toLocaleLowerCase("es").includes(texto)
+                && (!tarjeta || (fila.dataset.grupos || "").split(" ").includes(tarjeta))
                 && (!accion.value || fila.dataset.accion === accion.value)
                 && (!estado.value || fila.dataset.estado === estado.value)
                 && (!origen.value || fila.dataset.origen === origen.value);
@@ -670,6 +724,15 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
 
     buscar.addEventListener("input", filtrar);
     [accion, estado, origen].forEach(campo => campo.addEventListener("change", filtrar));
+
+    document.querySelectorAll(".cr-kpi").forEach(k => k.addEventListener("click", ev => {
+        ev.preventDefault();
+        elegirTarjeta(tarjeta === k.dataset.ver ? "" : k.dataset.ver, true);
+    }));
+    document.getElementById("crQuitarTarjeta").addEventListener("click", () => elegirTarjeta("", false));
+
+    const inicial = new URLSearchParams(location.search).get("ver");
+    if (inicial) elegirTarjeta(inicial, true);
 })();
 </script>
 
