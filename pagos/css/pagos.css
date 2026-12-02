@@ -10756,8 +10756,8 @@ header.ubb-encabezado-ref {
     header.ubb-encabezado-ref {
         background: linear-gradient(
             90deg,
-            transparent 0,
-            transparent 258px,
+            #ab69b8 0,
+            #ab69b8 258px,
             #ffffff 258px,
             #ffffff 100%
         ) !important;
@@ -10802,6 +10802,12 @@ header.ubb-encabezado-ref {
         top: 0 !important;
         height: 100vh !important;
         padding-top: 110px !important;
+        /* Con muchas opciones el panel se desliza por su cuenta */
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(255, 255, 255, .35) transparent;
     }
 }
 
@@ -10820,4 +10826,26 @@ header.ubb-encabezado-ref .ubb-usuario-rol {
 }
 header.ubb-encabezado-ref a.ubb-salir-visual {
     text-decoration: none;
+}
+
+
+/* UBB: barra de desplazamiento discreta del panel lateral */
+.menu-lateral-ubb::-webkit-scrollbar {
+    width: 6px;
+}
+
+.menu-lateral-ubb::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .35);
+}
+
+.menu-lateral-ubb::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* En pantallas chicas el panel va arriba y se desliza de lado */
+@media (max-width: 900px) {
+    .menu-lateral-ubb nav {
+        overflow-x: auto !important;
+    }
 }
