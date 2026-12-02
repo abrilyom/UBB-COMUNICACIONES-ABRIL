@@ -254,6 +254,16 @@ try {
         : "No fue posible cargar toda la información del expediente.";
 }
 
+// 7. CORTES Y REACTIVACIONES (aparte: si falla, el resto del expediente se ve igual)
+$historialCortes = ["eventos" => [], "avisos" => []];
+$proximosCortes = [];
+if ($cliente) {
+    require_once __DIR__ . "/includes/conciliacion.php";
+    require_once __DIR__ . "/includes/historial_cortes.php";
+    $historialCortes = historialCortesCliente($conexion, (int)$id_cliente);
+    $proximosCortes = proximosCortesCliente($obligaciones ?? [], (int)UBB_DIAS_GRACIA);
+}
+
 $nombreCompleto = $cliente
     ? trim(
         $cliente["nombre"] . " " .
@@ -455,6 +465,10 @@ function exp_estado_clase(string $estado): string {
         .exp-badge.pendiente { background:var(--cc-atencion-fondo); color:var(--cc-atencion); }
         .exp-badge.suspendido,.exp-badge.baja,.exp-badge.cancelado { background:var(--cc-error-fondo); color:var(--cc-error); }
         .exp-badge.inactivo,.exp-badge.neutral { background:#eeeef2; color:#666; }
+        .exp-cortes-proximos { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 12px; }
+        .exp-corte-proximo { padding:10px 14px; border-radius:10px; background:var(--cc-atencion-fondo); color:var(--cc-atencion); }
+        .exp-corte-proximo.ya-toca { background:var(--cc-error-fondo); color:var(--cc-error); }
+        .exp-corte-proximo small { display:block; color:#666; margin-top:2px; }
 
         /* Origen del pago en el historial */
         .exp-origen { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.3px; }
@@ -695,6 +709,74 @@ function exp_estado_clase(string $estado): string {
                                         <span class="exp-badge pagado">Al corriente</span>
                                     <?php endif; ?>
                                 </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
+        </section>
+
+        <section class="exp-seccion">
+            <h3>Cortes y reactivaciones</h3>
+            <div class="exp-nota">
+                Lo que UBB Pagos le pidió a Grezz para este cliente (suspender o reactivar), quién lo pidió
+                (automático o una persona) y qué respondió Grezz; también los cortes que se propusieron
+                para aprobación y no se enviaron. Lo más reciente va primero.
+                Para aprobar o descartar un corte entra a <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
+            </div>
+
+            <?php if ($proximosCortes): ?>
+                <div class="exp-cortes-proximos">
+                    <?php foreach ($proximosCortes as $idServ => $pc): ?>
+                        <div class="exp-corte-proximo <?= $pc["ya_toca"] ? "ya-toca" : "" ?>">
+                            <strong>Servicio #<?= (int)$idServ ?></strong>
+                            <?php if ($pc["ya_toca"]): ?>
+                                ya se puede cortar desde el <?= exp_h($pc["corte"]) ?>
+                            <?php else: ?>
+                                se podrá cortar el <?= exp_h($pc["corte"]) ?> si no paga
+                            <?php endif; ?>
+                            <small>Mensualidad vencida desde <?= exp_h($pc["vencimiento"]) ?> + <?= (int)UBB_DIAS_GRACIA ?> días de gracia. Antes de cortar se pide aprobación.</small>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+
+            <?php foreach ($historialCortes["avisos"] as $aviso): ?>
+                <div class="exp-vacio"><?= exp_h($aviso) ?></div>
+            <?php endforeach; ?>
+
+            <?php if (!$historialCortes["eventos"]): ?>
+                <div class="exp-vacio">A este cliente no se le ha suspendido ni reactivado ningún servicio desde UBB Pagos.</div>
+            <?php else: ?>
+                <div class="exp-tabla-scroll">
+                    <table class="exp-tabla">
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Servicio</th>
+                                <th>Qué pasó</th>
+                                <th>Quién</th>
+                                <th>Resultado</th>
+                                <th>Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($historialCortes["eventos"] as $ev): ?>
+                            <tr>
+                                <td><?= exp_h($ev["fecha"]) ?></td>
+                                <td><strong>#<?= (int)$ev["id_servicio"] ?></strong></td>
+                                <td>
+                                    <span class="exp-badge <?= exp_h($ev["accion_clase"]) ?>"><?= exp_h($ev["accion"]) ?></span>
+                                </td>
+                                <td>
+                                    <?= exp_h($ev["origen"]) ?>
+                                </td>
+                                <td>
+                                    <span class="exp-badge <?= exp_h($ev["estado_clase"]) ?>"><?= exp_h($ev["estado"]) ?></span>
+                                    <?php if ($ev["respuesta"] !== ""): ?><small><?= exp_h($ev["respuesta"]) ?></small><?php endif; ?>
+                                </td>
+                                <td><small><?= exp_h($ev["detalle"] ?: "—") ?></small></td>
                             </tr>
                         <?php endforeach; ?>
                         </tbody>
