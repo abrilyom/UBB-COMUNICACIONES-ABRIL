@@ -4,6 +4,7 @@ require_once __DIR__ . "/includes/sesion.php";
 
 require_once __DIR__ . "/conexion.php";
 require_once __DIR__ . "/includes/cancelar_pago.php";
+require_once __DIR__ . "/includes/volver.php";
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -323,6 +324,9 @@ foreach ($servicios as $servicio) {
    sola lista por fecha. Un registro de UISP que ya se aplicó en UBB
    (id_pago_ubb, o referencia "UISP-<id>" en el pago) no se repite.
 ========================================================= */
+// Botón "Regresar": vuelve a la página de donde se llegó (Mensualidades, Adeudos, etc.).
+$regresar = paginaParaRegresar("clientes.php", "Volver a clientes");
+
 $historialPagos = [];
 // Quién canceló cada pago cancelado, cuándo y por qué.
 $cancelacionesPagos = cancelacionesDePagos($conexion, array_column($pagos, "id_pago"));
@@ -411,7 +415,7 @@ function exp_estado_clase(string $estado): string {
                 </div>
             </div>
             <div class="exp-acciones">
-                <a class="hist-boton" href="clientes.php">← Volver a clientes</a>
+                <a class="hist-boton" href="<?= exp_h($regresar["url"]) ?>">← <?= exp_h($regresar["texto"]) ?></a>
             </div>
         </header>
     <?php elseif ($cliente): ?>
@@ -437,7 +441,7 @@ function exp_estado_clase(string $estado): string {
                 </div>
             </div>
             <div class="exp-acciones">
-                <a class="hist-boton" href="clientes.php">← Volver a clientes</a>
+                <a class="hist-boton" href="<?= exp_h($regresar["url"]) ?>">← <?= exp_h($regresar["texto"]) ?></a>
                 <?php if (puedeModificar()): ?>
                     <a class="hist-boton hist-boton--principal" href="registrar.php">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>

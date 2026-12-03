@@ -10,6 +10,7 @@ declare(strict_types=1);
  * dice y el resto se ve igual.
  */
 require_once __DIR__ . "/includes/sesion.php";
+require_once __DIR__ . "/includes/volver.php";
 require_once __DIR__ . "/conexion.php";
 require_once __DIR__ . "/includes/conciliacion.php";
 require_once __DIR__ . "/includes/historial_cortes.php";
@@ -242,7 +243,11 @@ $TIPOS_AVISO = [
     "SUSPENSION" => "Aviso de suspensión",
     "PAGO_RECIBIDO" => "Pago recibido",
 ];
-$volver = $servicio ? "ver_cliente.php?id=" . (int)$servicio["id_cliente"] : "clientes.php";
+$fichaCliente = $servicio ? "ver_cliente.php?id=" . (int)$servicio["id_cliente"] : "";
+// Botón "Regresar": vuelve a la página de donde se llegó (Historial, la ficha del cliente, etc.).
+$regresar = $servicio
+    ? paginaParaRegresar($fichaCliente, "Regresar a la ficha del cliente")
+    : paginaParaRegresar("clientes.php", "Volver a clientes");
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -290,7 +295,10 @@ $volver = $servicio ? "ver_cliente.php?id=" . (int)$servicio["id_cliente"] : "cl
             </div>
         </div>
         <div class="exp-acciones">
-            <a class="hist-boton" href="<?= vs_h($volver) ?>">← <?= $servicio ? "Ficha del cliente" : "Volver a clientes" ?></a>
+            <a class="hist-boton" href="<?= vs_h($regresar["url"]) ?>">← <?= vs_h($regresar["texto"]) ?></a>
+            <?php if ($fichaCliente !== "" && !str_starts_with($regresar["url"], "ver_cliente.php")): ?>
+                <a class="hist-boton" href="<?= vs_h($fichaCliente) ?>">Ficha del cliente</a>
+            <?php endif; ?>
             <?php if ($servicio && puedeModificar()): ?>
                 <a class="hist-boton hist-boton--principal" href="registrar.php">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
