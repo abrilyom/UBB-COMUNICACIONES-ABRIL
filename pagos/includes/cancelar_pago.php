@@ -5,7 +5,9 @@ declare(strict_types=1);
  * Cancelar pagos (Historial, expediente del cliente y Pagos de hoy).
  *
  * Reglas:
- *   - Solo con sesión de la plataforma y sin rol de solo consulta.
+ *   - Cualquier usuario que no sea de solo consulta. Por ahora no exige
+ *     haber entrado desde la plataforma (UBB_CANCELAR_SIN_SESION); si no hay
+ *     sesión, queda registrado como "Sin sesión".
  *   - Solo pagos PAGADO o PENDIENTE (uno cancelado no se cancela otra vez).
  *   - No los que vienen de UISP (referencia "UISP-…" o método SALDO_UISP):
  *     el proceso automático los volvería a registrar; se cancelan en UISP.
@@ -24,6 +26,10 @@ declare(strict_types=1);
 
 const UBB_MOTIVO_CANCELACION_MIN = 5;
 const UBB_MOTIVO_CANCELACION_MAX = 500;
+
+// Mientras no se exija entrar desde la plataforma de Jamileth, se puede
+// cancelar sin sesión. Para volver a exigirla, cambiar a false.
+const UBB_CANCELAR_SIN_SESION = true;
 
 /** true si ya se aplicó la migración de cancelaciones. */
 function tablaCancelacionesLista(mysqli $conexion): bool
@@ -45,7 +51,11 @@ function tablaCancelacionesLista(mysqli $conexion): bool
 /** true si la persona que está usando Pagos puede cancelar pagos. */
 function puedeCancelarPagos(): bool
 {
-    return usuarioSesion() !== null && puedeModificar();
+    if (!puedeModificar()) {
+        return false;
+    }
+
+    return UBB_CANCELAR_SIN_SESION || usuarioSesion() !== null;
 }
 
 /**
@@ -86,7 +96,9 @@ function cancelarPago(mysqli $conexion, int $idPago, string $motivo): array
     $motivo = trim(preg_replace('/\s+/u', ' ', $motivo) ?? '');
 
     if (!puedeCancelarPagos()) {
-        return ['ok' => false, 'mensaje' => 'Para cancelar pagos entra a Pagos desde la plataforma con tu usuario.'];
+        return ['ok' => false, 'mensaje' => (puedeModificar()
+            ? 'Para cancelar pagos entra a Pagos desde la plataforma con tu usuario.'
+            : 'Tu usuario es de solo consulta: no puede cancelar pagos.')];
     }
 
     if (!tablaCancelacionesLista($conexion)) {
@@ -99,8 +111,8 @@ function cancelarPago(mysqli $conexion, int $idPago, string $motivo): array
 
     $motivo = mb_substr($motivo, 0, UBB_MOTIVO_CANCELACION_MAX);
     $usuario = usuarioSesion();
-    $idUsuario = (int)$usuario['id_usuario'];
-    $textoUsuario = textoUsuarioSesion();
+    $idUsuario = $usuario !== null ? (int)$usuario['id_usuario'] : null;
+    $textoUsuario = $usuario !== null ? textoUsuarioSesion() : 'Sin sesión';
 
     $conexion->begin_transaction();
 
@@ -303,7 +315,7 @@ function ventanaCancelarPago(mysqli $conexion): void
                           maxlength="<?= UBB_MOTIVO_CANCELACION_MAX ?>" required
                           placeholder="Ej. Se registró dos veces / El cliente pagó otro servicio / Monto equivocado"></textarea>
             </label>
-            <p class="cp-quien">Quedará registrado a nombre de <strong><?= $e(textoUsuarioSesion()) ?></strong>.</p>
+            <p class="cp-quien">Quedará registrado a nombre de <strong><?= $e(usuarioSesion() !== null ? textoUsuarioSesion() : "Sin sesión") ?></strong>.</p>
             <input type="hidden" name="id_pago" id="cpIdPago">
             <input type="hidden" name="token" value="<?= $e(tokenCancelacionPago()) ?>">
             <input type="hidden" name="volver" value="<?= $e($volver) ?>">

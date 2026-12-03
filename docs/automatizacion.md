@@ -698,7 +698,7 @@ En el cron va después de las mensualidades de UISP y antes de aplicar los pagos
 
 Botón **Cancelar** en Historial, en el historial de pagos del expediente del cliente y en Pagos de hoy. Pide el motivo (obligatorio) en una ventana de confirmación.
 
-- Solo con sesión de la plataforma y sin rol de solo consulta; el formulario lleva una ficha de la sesión.
+- Cualquier usuario que no sea de solo consulta; el formulario lleva una ficha de la sesión. Por ahora no exige entrar desde la plataforma (`UBB_CANCELAR_SIN_SESION = true` en `includes/cancelar_pago.php`): sin sesión queda registrado como "Sin sesión". Para volver a exigirla, cambiarlo a `false`.
 - Solo pagos `PAGADO` o `PENDIENTE`. Los que vienen de UISP (referencia `UISP-…` o método `SALDO_UISP`) no se cancelan aquí: el proceso automático los volvería a registrar; se cancelan en UISP.
 - En una sola transacción: el pago pasa a `CANCELADO` (sus filas de `pagos_obligaciones` se conservan; todo el sistema cuenta solo pagos `PAGADO`), las mensualidades que dejaba `PAGADA` vuelven a `PENDIENTE` si sin él ya no quedan cubiertas, y se guarda en `pagos_cancelaciones` quién, cuándo, por qué y qué mensualidades se reabrieron.
 - Historial, el expediente y el comprobante muestran la fecha, quién canceló y el motivo.
