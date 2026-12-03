@@ -13,13 +13,14 @@ declare(strict_types=1);
  *   1. Revisa que los dos servicios sean del mismo cliente.
  *   2. Cada pago (PAGADO o PENDIENTE) del servicio origen pasa al destino.
  *      Cada aplicación a una mensualidad del origen se pasa a la mensualidad
- *      del destino del mismo periodo. Si el destino no tiene mensualidad de
- *      ese periodo, tiene varias o ya está cubierta por otro pago, se detiene
- *      y no cambia nada (hay que revisarlo a mano).
+ *      del destino del mismo periodo (si el destino no tiene ese mes, la
+ *      mensualidad pasa completa, ver 4). Si tiene varias o ya está cubierta
+ *      por otro pago, se detiene y no cambia nada (hay que revisarlo a mano).
  *   3. La mensualidad del destino queda PAGADA si queda cubierta.
  *   4. Las mensualidades del origen que ya tienen su equivalente en el
- *      destino (mismo periodo) quedan CANCELADAS: son el duplicado. Las que
- *      no tienen equivalente solo se listan.
+ *      destino (mismo periodo) quedan CANCELADAS: son el duplicado. Las de
+ *      meses que el destino no tiene pasan completas al destino con sus pagos
+ *      (las sincronizaciones las siguen encontrando por su factura).
  *   5. uisp_pagos_importacion.id_servicio_ubb apunta al destino.
  *   Guarda un respaldo JSON en pagos/reportes/ antes de confirmar.
  *
@@ -71,7 +72,7 @@ class RevisarMovimiento extends RuntimeException
 $conexion = null;
 $bloqueo = false;
 $inicio = new DateTimeImmutable();
-$contadores = ['pagos' => 0, 'importe' => 0.0, 'aplicaciones' => 0, 'mensualidades_pagadas' => 0, 'mensualidades_canceladas' => 0];
+$contadores = ['pagos' => 0, 'importe' => 0.0, 'aplicaciones' => 0, 'mensualidades_pagadas' => 0, 'mensualidades_canceladas' => 0, 'mensualidades_pasadas' => 0];
 
 try {
     // Servicios en la plataforma (solo lectura).
@@ -156,7 +157,8 @@ try {
         $contadores['pagos']++;
         $contadores['importe'] += (float)$p['monto'];
 
-        echo "Pago $idPago | {$p['fecha_pago']} | \${$p['monto']} {$p['metodo_pago']} | {$p['estado_pago']} | ref " . ($p['referencia'] ?? '—') . "\n";
+        echo "Pago $idPago | {$p['fecha_pago']} | \${$p['monto']} {$p['metodo_pago']} | {$p['estado_pago']} | ref " . ($p['referencia'] ?? '—')
+            . ' | factura plataforma ' . ($p['id_factura'] ?? '—') . "\n";
 
         $aplicaciones = $conexion->query("SELECT * FROM pagos_obligaciones WHERE id_pago = $idPago")->fetch_all(MYSQLI_ASSOC);
         $aplicacionesRespaldo = array_merge($aplicacionesRespaldo, $aplicaciones);
@@ -175,6 +177,12 @@ try {
             }
 
             $destinos = $equivalente($o);
+            if ($destinos === []) {
+                // El destino no tiene ese mes: la mensualidad completa pasa al destino (paso 4).
+                echo "    {$o['periodo']}: mensualidad $idOrigen \${$ap['monto_aplicado']} → pasa completa al #$a (el #$a no tiene ese mes)\n";
+                $contadores['aplicaciones']++;
+                continue;
+            }
             if (count($destinos) !== 1) {
                 throw new RevisarMovimiento(
                     "El servicio #$a tiene " . count($destinos) . " mensualidades {$o['concepto']} del periodo {$o['periodo']}"
@@ -212,26 +220,38 @@ try {
     }
     $cubiertoPagado->close();
 
-    // Mensualidades del origen: duplicadas (tienen equivalente en el destino) o sin equivalente.
+    // Mensualidades del origen: duplicadas (el destino tiene ese mes) se cancelan;
+    // las de meses que el destino no tiene pasan completas al destino, con sus pagos.
+    // Las sincronizaciones las siguen encontrando por su factura (uisp_invoice_id / id_factura).
     $cancelar = [];
-    $sinEquivalente = [];
+    $pasar = [];
     foreach ($mensualidadesOrigen as $o) {
         if ($o['estado'] === 'CANCELADA') {
             continue;
         }
-        if (count($equivalente($o)) === 1) {
+        $n = count($equivalente($o));
+        if ($n === 1) {
             $cancelar[] = (int)$o['id_obligacion'];
+        } elseif ($n === 0) {
+            $pasar[] = (int)$o['id_obligacion'];
         } else {
-            $sinEquivalente[] = $o;
+            throw new RevisarMovimiento("El servicio #$a tiene $n mensualidades del periodo {$o['periodo']}.");
         }
     }
 
-    echo "\nMensualidades del #$de que quedan CANCELADAS (duplicadas del #$a): " . ($cancelar ? implode(', ', $cancelar) : 'ninguna') . "\n";
-    foreach ($sinEquivalente as $o) {
-        echo "  ⚠ Mensualidad {$o['id_obligacion']} del #$de ({$o['periodo']}, \${$o['monto']}, {$o['estado']}) no tiene equivalente en el #$a: se queda igual.\n";
+    echo "\nMensualidades del #$de:\n";
+    foreach ($mensualidadesOrigen as $o) {
+        $id = (int)$o['id_obligacion'];
+        $accion = in_array($id, $cancelar, true) ? 'queda CANCELADA (duplicada del #' . $a . ')'
+            : (in_array($id, $pasar, true) ? "pasa al #$a" : 'ya estaba cancelada, se queda igual');
+        echo "  $id | {$o['periodo']} | \${$o['monto']} | {$o['estado']} | factura UISP " . ($o['uisp_invoice_id'] ?? '—')
+            . ' | factura plataforma ' . ($o['id_factura'] ?? '—') . " → $accion\n";
     }
+    echo "Mensualidades del #$a: " . ($mensualidadesDestino
+        ? implode(', ', array_map(fn($d) => "{$d['periodo']} {$d['estado']}", $mensualidadesDestino))
+        : 'ninguna') . "\n";
 
-    if ($pagos === [] && $cancelar === []) {
+    if ($pagos === [] && $cancelar === [] && $pasar === []) {
         echo "\nNo hay nada que mover en el servicio #$de.\n";
         $conexion->rollback();
     } elseif (!$confirmar) {
@@ -273,6 +293,14 @@ try {
         }
         $moverAplicacion->close();
         $marcarPagada->close();
+
+        if ($pasar) {
+            $conexion->query("
+                UPDATE obligaciones_pago SET id_servicio = $a
+                WHERE id_obligacion IN (" . implode(',', $pasar) . ") AND id_servicio = $de
+            ");
+            $contadores['mensualidades_pasadas'] = $conexion->affected_rows;
+        }
 
         if ($cancelar) {
             $conexion->query("
