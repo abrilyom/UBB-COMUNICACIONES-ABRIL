@@ -90,6 +90,7 @@ $contadores = [
     'no_gestionados' => 0,
     'red_distinta' => 0,
     'equipo_repetido' => 0,
+    'sin_cobro' => 0,
     'con_abono_sin_conciliar' => 0,
     'pagado_en_uisp' => 0,
     'sin_confirmar_factura' => 0,
@@ -276,6 +277,23 @@ try {
     );
     // Equipos que la plataforma tiene en más de un servicio: no se cortan.
     $equiposRepetidos = equiposRepetidosPlataforma($plataforma);
+
+    // Servicios especiales (sin cobro: empleados, familiares, cortesías).
+    // Nunca se cortan, aunque por error tengan una mensualidad pendiente.
+    // Si no se puede leer la marca, no se corta a nadie.
+    $serviciosSinCobro = [];
+    try {
+        $r = $plataforma->query('SELECT id_servicio FROM servicios WHERE sin_cobro = 1');
+        while ($f = $r->fetch_row()) {
+            $serviciosSinCobro[(int)$f[0]] = true;
+        }
+    } catch (Throwable $e) {
+        throw new RuntimeException(
+            'No se pudo leer servicios.sin_cobro de la plataforma. No se envió ninguna suspensión.'
+        );
+    }
+    echo "Servicios especiales (sin cobro) en la plataforma: " . count($serviciosSinCobro) . "\n\n";
+
     // La conexión sigue abierta: se usa para leer los cargos de las facturas.
 
     // Abonos que aún no se concilian pero mencionan al servicio.
@@ -304,6 +322,12 @@ try {
             (float)$fila['saldo_vencido'],
             $estadoActual
         );
+
+        if (isset($serviciosSinCobro[$idServicio])) {
+            $contadores['sin_cobro']++;
+            echo "  · Servicio especial (sin cobro en la plataforma). Nunca se corta.\n\n";
+            continue;
+        }
 
         if (servicioProtegido($idServicio)) {
             $contadores['no_gestionados']++;
@@ -519,6 +543,7 @@ try {
     echo "No gestionables por Grezz (manual): {$contadores['no_gestionados']}\n";
     echo "IP/MAC sin coincidencia (manual):   {$contadores['red_distinta']}\n";
     echo "Equipo repetido en otro servicio:   {$contadores['equipo_repetido']}\n";
+    echo "Especiales sin cobro (no se cortan): {$contadores['sin_cobro']}\n";
     echo "Detenidos por abono sin conciliar:  {$contadores['con_abono_sin_conciliar']}\n";
     echo "Mensualidad pagada (no se corta):   {$contadores['pagado_en_uisp']}\n";
     echo "Adeudo sin confirmar con factura:   {$contadores['sin_confirmar_factura']}\n";
