@@ -58,11 +58,16 @@ try {
             OR c.correo LIKE ?
             OR c.codigo_cliente LIKE ?
             OR CAST(c.id_cliente AS CHAR) LIKE ?
+            OR c.id_cliente IN (
+                SELECT sb.id_cliente FROM servicios sb
+                WHERE CAST(sb.id_servicio AS CHAR) LIKE ?
+            )
         )";
 
         $buscar = '%' . $busqueda . '%';
 
-        for ($i = 0; $i < 5; $i++) {
+        // Un parámetro por cada "LIKE ?" de arriba (incluido el número de servicio).
+        for ($i = 0; $i < 6; $i++) {
             $parametros[] = $buscar;
             $tipos .= 's';
         }
@@ -306,7 +311,7 @@ require __DIR__ . "/includes/panel_lateral.php";
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 <input type="search" name="q" id="buscarCliente"
                        value="<?= escapar($busqueda) ?>"
-                       placeholder="Buscar por nombre, teléfono, correo, código o ID..."
+                       placeholder="Buscar por nombre, teléfono, correo, código, ID o número de servicio..."
                        aria-label="Buscar cliente"
                        autocomplete="off">
                 <button type="submit">Buscar</button>

@@ -112,6 +112,7 @@ if ($buscar !== "") {
 
     $condiciones[] = "(
         id_cliente LIKE '%$buscar_seguro%'
+        OR CAST(id_servicio AS CHAR) LIKE '%$buscar_seguro%'
         OR referencia LIKE '%$buscar_seguro%'
         $coincide_cliente
     )";
@@ -267,7 +268,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
             </span>
             <div>
                 <h1>Movimientos de pagos</h1>
-                <p>Historial de pagos registrados: busca por cliente o referencia y abre su comprobante</p>
+                <p>Historial de pagos registrados: busca por cliente, número de servicio o referencia y abre su comprobante</p>
             </div>
         </div>
     </header>
@@ -318,8 +319,8 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
                 type="text"
                 name="buscar"
                 value="<?php echo htmlspecialchars($buscar); ?>"
-                placeholder="Buscar cliente o referencia..."
-                aria-label="Buscar cliente o referencia"
+                placeholder="Buscar cliente, número de servicio o referencia..."
+                aria-label="Buscar cliente, número de servicio o referencia"
             >
             <button type="submit">Buscar</button>
         </div>
