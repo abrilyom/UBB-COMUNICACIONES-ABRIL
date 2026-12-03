@@ -131,8 +131,11 @@ try {
         exit(0);
     }
 
-    // Última solicitud de UBB Pagos por servicio.
+    // Última solicitud de UBB Pagos por servicio. En modo real no cuentan las
+    // SIMULADAS: una reactivación simulada (por ejemplo, la del cron en
+    // simulación) no debe frenar la real (prueba del 1339, 02/12/2026).
     $ids = implode(',', array_keys($suspendidos));
+    $sinSimuladas = GREZZ_SIMULAR ? '' : "AND estado <> 'SIMULADA'";
     $ultimas = [];
     $r = $conexion->query("
         SELECT s.id_servicio, s.id_cliente, s.accion, s.estado,
@@ -141,9 +144,10 @@ try {
         INNER JOIN (
             SELECT id_servicio, MAX(fecha_solicitud) AS ultima
             FROM solicitudes_estado_servicio
-            WHERE id_servicio IN ($ids)
+            WHERE id_servicio IN ($ids) $sinSimuladas
             GROUP BY id_servicio
         ) u ON u.id_servicio = s.id_servicio AND u.ultima = s.fecha_solicitud
+        WHERE 1 = 1 " . str_replace('estado', 's.estado', $sinSimuladas) . "
     ");
 
     while ($f = $r->fetch_assoc()) {
