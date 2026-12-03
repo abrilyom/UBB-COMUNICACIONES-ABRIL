@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . "/includes/sesion.php";
 
 require_once __DIR__ . "/conexion.php";
+require_once __DIR__ . "/includes/cancelar_pago.php";
 
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
@@ -323,6 +324,8 @@ foreach ($servicios as $servicio) {
    (id_pago_ubb, o referencia "UISP-<id>" en el pago) no se repite.
 ========================================================= */
 $historialPagos = [];
+// Quién canceló cada pago cancelado, cuándo y por qué.
+$cancelacionesPagos = cancelacionesDePagos($conexion, array_column($pagos, "id_pago"));
 $pagosUbbIds = [];
 $referenciasUbb = [];
 
@@ -443,6 +446,8 @@ function exp_estado_clase(string $estado): string {
                 <?php endif; ?>
             </div>
         </header>
+
+        <?php ventanaCancelarPago($conexion); ?>
 
 
         <!-- =================================================
@@ -732,15 +737,26 @@ function exp_estado_clase(string $estado): string {
                                         <span class="exp-badge <?= exp_estado_clase($p["estado_pago"]) ?>">
                                             <?= exp_h($p["estado_pago"]) ?>
                                         </span>
+                                        <?php $cancelacion = $cancelacionesPagos[(int)$p["id_pago"]] ?? null; ?>
+                                        <?php if ($cancelacion): ?>
+                                            <small class="cp-detalle">
+                                                <?= exp_h(date("d/m/Y H:i", strtotime($cancelacion["cancelado_en"]))) ?>
+                                                · <?= exp_h($cancelacion["cancelado_por"] ?: "Sin usuario") ?><br>
+                                                Motivo: <?= exp_h($cancelacion["motivo"]) ?>
+                                            </small>
+                                        <?php endif; ?>
                                     </td>
                                     <td>
                                         <span class="exp-codigo"><?= exp_h($p["referencia"] ?: "—") ?></span>
-                                        <a class="hist-boton hist-boton--principal" style="margin-top:6px"
-                                           href="comprobante.php?id=<?= (int)$p["id_pago"] ?>"
-                                           target="_blank" rel="noopener">
-                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-                                            Comprobante
-                                        </a>
+                                        <div class="hist-acciones" style="margin-top:6px">
+                                            <a class="hist-boton hist-boton--principal"
+                                               href="comprobante.php?id=<?= (int)$p["id_pago"] ?>"
+                                               target="_blank" rel="noopener">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+                                                Comprobante
+                                            </a>
+                                            <?= botonCancelarPago($conexion, $p, $nombreCompleto) ?>
+                                        </div>
                                     </td>
                                 </tr>
                             <?php else: $u = $h["uisp"]; ?>

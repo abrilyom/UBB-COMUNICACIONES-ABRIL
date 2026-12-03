@@ -2,6 +2,7 @@
 require_once __DIR__ . "/includes/sesion.php";
 
 require_once "conexion.php";
+require_once __DIR__ . "/includes/cancelar_pago.php";
 
 $hoy = date("Y-m-d");
 
@@ -146,6 +147,8 @@ $ultimoPago = $pagosHoy ? date("H:i", strtotime($pagosHoy[0]["fecha_pago"])) : n
         </div>
     </header>
 
+    <?php ventanaCancelarPago($conexion); ?>
+
 
     <!-- =================================================
          RESUMEN
@@ -239,6 +242,7 @@ $ultimoPago = $pagosHoy ? date("H:i", strtotime($pagosHoy[0]["fecha_pago"])) : n
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
                                         Comprobante
                                     </a>
+                                    <?= botonCancelarPago($conexion, $pago, $nombreCliente ?? ("Cliente #" . (int)$pago["id_cliente"])) ?>
                                 </div>
                             </td>
                         </tr>

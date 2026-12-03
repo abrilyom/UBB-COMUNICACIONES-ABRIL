@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . "/includes/sesion.php";
 require_once "conexion.php";
+require_once __DIR__ . "/includes/cancelar_pago.php";
 
 /* =========================
    FILTROS
@@ -212,6 +213,9 @@ if ($plataforma !== null && count($ids_clientes) > 0) {
     }
 }
 
+/* Quién canceló cada pago cancelado, cuándo y por qué. */
+$cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago"));
+
 ?>
 
 <!DOCTYPE html>
@@ -267,6 +271,8 @@ if ($plataforma !== null && count($ids_clientes) > 0) {
             </div>
         </div>
     </header>
+
+    <?php ventanaCancelarPago($conexion); ?>
 
 
     <!-- =================================================
@@ -463,6 +469,14 @@ if ($plataforma !== null && count($ids_clientes) > 0) {
                                 <span class="hist-pildora hist-estado-<?php echo htmlspecialchars(strtolower($pago["estado_pago"])); ?>">
                                     <?php echo htmlspecialchars($pago["estado_pago"]); ?>
                                 </span>
+                                <?php $cancelacion = $cancelaciones[(int)$pago["id_pago"]] ?? null; ?>
+                                <?php if ($cancelacion): ?>
+                                    <small class="cp-detalle" title="<?php echo htmlspecialchars($cancelacion["motivo"]); ?>">
+                                        <?php echo htmlspecialchars(date("d/m/Y", strtotime($cancelacion["cancelado_en"]))); ?>
+                                        · <?php echo htmlspecialchars($cancelacion["cancelado_por"] ?: "Sin usuario"); ?><br>
+                                        <?php echo htmlspecialchars($cancelacion["motivo"]); ?>
+                                    </small>
+                                <?php endif; ?>
                             </td>
 
                             <td>
@@ -487,6 +501,8 @@ if ($plataforma !== null && count($ids_clientes) > 0) {
                                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
                                         Comprobante
                                     </a>
+
+                                    <?php echo botonCancelarPago($conexion, $pago, $nombre_cliente ?? ("Cliente #" . (int)$pago["id_cliente"])); ?>
                                 </div>
                             </td>
 

@@ -693,3 +693,20 @@ docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/servicios_sin_
 ```
 
 En el cron va después de las mensualidades de UISP y antes de aplicar los pagos.
+
+### Cancelar pagos (`includes/cancelar_pago.php`, `cancelar_pago.php`)
+
+Botón **Cancelar** en Historial, en el historial de pagos del expediente del cliente y en Pagos de hoy. Pide el motivo (obligatorio) en una ventana de confirmación.
+
+- Solo con sesión de la plataforma y sin rol de solo consulta; el formulario lleva una ficha de la sesión.
+- Solo pagos `PAGADO` o `PENDIENTE`. Los que vienen de UISP (referencia `UISP-…` o método `SALDO_UISP`) no se cancelan aquí: el proceso automático los volvería a registrar; se cancelan en UISP.
+- En una sola transacción: el pago pasa a `CANCELADO` (sus filas de `pagos_obligaciones` se conservan; todo el sistema cuenta solo pagos `PAGADO`), las mensualidades que dejaba `PAGADA` vuelven a `PENDIENTE` si sin él ya no quedan cubiertas, y se guarda en `pagos_cancelaciones` quién, cuándo, por qué y qué mensualidades se reabrieron.
+- Historial, el expediente y el comprobante muestran la fecha, quién canceló y el motivo.
+- No toca la conciliación bancaria ni el servicio: si el pago venía de un movimiento del banco, el movimiento sigue conciliado con ese pago (revisarlo a mano), y si reactivó el servicio, el corte lo vuelve a evaluar la suspensión automática con las reglas de siempre.
+
+```bash
+mariadb ubb_pagos_pruebas < db/migraciones/2026-12-14_pagos_cancelaciones.sql
+mariadb ubb_pagos < db/migraciones/2026-12-14_pagos_cancelaciones.sql
+```
+
+Mientras no se aplique la migración, el botón no aparece.

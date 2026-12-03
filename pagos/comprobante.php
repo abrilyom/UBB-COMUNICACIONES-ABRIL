@@ -3,6 +3,7 @@ require_once __DIR__ . "/includes/sesion.php";
 require_once __DIR__ . "/conexion.php";
 require_once __DIR__ . "/../vendor/autoload.php";
 require_once __DIR__ . "/includes/ticket_pago.php";
+require_once __DIR__ . "/includes/cancelar_pago.php";
 
 /*
  * Ticket de cualquier pago: comprobante.php?id=<id_pago>
@@ -121,6 +122,14 @@ if (count($aplicaciones) === 1) {
         "concepto" => (string)$a["concepto"],
         "monto" => (string)$a["monto_aplicado"],
     ], $aplicaciones);
+}
+
+// Si se canceló desde Pagos: cuándo, quién y por qué.
+$cancelacion = cancelacionesDePagos($conexion, [(int)$pago["id_pago"]])[(int)$pago["id_pago"]] ?? null;
+if ($cancelacion) {
+    $ticket["cancelacion"] = "Cancelado el " . date("d/m/Y H:i", strtotime($cancelacion["cancelado_en"]))
+        . ($cancelacion["cancelado_por"] ? " por " . $cancelacion["cancelado_por"] : "")
+        . ". Motivo: " . $cancelacion["motivo"];
 }
 
 try {

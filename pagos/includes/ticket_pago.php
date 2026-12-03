@@ -46,6 +46,7 @@ function textoPeriodoTicket(string $periodo): string
  *   atendio (opcional, p. ej. "Ana López · Operador"),
  *   conceptos (opcional, lista de [periodo, concepto, monto] si cubre varios meses),
  *   origen (opcional, p. ej. "UISP" o "Conciliación bancaria")
+ *   cancelacion (opcional, texto de quién, cuándo y por qué se canceló)
  * estado_pago también acepta CANCELADO.
  */
 function construirHtmlTicket(array $t): string
@@ -184,7 +185,9 @@ function construirHtmlTicket(array $t): string
     } elseif ($esCancelado) {
         $estado = "PAGO " . $h($estadoPago);
         $etiquetaMonto = "IMPORTE";
-        $notaEstado = '<div class="nota">Este pago fue cancelado y no cuenta como abono.</div>';
+        $notaEstado = '<div class="nota">Este pago fue cancelado y no cuenta como abono.'
+            . (!empty($t["cancelacion"]) ? '<br>' . $h($t["cancelacion"]) : "")
+            . '</div>';
     } elseif (strtoupper($metodoPago) === "CORTESIA") {
         // Descuento de cortesía: cubre la mensualidad, no es dinero recibido.
         $estado = "DESCUENTO APLICADO";
