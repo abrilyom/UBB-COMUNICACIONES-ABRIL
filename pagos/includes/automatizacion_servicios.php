@@ -41,6 +41,9 @@ const UBB_SERVICIOS_PILOTO = [
     15, 37, 47, 99, 137, // DHCP
     6, 7, 9, 10, 11,     // PPPoE
     1339,                // Módem de prueba de Grezz (PRUEBA-PPPOE), no es cliente.
+    // Primer corte real (04/12/2026): adeudo de noviembre, revisados por Grezz
+    // (un solo equipo, bien relacionados en RADIUS) y por Jamileth (sin convenio).
+    500, 501, 34, 807, 872, 1297, 102, 114, 1107, 510,
 ];
 
 function servicioEnPiloto(int $idServicio): bool
