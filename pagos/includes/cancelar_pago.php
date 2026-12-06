@@ -247,16 +247,33 @@ function cancelacionesDePagos(mysqli $conexion, array $idsPago): array
 }
 
 /**
- * Botón "Cancelar" de un pago (cadena vacía si no se puede cancelar).
+ * Botón "Cancelar" de un pago. Cadena vacía si el usuario no puede cancelar
+ * o el pago ya está cancelado; en los pagos de UISP sale desactivado, con el
+ * motivo al pasar el mouse.
  * $pago: id_pago, estado_pago, referencia, metodo_pago, monto, fecha_pago.
  */
 function botonCancelarPago(mysqli $conexion, array $pago, string $cliente = ''): string
 {
-    if (!puedeCancelarPagos() || !tablaCancelacionesLista($conexion) || motivoNoCancelable($pago) !== null) {
+    if (!puedeCancelarPagos() || !tablaCancelacionesLista($conexion)) {
         return '';
     }
 
     $e = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    $icono = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>';
+    $noCancelable = motivoNoCancelable($pago);
+
+    if ($noCancelable !== null) {
+        $estado = strtoupper((string)($pago['estado_pago'] ?? ''));
+
+        if (!in_array($estado, ['PAGADO', 'PENDIENTE'], true)) {
+            return '';
+        }
+
+        return '<span class="hist-boton cp-boton-bloqueado" role="button" aria-disabled="true" tabindex="0"'
+            . ' title="' . $e($noCancelable) . '">'
+            . $icono . 'Cancelar</span>';
+    }
+
     $idPago = (int)$pago['id_pago'];
     $fecha = strtotime((string)($pago['fecha_pago'] ?? ''));
 
@@ -267,8 +284,7 @@ function botonCancelarPago(mysqli $conexion, array $pago, string $cliente = ''):
         . ' data-monto="$' . number_format((float)($pago['monto'] ?? 0), 2) . '"'
         . ' data-fecha="' . ($fecha ? date('d/m/Y H:i', $fecha) : '') . '"'
         . ' data-estado="' . $e($pago['estado_pago'] ?? '') . '">'
-        . '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg>'
-        . 'Cancelar</button>';
+        . $icono . 'Cancelar</button>';
 }
 
 /**

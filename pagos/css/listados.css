@@ -847,6 +847,15 @@
     background: #fdf0f2 !important;
 }
 
+/* Pagos de UISP: se ve, pero no se puede usar (se cancelan en UISP). */
+.cp-boton-bloqueado {
+    border-color: #e4dde6 !important;
+    color: #a99eac !important;
+    background: #f7f4f8 !important;
+    cursor: not-allowed;
+    font-family: inherit;
+}
+
 .cp-detalle {
     display: block;
     max-width: 260px;
