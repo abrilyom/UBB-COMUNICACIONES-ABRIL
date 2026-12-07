@@ -317,7 +317,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             </span>
             <div>
                 <h1>Cortes y reactivaciones</h1>
-                <p>Lo que UBB Pagos le pide a RADIUS y lo que RADIUS respondió.</p>
+                <p>Servicios que se cortan por falta de pago y los que se reactivan al pagar.</p>
             </div>
         </div>
     </header>
@@ -330,8 +330,8 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
 
         <?php if ($modoSimulacion): ?>
             <div class="cc-panel cr-aviso">
-                El panel trabaja en <strong>simulación</strong>. Los procesos automáticos (cron) indican su propio
-                modo: las operaciones reales aparecen como <strong>Confirmada por RADIUS</strong>.
+                Esta página está en <strong>modo de prueba</strong>: lo que se haga aquí no corta a nadie.
+                Los cortes reales aparecen como <strong>Confirmada por RADIUS</strong>.
             </div>
         <?php endif; ?>
 
@@ -339,25 +339,25 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
             <a class="cc-kpi cc-kpi--suspendidos cr-kpi" href="cortes_detalle.php?ver=suspendidos">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Suspendidos automáticamente</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["suspendidos"]) ?></strong>
-                <span class="cc-kpi-detalle">Confirmados por RADIUS, últimos 30 días</span>
+                <span class="cc-kpi-detalle">Cortados por no pagar, últimos 30 días</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
             <a class="cc-kpi cc-kpi--activos cr-kpi" href="cortes_detalle.php?ver=reactivados">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Reactivados automáticamente</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["reactivados"]) ?></strong>
-                <span class="cc-kpi-detalle">Confirmados por RADIUS, últimos 30 días</span>
+                <span class="cc-kpi-detalle">Volvieron a tener internet al pagar, últimos 30 días</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
             <a class="cc-kpi cc-kpi--proximos cr-kpi" href="cortes_detalle.php?ver=pendientes">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Pendientes</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["pendientes"]) ?></strong>
-                <span class="cc-kpi-detalle">Sin respuesta de RADIUS; se reintentan solas</span>
+                <span class="cc-kpi-detalle">En espera; se vuelven a intentar solas</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
             <a class="cc-kpi cc-kpi--pagos cr-kpi" href="cortes_detalle.php?ver=rechazadas">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Rechazadas</span></div>
                 <strong class="cc-kpi-numero"><?= number_format($kpis["fallidas"]) ?></strong>
-                <span class="cc-kpi-detalle">Últimos 7 días; requieren revisión</span>
+                <span class="cc-kpi-detalle">No se pudieron hacer, últimos 7 días; hay que revisarlas</span>
                 <span class="cr-kpi-ver">Ver clientes →</span>
             </a>
         </div>
@@ -372,11 +372,9 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         ?>
         <?php if (!$mostrarAprobacion): ?>
         <div class="cc-panel cr-aviso">
-            <strong>Cortes automáticos.</strong> Nadie tiene que aprobarlos: cada madrugada (2:00), de lunes a viernes
-            sin festivos, Pagos corta solo a los servicios que pasan todas las revisiones (RADIUS lo reporta activo,
-            su equipo coincide, su factura dice que falta pagar y está en el grupo piloto), máximo
-            <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por madrugada. Abajo están los que vienen. Los que no se pueden cortar solos están en
-            <a href="revision_grezz.php">Revisión manual</a>.
+            <strong>Los cortes son automáticos.</strong> De lunes a viernes a las 2:00 a. m. (sin festivos) se cortan
+            hasta <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> servicios que deben su mensualidad.
+            Los que no se pueden cortar solos van a <a href="revision_grezz.php">Revisión manual</a>.
         </div>
         <?php else: ?>
         <section class="cc-panel hist-tabla" id="por-aprobar">
@@ -485,11 +483,8 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <section class="cc-panel hist-tabla">
             <h2 class="cr-titulo">Próximas suspensiones</h2>
             <p class="cr-ayuda">
-                Servicios con una mensualidad sin pagar cuya gracia (<?= UBB_DIAS_GRACIA ?> días) ya terminó en el
-                último mes o termina en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. La suspensión corre en la
-                madrugada (2:00) de lunes a viernes, sin festivos; antes confirma el adeudo con su factura, que su
-                equipo coincida y que no haya un abono sin conciliar con su referencia.
-                Los que Pagos no puede cortar solo están en <a href="revision_grezz.php">Revisión manual</a>.
+                Servicios que deben su mensualidad y cuyos <?= UBB_DIAS_GRACIA ?> días de gracia ya terminaron
+                o terminan en los próximos <?= CORTES_DIAS_PROXIMOS ?> días. Antes de cortar se revisa que de verdad deban.
                 <?php if ($errorGrezz): ?><strong>RADIUS no respondió: no se pudo saber quién ya está cortado.</strong><?php endif; ?>
             </p>
             <div class="hist-tabla-scroll">
