@@ -38,6 +38,11 @@
     justify-content: space-between;
     gap: 16px 24px;
     margin-bottom: 26px;
+    padding: 18px 22px;
+    background: var(--cc-fondo-tarjeta);
+    border: 1px solid var(--cc-borde);
+    border-radius: 16px;
+    box-shadow: var(--cc-sombra);
 }
 
 .cc-cabecera-texto {
@@ -637,6 +642,7 @@ a.cc-pildora:hover { filter: brightness(.97); text-decoration: underline; }
     .cc-kpis { grid-template-columns: minmax(0, 1fr); }
     .cc-procesos { grid-template-columns: minmax(0, 1fr); }
     .cc .cc-cabecera h1 { font-size: 22px; }
+    .cc-cabecera { padding: 14px 16px; }
     .cc-kpi-numero { font-size: 30px; }
 
     .cc-evento {
