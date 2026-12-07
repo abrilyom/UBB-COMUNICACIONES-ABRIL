@@ -324,7 +324,7 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
             </span>
             <div>
                 <h1>Mensualidades de <?= escMens(mb_strtolower($nombreMes, "UTF-8")) ?></h1>
-                <p>Todas las mensualidades del mes y los servicios que no tienen una. Se generan solas desde las facturas de UISP y de la plataforma; las de precio del plan, a mano.</p>
+                <p>Lo que cada servicio debe pagar este mes y cuáles aún no tienen mensualidad.</p>
             </div>
         </div>
 
