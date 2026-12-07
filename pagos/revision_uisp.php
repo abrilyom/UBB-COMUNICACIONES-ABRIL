@@ -253,9 +253,7 @@ $visibles = $filtro === ""
             <div>
                 <h1>Revisión de pagos UISP</h1>
                 <p>
-                    Pagos registrados en UISP que no se aplicaron solos porque había dudas.
-                    Aquí solo se guarda la decisión; el proceso automático la aplica en máximo 15 minutos
-                    con las reglas de siempre.
+                    Pagos de UISP con dudas. Decide qué hacer con cada uno y se aplica en máximo 15 minutos.
                 </p>
             </div>
         </div>
