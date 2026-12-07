@@ -1,0 +1,212 @@
+/* =========================================================
+   REPORTES (reporte_semanal.php): pestañas y vista Mensual.
+   Se apoya en tablero.css (tarjetas y paneles) y listados.css (tablas).
+   Una sola serie por gráfica: el morado de la marca para las columnas,
+   los textos siempre en los colores de texto.
+========================================================= */
+
+.reporte {
+    --rep-serie: #9a5aa6;
+    --rep-serie-curso: #cfaed6;
+    --rep-rejilla: #efe6f1;
+    --rep-eje-base: #cdbfd1;
+}
+
+/* ---------- Pestañas Por periodo / Mensual ---------- */
+
+.rep-vistas {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 18px;
+    padding: 4px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: var(--cc-sombra);
+}
+
+.rep-vistas a {
+    padding: 9px 18px;
+    border-radius: 9px;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.rep-vistas a:hover { background: var(--cc-morado-suave); color: var(--cc-morado); }
+.rep-vistas a[aria-current="page"] { background: var(--cc-morado-medio); color: #fff; }
+
+/* ---------- Vista mensual ---------- */
+
+.reporte .hist-campo input[type="month"] {
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 11px;
+    background: #fff;
+    color: var(--cc-texto);
+    font: inherit;
+    font-size: 14px;
+}
+
+.rep-kpis--mensual { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rep-kpis--mensual .cc-kpi:hover { transform: none; box-shadow: var(--cc-sombra); }
+
+.rep-panel {
+    margin-bottom: 18px;
+    padding: 22px 24px;
+}
+
+.rep-panel-titulo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.rep-panel-titulo h2 {
+    margin: 0 0 4px;
+    color: var(--cc-texto);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.rep-panel-titulo p {
+    margin: 0;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+}
+
+.rep-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.rep-total span { color: var(--cc-texto-suave); font-size: 12px; }
+.rep-total strong { color: var(--cc-texto); font-size: 20px; }
+
+.rep-nota {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.rep-muestra {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    background: var(--rep-serie-curso);
+}
+
+/* Gráfica de columnas */
+.rep-grafica { position: relative; }
+
+.rep-grafica svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: inherit;
+}
+
+.rep-rejilla { stroke: var(--rep-rejilla); stroke-width: 1; }
+.rep-eje-base { stroke: var(--rep-eje-base); stroke-width: 1; }
+
+.rep-eje {
+    fill: var(--cc-texto-suave);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.rep-eje--fuerte { fill: var(--cc-texto); font-weight: 800; }
+.rep-valor { fill: var(--cc-texto); font-size: 12px; font-weight: 800; }
+.rep-col { fill: var(--rep-serie); }
+.rep-col--curso { fill: var(--rep-serie-curso); }
+.rep-zona { fill: transparent; }
+.rep-columna { outline: none; }
+.rep-columna--activa .rep-zona,
+.rep-columna:focus-visible .rep-zona { fill: rgba(154, 90, 166, .07); }
+
+.rep-tooltip {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 130px;
+    padding: 9px 12px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 22px rgba(73, 42, 79, .16);
+    pointer-events: none;
+    transform: translateY(-100%);
+}
+
+.rep-tooltip[hidden] { display: none; }
+.rep-tooltip strong { color: var(--cc-texto); font-size: 12px; }
+.rep-tooltip span { color: var(--cc-texto); font-size: 15px; font-weight: 800; }
+.rep-tooltip small { color: var(--cc-texto-suave); font-size: 11px; }
+
+/* Avance de cobranza */
+.rep-avance {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rep-avance li {
+    display: grid;
+    grid-template-columns: 140px minmax(120px, 1fr) 60px minmax(220px, auto);
+    align-items: center;
+    gap: 14px;
+    padding: 9px 10px;
+    border-radius: 10px;
+}
+
+.rep-avance--elegido { background: var(--cc-morado-suave); }
+.rep-avance-mes { color: var(--cc-texto); font-size: 13px; font-weight: 700; }
+
+.rep-avance-pct {
+    color: var(--cc-texto);
+    font-size: 14px;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.rep-avance-detalle {
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Tabla mensual */
+.rep-fila-elegida td { background: var(--cc-morado-suave); }
+.reporte .hist-tabla td small { color: var(--cc-texto-suave); font-weight: 600; }
+.rep-enlace-mes { color: inherit; text-decoration: none; border-bottom: 1px dashed var(--cc-borde); }
+.rep-enlace-mes:hover { color: var(--cc-morado); border-bottom-color: currentColor; }
+
+@media (max-width: 1100px) {
+    .rep-kpis--mensual { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rep-avance li { grid-template-columns: 120px minmax(100px, 1fr) 56px; }
+    .rep-avance-detalle { grid-column: 1 / -1; }
+}
+
+@media (max-width: 700px) {
+    .rep-kpis--mensual { grid-template-columns: minmax(0, 1fr); }
+    .rep-panel-titulo { flex-direction: column; }
+    .rep-total { align-items: flex-start; }
+}

@@ -31,6 +31,29 @@ function dinero($valor): string {
     return '$' . number_format((float)$valor, 2, '.', ',');
 }
 
+/* Dos vistas: "periodo" (pagos de un rango de fechas) y "mensual"
+   (ingresos de 12 meses y cobranza de las mensualidades). */
+require_once __DIR__ . '/includes/reporte_mensual.php';
+
+$vista = ($_GET['vista'] ?? '') === 'mensual' ? 'mensual' : 'periodo';
+$mesActual = new DateTimeImmutable('first day of this month 00:00');
+$mesElegido = repMesElegido($_GET['mes'] ?? null);
+$meses = [];
+$errorMensual = null;
+
+if ($vista === 'mensual') {
+    try {
+        $meses = repDatosMensuales($db, $mesElegido);
+    } catch (Throwable $e) {
+        error_log('Reporte mensual: ' . $e->getMessage());
+        $errorMensual = 'No fue posible consultar los ingresos por mes. Intenta nuevamente más tarde.';
+    }
+
+    if (!$errorMensual && ($_GET['exportar'] ?? '') === 'csv') {
+        repExportarMensualCsv($meses, $mesElegido->format('Y-m'));
+    }
+}
+
 /* Semana de lunes a domingo, con opción de seleccionar otro periodo. */
 $hoy = new DateTimeImmutable('today');
 $inicioSemana = $hoy->modify('monday this week');
@@ -146,6 +169,24 @@ try {
         $parametros
     );
 
+    /* Origen de los ingresos: captura en la oficina, pagos de UISP o
+       movimientos del banco (mismo criterio que el Centro de control). */
+    $origenes = consultar(
+        $db,
+        "SELECT CASE
+                    WHEN COALESCE(observaciones, '') LIKE 'Pago registrado en UISP%' THEN 'UISP'
+                    WHEN COALESCE(observaciones, '') LIKE '%Conciliación bancaria%' THEN 'Banco'
+                    ELSE 'Captura en la oficina'
+                END AS origen,
+                COUNT(*) AS cantidad,
+                SUM(monto) AS ingresos
+         FROM pagos
+         WHERE $filtros AND estado_pago = 'PAGADO' AND metodo_pago NOT IN ('CORTESIA','SALDO_UISP')
+         GROUP BY origen ORDER BY ingresos DESC",
+        $tipos,
+        $parametros
+    );
+
     $movimientos = consultar(
         $db,
         "SELECT id_pago, id_cliente, id_servicio, fecha_pago, monto,
@@ -206,6 +247,7 @@ $porcentaje = $ingresosAnterior > 0
     <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
     <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
+    <link rel="stylesheet" href="css/reporte.css?v=<?php echo filemtime(__DIR__ . '/css/reporte.css'); ?>">
     <style>
         /* Filtros: fechas y selects del mismo alto que el resto */
         .reporte .hist-campo input[type="date"] {
@@ -314,14 +356,35 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
             </span>
             <div>
                 <h1>Reporte de pagos</h1>
-                <p>Del <?= h($fechaCorta($desde)) ?> al <?= h($fechaCorta($hasta)) ?> · comparado con los <?= (int)$diasPeriodo ?> días anteriores</p>
+                <?php if ($vista === 'mensual'): ?>
+                    <p>Ingresos y cobranza de <?= h(repMesLargo($mesElegido->modify('-11 months'))) ?> a <?= h(repMesLargo($mesElegido)) ?></p>
+                <?php else: ?>
+                    <p>Del <?= h($fechaCorta($desde)) ?> al <?= h($fechaCorta($hasta)) ?> · comparado con los <?= (int)$diasPeriodo ?> días anteriores</p>
+                <?php endif; ?>
             </div>
         </div>
-        <a class="hist-boton hist-boton--principal" href="<?= h($urlCsv) ?>">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
-            Exportar CSV
-        </a>
+        <?php if ($vista === 'periodo' || !$errorMensual): ?>
+            <a class="hist-boton hist-boton--principal" href="<?= h($vista === 'mensual' ? '?' . http_build_query(['vista' => 'mensual', 'mes' => $mesElegido->format('Y-m'), 'exportar' => 'csv']) : $urlCsv) ?>">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+                Exportar CSV
+            </a>
+        <?php endif; ?>
     </header>
+
+    <nav class="rep-vistas" aria-label="Tipo de reporte">
+        <a href="reporte_semanal.php"<?= $vista === 'periodo' ? ' aria-current="page"' : '' ?>>Por periodo</a>
+        <a href="reporte_semanal.php?vista=mensual"<?= $vista === 'mensual' ? ' aria-current="page"' : '' ?>>Mensual</a>
+    </nav>
+
+    <?php if ($vista === 'mensual'): ?>
+
+        <?php if ($errorMensual): ?>
+            <div class="cc-panel nt-error-panel"><?= h($errorMensual) ?></div>
+        <?php else: ?>
+            <?php require __DIR__ . '/includes/reporte_mensual_vista.php'; ?>
+        <?php endif; ?>
+
+    <?php else: ?>
 
 
     <!-- =================================================
@@ -467,6 +530,51 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
 
 
     <!-- =================================================
+         INGRESOS POR ORIGEN
+    ================================================== -->
+
+    <?php $maxOrigen = $origenes ? max(array_map(fn($f) => (float)$f['ingresos'], $origenes)) : 0.0; ?>
+    <section class="cc-panel hist-tabla" id="rep-origen">
+        <div class="mens-faltantes-cabecera">
+            <div>
+                <h2>Ingresos por origen</h2>
+                <p>De dónde llegó cada pago confirmado: capturado en la oficina, recibido en UISP o conciliado del banco.</p>
+            </div>
+        </div>
+        <div class="hist-tabla-scroll">
+            <table style="min-width:640px">
+                <thead>
+                    <tr>
+                        <th>Origen</th>
+                        <th class="hist-num">Movimientos</th>
+                        <th class="hist-num">Ingresos confirmados</th>
+                        <th style="width:38%">Proporción</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$origenes): ?>
+                    <tr><td colspan="4" class="hist-vacio">No hay pagos confirmados para los filtros seleccionados.</td></tr>
+                <?php else: foreach ($origenes as $fila):
+                    $proporcion = $ingresos > 0 ? ((float)$fila['ingresos'] / $ingresos) * 100 : 0;
+                    $anchoBarra = $maxOrigen > 0 ? ((float)$fila['ingresos'] / $maxOrigen) * 100 : 0;
+                ?>
+                    <tr>
+                        <td class="hist-fuerte"><?= h($fila['origen']) ?></td>
+                        <td class="hist-num"><?= number_format((int)$fila['cantidad']) ?></td>
+                        <td class="hist-num hist-fuerte"><?= dinero($fila['ingresos']) ?></td>
+                        <td>
+                            <div class="rep-barra"><span style="width:<?= number_format($anchoBarra, 1, '.', '') ?>%"></span></div>
+                            <div class="rep-porcentaje"><?= number_format($proporcion, 1) ?>% de los ingresos</div>
+                        </td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+
+    <!-- =================================================
          DETALLE DE MOVIMIENTOS
     ================================================== -->
 
@@ -539,6 +647,8 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
             Los ingresos excluyen pagos pendientes, cancelados y créditos de cortesía.
         </div>
     </section>
+
+    <?php endif; ?>
 
 </main>
 
