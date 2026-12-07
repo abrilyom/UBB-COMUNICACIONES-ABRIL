@@ -229,7 +229,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <title>Movimientos de pagos - UBB Comunicaciones</title>
+    <title>Historial - UBB Comunicaciones</title>
 
     <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
@@ -267,7 +267,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
                 <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
             </span>
             <div>
-                <h1>Movimientos de pagos</h1>
+                <h1>Historial</h1>
                 <p>Historial de pagos registrados: busca por cliente, número de servicio o referencia</p>
             </div>
         </div>
