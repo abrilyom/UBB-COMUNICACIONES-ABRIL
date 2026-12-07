@@ -442,6 +442,7 @@ body > .contenedor.nt-page {
 }
 
 .nt-cola {
+    margin-bottom: 18px;
     margin-top: 18px;
 }
 
@@ -471,4 +472,12 @@ body > .contenedor.nt-page {
     display: flex;
     flex-wrap: wrap;
     gap: 6px 16px;
+}
+
+.nt-cola-detalle summary {
+    margin: 0 4px 8px;
+    color: #9b55a9;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
 }

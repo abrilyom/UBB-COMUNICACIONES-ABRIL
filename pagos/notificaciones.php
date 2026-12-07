@@ -411,6 +411,81 @@ $totalNotificaciones = count($notificaciones);
 
 
         <!-- =================================================
+             AVISOS AUTOMÁTICOS (cola de WhatsApp / SMS)
+        ================================================== -->
+
+        <section class="cc-panel hist-tabla nt-cola" id="nt-cola">
+
+            <div class="nt-cola-cabecera">
+                <h2>Avisos automáticos</h2>
+                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
+                    <span class="nt-aviso nt-aviso-pendiente">Envío automático sin proveedor</span>
+                <?php else: ?>
+                    <span class="nt-aviso nt-aviso-enviada">Envío por <?= escNotificacion($proveedorAvisos === "whatsapp_cloud" ? "WhatsApp" : "SMS") ?></span>
+                <?php endif; ?>
+            </div>
+
+            <p class="nt-cola-texto">
+                El sistema prepara solo los avisos de cada día: 3 días antes del vencimiento, el día que vence,
+                el último día de gracia, la suspensión y el pago recibido.
+                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
+                    Mientras no haya un proveedor de WhatsApp contratado, quedan en espera y se envían con
+                    <strong>Copiar mensaje</strong>.
+                <?php else: ?>
+                    Se envían solos; antes de mandar un recordatorio se revisa otra vez que no esté pagado.
+                <?php endif; ?>
+            </p>
+
+            <?php if (!$colaDisponible): ?>
+                <p class="nt-cola-texto">No se pudo leer la cola de avisos (¿falta aplicar la migración de automatización?).</p>
+            <?php else: ?>
+                <p class="nt-cola-resumen">
+                    Últimos 7 días:
+                    <?php foreach (NT_ESTADOS_AVISO as $clave => $texto): ?>
+                        <span><?= escNotificacion($texto) ?>: <strong><?= number_format($conteoCola[$clave] ?? 0) ?></strong></span>
+                    <?php endforeach; ?>
+                </p>
+
+                <details class="nt-cola-detalle">
+                <summary>Ver los últimos <?= count($avisosRecientes) ?> avisos</summary>
+                <div class="hist-tabla-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Aviso</th>
+                                <th>Servicio</th>
+                                <th>Estado</th>
+                                <th>Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php if (!$avisosRecientes): ?>
+                            <tr><td colspan="5" class="hist-vacio">No hay avisos en los últimos 7 días.</td></tr>
+                        <?php endif; ?>
+                        <?php foreach ($avisosRecientes as $aviso): ?>
+                            <tr>
+                                <td><?= escNotificacion(fechaAviso($aviso["fecha_envio"] ?? $aviso["fecha_creacion"])) ?></td>
+                                <td><?= escNotificacion(NT_TIPOS_AVISO[$aviso["tipo"]] ?? $aviso["tipo"]) ?></td>
+                                <td>#<?= escNotificacion($aviso["id_servicio"]) ?></td>
+                                <td>
+                                    <span class="nt-aviso nt-aviso-<?= escNotificacion(strtolower($aviso["estado"])) ?>">
+                                        <?= escNotificacion(NT_ESTADOS_AVISO[$aviso["estado"]] ?? $aviso["estado"]) ?>
+                                    </span>
+                                </td>
+                                <td class="nt-aviso-detalle"><?= escNotificacion(mb_strimwidth((string)($aviso["respuesta_proveedor"] ?? ""), 0, 120, "…", "UTF-8")) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+                </details>
+            <?php endif; ?>
+
+        </section>
+
+
+        <!-- =================================================
              FILTROS (se aplican al momento, sin recargar)
         ================================================== -->
 
@@ -571,76 +646,6 @@ $totalNotificaciones = count($notificaciones);
         </section>
 
 
-        <!-- =================================================
-             AVISOS AUTOMÁTICOS (cola de WhatsApp / SMS)
-        ================================================== -->
-
-        <section class="cc-panel hist-tabla nt-cola" id="nt-cola">
-
-            <div class="nt-cola-cabecera">
-                <h2>Avisos automáticos</h2>
-                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
-                    <span class="nt-aviso nt-aviso-pendiente">Envío automático sin proveedor</span>
-                <?php else: ?>
-                    <span class="nt-aviso nt-aviso-enviada">Envío por <?= escNotificacion($proveedorAvisos === "whatsapp_cloud" ? "WhatsApp" : "SMS") ?></span>
-                <?php endif; ?>
-            </div>
-
-            <p class="nt-cola-texto">
-                El sistema prepara solo los avisos de cada día: 3 días antes del vencimiento, el día que vence,
-                el último día de gracia, la suspensión y el pago recibido.
-                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
-                    Mientras no haya un proveedor de WhatsApp contratado, quedan en espera y se envían con
-                    <strong>Copiar mensaje</strong>.
-                <?php else: ?>
-                    Se envían solos; antes de mandar un recordatorio se revisa otra vez que no esté pagado.
-                <?php endif; ?>
-            </p>
-
-            <?php if (!$colaDisponible): ?>
-                <p class="nt-cola-texto">No se pudo leer la cola de avisos (¿falta aplicar la migración de automatización?).</p>
-            <?php else: ?>
-                <p class="nt-cola-resumen">
-                    Últimos 7 días:
-                    <?php foreach (NT_ESTADOS_AVISO as $clave => $texto): ?>
-                        <span><?= escNotificacion($texto) ?>: <strong><?= number_format($conteoCola[$clave] ?? 0) ?></strong></span>
-                    <?php endforeach; ?>
-                </p>
-
-                <div class="hist-tabla-scroll">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Fecha</th>
-                                <th>Aviso</th>
-                                <th>Servicio</th>
-                                <th>Estado</th>
-                                <th>Detalle</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                        <?php if (!$avisosRecientes): ?>
-                            <tr><td colspan="5" class="hist-vacio">No hay avisos en los últimos 7 días.</td></tr>
-                        <?php endif; ?>
-                        <?php foreach ($avisosRecientes as $aviso): ?>
-                            <tr>
-                                <td><?= escNotificacion(fechaAviso($aviso["fecha_envio"] ?? $aviso["fecha_creacion"])) ?></td>
-                                <td><?= escNotificacion(NT_TIPOS_AVISO[$aviso["tipo"]] ?? $aviso["tipo"]) ?></td>
-                                <td>#<?= escNotificacion($aviso["id_servicio"]) ?></td>
-                                <td>
-                                    <span class="nt-aviso nt-aviso-<?= escNotificacion(strtolower($aviso["estado"])) ?>">
-                                        <?= escNotificacion(NT_ESTADOS_AVISO[$aviso["estado"]] ?? $aviso["estado"]) ?>
-                                    </span>
-                                </td>
-                                <td class="nt-aviso-detalle"><?= escNotificacion(mb_strimwidth((string)($aviso["respuesta_proveedor"] ?? ""), 0, 120, "…", "UTF-8")) ?></td>
-                            </tr>
-                        <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php endif; ?>
-
-        </section>
 
     <?php endif; ?>
 
