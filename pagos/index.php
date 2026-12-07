@@ -984,6 +984,7 @@ function e_tablero($valor): string
         <?php if (puedeModificar()): ?><a href="registrar.php">Registrar pago</a><?php endif; ?>
         <a href="historial.php">Historial de pagos</a>
         <a href="reporte_uisp.php">Historial UISP</a>
+        <a href="ingresos.php">Ingresos por mes</a>
         <a href="reporte_semanal.php">Reporte semanal</a>
     </nav>
 

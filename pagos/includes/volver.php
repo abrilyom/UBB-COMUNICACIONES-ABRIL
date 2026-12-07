@@ -27,6 +27,7 @@ const UBB_NOMBRES_PAGINAS = [
     'revision_grezz.php' => 'Revisión manual',
     'revision_uisp.php' => 'Revisión UISP',
     'clientes.php' => 'Clientes',
+    'ingresos.php' => 'Ingresos',
     'reporte_semanal.php' => 'Reportes',
     'reporte_uisp.php' => 'Historial UISP',
     'activos.php' => 'Servicios activos',

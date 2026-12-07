@@ -1,0 +1,310 @@
+/* =========================================================
+   TABLERO DE INGRESOS (ingresos.php)
+   Se apoya en tablero.css (tarjetas y paneles) y listados.css (tabla).
+   Una sola serie por gráfica: el morado de la marca para las barras,
+   textos siempre en los colores de texto.
+========================================================= */
+
+.ingresos {
+    --ing-serie: #9a5aa6;
+    --ing-serie-curso: #cfaed6;
+    --ing-pista: #f3eaf5;
+    --ing-rejilla: #efe6f1;
+    --ing-base-eje: #cdbfd1;
+}
+
+/* ---------- Selector de mes ---------- */
+
+.ing-filtro {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.ing-filtro label {
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ing-filtro input {
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--cc-texto);
+    font: inherit;
+    font-size: 13px;
+}
+
+.ing-filtro button,
+.ing-csv {
+    display: inline-flex;
+    align-items: center;
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--cc-morado-medio);
+    color: #fff;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.ing-csv {
+    border: 1px solid var(--cc-borde);
+    background: #fff;
+    color: var(--cc-morado);
+}
+
+.ing-filtro button:hover { background: var(--cc-morado); }
+.ing-csv:hover { background: var(--cc-morado-suave); }
+
+/* ---------- Indicadores ---------- */
+
+.ing-kpis { margin-bottom: 20px; }
+.ingresos .cc-kpi:hover { transform: none; box-shadow: var(--cc-sombra); }
+
+.ing-cambio {
+    font-weight: 800;
+}
+
+.ing-cambio--sube { color: #1e7a45; }
+.ing-cambio--baja { color: #b42323; }
+
+/* ---------- Paneles ---------- */
+
+.ing-panel {
+    margin-bottom: 20px;
+    padding: 22px 24px;
+}
+
+.ing-panel-titulo {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.ing-panel-titulo h2 {
+    margin: 0 0 4px;
+    color: var(--cc-texto);
+    font-size: 17px;
+    font-weight: 800;
+}
+
+.ing-panel-titulo p {
+    margin: 0;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+}
+
+.ing-total {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    white-space: nowrap;
+}
+
+.ing-total span { color: var(--cc-texto-suave); font-size: 12px; }
+.ing-total strong { color: var(--cc-texto); font-size: 20px; }
+
+.ing-nota {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0 0;
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+}
+
+.ing-muestra {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+
+.ing-muestra--curso { background: var(--ing-serie-curso); }
+
+/* ---------- Gráfica de columnas ---------- */
+
+.ing-grafica {
+    position: relative;
+}
+
+.ing-grafica svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    font-family: inherit;
+}
+
+.ing-rejilla { stroke: var(--ing-rejilla); stroke-width: 1; }
+.ing-base { stroke: var(--ing-base-eje); stroke-width: 1; }
+
+.ing-eje {
+    fill: var(--cc-texto-suave);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+.ing-eje--fuerte { fill: var(--cc-texto); font-weight: 800; }
+
+.ing-valor {
+    fill: var(--cc-texto);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.ing-barra { fill: var(--ing-serie); }
+.ing-barra--curso { fill: var(--ing-serie-curso); }
+
+.ing-zona { fill: transparent; }
+.ing-columna { cursor: default; outline: none; }
+.ing-columna--activa .ing-zona,
+.ing-columna:focus-visible .ing-zona { fill: rgba(154, 90, 166, .07); }
+
+.ing-tooltip {
+    position: absolute;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 130px;
+    padding: 9px 12px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 8px 22px rgba(73, 42, 79, .16);
+    pointer-events: none;
+    transform: translateY(-100%);
+}
+
+.ing-tooltip[hidden] { display: none; }
+.ing-tooltip strong { color: var(--cc-texto); font-size: 12px; }
+.ing-tooltip span { color: var(--cc-texto); font-size: 15px; font-weight: 800; }
+.ing-tooltip small { color: var(--cc-texto-suave); font-size: 11px; }
+
+/* ---------- Avance de cobranza ---------- */
+
+.ing-avance {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ing-avance li {
+    display: grid;
+    grid-template-columns: 140px minmax(120px, 1fr) 60px minmax(220px, auto);
+    align-items: center;
+    gap: 14px;
+    padding: 9px 10px;
+    border-radius: 10px;
+}
+
+.ing-avance--elegido { background: var(--cc-morado-suave); }
+
+.ing-avance-mes { color: var(--cc-texto); font-size: 13px; font-weight: 700; }
+
+.ing-avance-pista,
+.ing-barras-pista {
+    position: relative;
+    height: 12px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--ing-pista);
+}
+
+.ing-avance-relleno,
+.ing-barras-relleno {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+    background: var(--ing-serie);
+}
+
+.ing-avance-pct {
+    color: var(--cc-texto);
+    font-size: 14px;
+    font-weight: 800;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.ing-avance-detalle {
+    color: var(--cc-texto-suave);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Forma de pago y origen ---------- */
+
+.ing-dos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.ing-barras {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ing-barras li {
+    display: grid;
+    grid-template-columns: 110px minmax(60px, 1fr) 130px;
+    align-items: center;
+    gap: 12px;
+}
+
+.ing-barras-nombre { color: var(--cc-texto); font-size: 13px; font-weight: 700; }
+
+.ing-barras-valor {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    color: var(--cc-texto);
+    font-size: 13px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.ing-barras-valor small {
+    color: var(--cc-texto-suave);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+/* ---------- Tabla ---------- */
+
+.ing-fila-elegida td { background: var(--cc-morado-suave); }
+.ingresos .hist-tabla td small { color: var(--cc-texto-suave); font-weight: 600; }
+
+@media (max-width: 1100px) {
+    .ing-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ing-dos { grid-template-columns: minmax(0, 1fr); }
+    .ing-avance li { grid-template-columns: 120px minmax(100px, 1fr) 56px; }
+    .ing-avance-detalle { grid-column: 1 / -1; }
+}
+
+@media (max-width: 700px) {
+    .ing-kpis { grid-template-columns: minmax(0, 1fr); }
+    .ing-panel-titulo { flex-direction: column; }
+    .ing-total { align-items: flex-start; }
+}
