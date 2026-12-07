@@ -43,7 +43,7 @@ $errorMensual = null;
 
 if ($vista === 'mensual') {
     try {
-        $meses = repDatosMensuales($db, $mesElegido);
+        $meses = repQuitarMesesVacios(repDatosMensuales($db, $mesElegido));
     } catch (Throwable $e) {
         error_log('Reporte mensual: ' . $e->getMessage());
         $errorMensual = 'No fue posible consultar los ingresos por mes. Intenta nuevamente más tarde.';
@@ -357,7 +357,8 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
             <div>
                 <h1>Reporte de pagos</h1>
                 <?php if ($vista === 'mensual'): ?>
-                    <p>Ingresos y cobranza de <?= h(repMesLargo($mesElegido->modify('-11 months'))) ?> a <?= h(repMesLargo($mesElegido)) ?></p>
+                    <?php $mesInicial = $meses ? reset($meses)['mes'] : $mesElegido->modify('-11 months'); ?>
+                    <p>Ingresos y cobranza<?= $mesInicial == $mesElegido ? ' de ' . h(repMesLargo($mesElegido)) : ' de ' . h(repMesLargo($mesInicial)) . ' a ' . h(repMesLargo($mesElegido)) ?></p>
                 <?php else: ?>
                     <p>Del <?= h($fechaCorta($desde)) ?> al <?= h($fechaCorta($hasta)) ?> · comparado con los <?= (int)$diasPeriodo ?> días anteriores</p>
                 <?php endif; ?>

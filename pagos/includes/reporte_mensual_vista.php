@@ -8,7 +8,9 @@ $claveElegido = $mesElegido->format("Y-m");
 $elegido = $meses[$claveElegido];
 $enCurso = $mesElegido == $mesActual;
 $mesAnterior = $mesElegido->modify("-1 month");
-$ingresoAnterior = $meses[$mesAnterior->format("Y-m")]["ingresos"];
+$ingresoAnterior = $meses[$mesAnterior->format("Y-m")]["ingresos"] ?? 0.0;
+$cuantosMeses = count($meses);
+$textoMeses = $cuantosMeses === 1 ? "este mes" : "los $cuantosMeses meses";
 $variacion = $ingresoAnterior > 0 ? ($elegido["ingresos"] - $ingresoAnterior) / $ingresoAnterior * 100 : null;
 $promedioPago = $elegido["pagos"] > 0 ? $elegido["ingresos"] / $elegido["pagos"] : 0.0;
 $porcentajeCobrado = $elegido["esperado"] > 0 ? $elegido["cobrado"] / $elegido["esperado"] * 100 : null;
@@ -107,10 +109,10 @@ $base = $g["arriba"] + $g["areaAlto"];
         <div class="rep-panel-titulo">
             <div>
                 <h2>Ingresos por mes</h2>
-                <p>Últimos 12 meses, por la fecha del pago. Incluye los pagos de UISP y los del banco; no incluye cortesías.</p>
+                <p><?= $cuantosMeses === 1 ? "Este mes" : "Últimos $cuantosMeses meses" ?>, por la fecha del pago. Incluye los pagos de UISP y los del banco; no incluye cortesías.</p>
             </div>
             <div class="rep-total">
-                <span>Total de los 12 meses</span>
+                <span>Total de <?= h($textoMeses) ?></span>
                 <strong><?= dinero($total12) ?></strong>
             </div>
         </div>

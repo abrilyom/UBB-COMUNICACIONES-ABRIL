@@ -160,6 +160,22 @@ function repDatosMensuales(mysqli $db, DateTimeImmutable $mesElegido): array {
     return $meses;
 }
 
+/**
+ * Quita los meses del principio que no tienen pagos ni mensualidades (antes
+ * de que la plataforma tuviera datos), para que la gráfica y la tabla
+ * empiecen en el primer mes con movimiento. El último mes siempre queda.
+ */
+function repQuitarMesesVacios(array $meses): array {
+    while (count($meses) > 1) {
+        $primero = reset($meses);
+        if ($primero["pagos"] > 0 || $primero["mensualidades"] > 0) {
+            break;
+        }
+        array_shift($meses);
+    }
+    return $meses;
+}
+
 /** Descarga la tabla mensual como CSV y termina. */
 function repExportarMensualCsv(array $meses, string $clave): void {
     header("Content-Type: text/csv; charset=UTF-8");
