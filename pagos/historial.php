@@ -268,7 +268,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
             </span>
             <div>
                 <h1>Movimientos de pagos</h1>
-                <p>Historial de pagos registrados: busca por cliente, número de servicio o referencia y abre su comprobante</p>
+                <p>Historial de pagos registrados: busca por cliente, número de servicio o referencia</p>
             </div>
         </div>
     </header>
