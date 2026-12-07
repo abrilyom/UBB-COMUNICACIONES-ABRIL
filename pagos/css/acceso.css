@@ -1,0 +1,141 @@
+/* =========================================================
+   ENTRADA Y CUENTA (login.php, cuenta.php)
+   Página sola, sin menú: tarjeta al centro con la marca.
+========================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body.acceso {
+    min-height: 100vh;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background:
+        radial-gradient(circle at 15% 20%, rgba(154, 90, 166, .18), transparent 45%),
+        radial-gradient(circle at 85% 80%, rgba(125, 63, 140, .16), transparent 45%),
+        #f7f2f8;
+    color: #3b2c3f;
+    font-family: "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.acceso-tarjeta {
+    width: 100%;
+    max-width: 410px;
+    padding: 34px 34px 28px;
+    border: 1px solid #eee1f1;
+    border-radius: 20px;
+    background: #fff;
+    box-shadow: 0 14px 40px rgba(90, 40, 110, .12);
+}
+
+.acceso-marca {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 24px;
+}
+
+.acceso-marca img {
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+    object-fit: cover;
+}
+
+.acceso-marca strong {
+    display: block;
+    color: #7d3f8c;
+    font-size: 20px;
+    letter-spacing: .5px;
+}
+
+.acceso-marca span {
+    color: #7a6a7e;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+}
+
+.acceso h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+}
+
+.acceso-ayuda {
+    margin: 0 0 22px;
+    color: #7a6a7e;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.acceso-campo {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+}
+
+.acceso-campo label {
+    color: #5b4a60;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.acceso-campo input {
+    height: 46px;
+    padding: 0 14px;
+    border: 1px solid #e3d3e7;
+    border-radius: 11px;
+    background: #fff;
+    color: #3b2c3f;
+    font: inherit;
+    font-size: 15px;
+}
+
+.acceso-campo input:focus {
+    outline: none;
+    border-color: #9a5aa6;
+    box-shadow: 0 0 0 3px rgba(154, 90, 166, .15);
+}
+
+.acceso-campo small { color: #8a7a8e; font-size: 12px; }
+
+.acceso-boton {
+    width: 100%;
+    height: 48px;
+    margin-top: 6px;
+    border: 0;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #9a5aa6, #7d3f8c);
+    color: #fff;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.acceso-boton:hover { filter: brightness(1.06); }
+.acceso-boton:focus-visible { outline: 3px solid #c79ad0; outline-offset: 2px; }
+
+.acceso-mensaje {
+    margin: 0 0 18px;
+    padding: 11px 14px;
+    border-radius: 11px;
+    font-size: 13.5px;
+    line-height: 1.45;
+}
+
+.acceso-mensaje--error { background: #fde7e7; color: #8f1f1f; }
+.acceso-mensaje--ok { background: #e4f5ea; color: #1e6a3d; }
+.acceso-mensaje--info { background: #f7eefa; color: #6b3478; }
+
+.acceso-pie {
+    margin: 20px 0 0;
+    color: #8a7a8e;
+    font-size: 12.5px;
+    text-align: center;
+}
+
+.acceso-pie a { color: #7d3f8c; font-weight: 700; }

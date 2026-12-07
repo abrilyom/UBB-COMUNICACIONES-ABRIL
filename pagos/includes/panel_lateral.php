@@ -29,6 +29,12 @@ $opcionesMenu = [
      "icono" => '<path d="M3 3v18h18"/><rect x="6" y="12" width="3" height="6" rx=".5"/><rect x="11" y="8" width="3" height="10" rx=".5"/><rect x="16" y="5" width="3" height="13" rx=".5"/>']
 ];
 
+// Solo los administradores administran los usuarios.
+if (function_exists('esAdministrador') && esAdministrador()) {
+    $opcionesMenu[] = ["archivo" => "usuarios.php", "texto" => "Usuarios",
+        "icono" => '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'];
+}
+
 // Usuarios de solo consulta no ven las opciones de captura.
 if (function_exists('puedeModificar') && !puedeModificar()) {
     $opcionesMenu = array_values(array_filter(

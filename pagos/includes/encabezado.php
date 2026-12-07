@@ -1,17 +1,14 @@
 <?php
 // Encabezado compartido de UBB Comunicaciones.
 
-// Usuario que entró desde la plataforma (includes/sesion.php).
+// Usuario con sesión (includes/sesion.php, usuarios propios de Pagos).
 $usuarioEncabezado = function_exists('usuarioSesion') ? usuarioSesion() : null;
 $nombreEncabezado = $usuarioEncabezado
     ? htmlspecialchars((string)$usuarioEncabezado['nombre'], ENT_QUOTES, 'UTF-8')
     : 'Sin sesión';
 $rolEncabezado = $usuarioEncabezado
     ? htmlspecialchars(UBB_ROLES_PLATAFORMA[$usuarioEncabezado['rol']] ?? (string)$usuarioEncabezado['rol'], ENT_QUOTES, 'UTF-8')
-    : 'Entra desde la plataforma';
-$urlPlataformaEncabezado = function_exists('urlPlataformaNavegador')
-    ? htmlspecialchars(urlPlataformaNavegador(), ENT_QUOTES, 'UTF-8')
-    : '#';
+    : 'Modo de emergencia';
 ?>
 <header class="encabezado ubb-encabezado-ref">
     <div class="marca">
@@ -57,7 +54,7 @@ $urlPlataformaEncabezado = function_exists('urlPlataformaNavegador')
             </span>
         </div>
 
-        <div class="ubb-perfil">
+        <<?php echo $usuarioEncabezado ? 'a href="cuenta.php" title="Mi cuenta: cambiar contraseña"' : 'div'; ?> class="ubb-perfil" style="color:inherit;text-decoration:none">
             <span class="ubb-avatar" aria-hidden="true">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
                 <?php if ($usuarioEncabezado): ?><span class="ubb-avatar-activo"></span><?php endif; ?>
@@ -66,13 +63,13 @@ $urlPlataformaEncabezado = function_exists('urlPlataformaNavegador')
                 <span class="ubb-usuario-nombre"><?php echo $nombreEncabezado; ?></span>
                 <small class="ubb-usuario-rol"><?php echo $rolEncabezado; ?></small>
             </span>
-        </div>
+        </<?php echo $usuarioEncabezado ? 'a' : 'div'; ?>>
         <?php if ($usuarioEncabezado): ?>
         <a class="ubb-salir-visual" href="?salir=1" title="Salir" aria-label="Salir">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
         </a>
         <?php else: ?>
-        <a class="ubb-salir-visual" href="<?php echo $urlPlataformaEncabezado; ?>" title="Entrar desde la plataforma" aria-label="Entrar desde la plataforma">
+        <a class="ubb-salir-visual" href="login.php" title="Entrar con tu usuario" aria-label="Entrar con tu usuario">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17l5-5-5-5M19 12H7"/><path d="M11 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/></svg>
         </a>
         <?php endif; ?>
