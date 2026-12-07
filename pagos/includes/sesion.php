@@ -20,7 +20,14 @@
  *                            "Entrar" y "Salir". Por defecto http://192.168.102.221:8081/
  * La llave es la misma de los avisos (/etc/ubb-plataforma-avisos.key).
  *
- * Por ahora no bloquea: sin sesión, las páginas funcionan como antes.
+ * Sin sesión no se abre ninguna página de Pagos: se pide entrar desde la
+ * plataforma. Los scripts del cron (CLI) y la API v1 (con su propio token)
+ * no pasan por aquí.
+ *
+ * Emergencia (la plataforma no responde y hay que seguir cobrando): crear el
+ * archivo /var/www/ubb_config/pagos_sin_sesion dentro del contenedor, o poner
+ * UBB_PAGOS_SIN_SESION=1. Mientras exista, las páginas abren sin sesión.
+ * Borrarlo en cuanto la plataforma vuelva.
  */
 
 if (PHP_SAPI === 'cli') {
@@ -200,6 +207,61 @@ if (isset($_GET['sso'])) {
 
     // Quita el pase de la barra de direcciones (y del historial del navegador).
     header('Location: ' . urlActualSinPase());
+    exit;
+}
+
+/** La petición viene de JavaScript (fetch) y espera JSON. */
+function pideJsonSesion(): bool
+{
+    return str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+        || ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'fetch'
+        || isset($_GET['buscar_clientes']) || isset($_GET['obtener_obligaciones']) || isset($_GET['obtener_referencia_ubb']);
+}
+
+/** Modo de emergencia: se permite entrar sin sesión. */
+function sesionDesactivada(): bool
+{
+    return getenv('UBB_PAGOS_SIN_SESION') === '1'
+        || is_file('/var/www/ubb_config/pagos_sin_sesion');
+}
+
+/*
+ * Sin sesión no se entra: todo lo que se hace en Pagos queda a nombre de
+ * un usuario de la plataforma.
+ */
+if (usuarioSesion() === null && !sesionDesactivada()) {
+    http_response_code(401);
+    header('Cache-Control: no-store');
+    $mensajeSesion = 'Para usar Pagos entra desde la plataforma administrativa con tu usuario.';
+
+    if (pideJsonSesion()) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'ok' => false,
+            'error' => 'Tu sesión terminó. Vuelve a entrar desde la plataforma.',
+            'mensaje' => 'Tu sesión terminó. Vuelve a entrar desde la plataforma.',
+            'sesion' => false,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    $urlPlataformaSesion = htmlspecialchars(urlPlataformaNavegador(), ENT_QUOTES, 'UTF-8');
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>Entrar a Pagos - UBB Comunicaciones</title>'
+        . '<style>body{font-family:system-ui,"Segoe UI",sans-serif;background:#f7f2f8;color:#3b2f40;display:flex;'
+        . 'align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;box-sizing:border-box}'
+        . '.caja{background:#fff;padding:34px 38px;border-radius:18px;max-width:440px;text-align:center;'
+        . 'box-shadow:0 8px 30px rgba(90,40,110,.12)}img{width:76px;height:76px;border-radius:16px;object-fit:cover}'
+        . 'h1{font-size:22px;margin:16px 0 8px}p{margin:0 0 22px;color:#6f6175;line-height:1.5}'
+        . 'a{display:inline-block;padding:12px 22px;border-radius:11px;background:#9a5aa6;color:#fff;'
+        . 'font-weight:700;text-decoration:none}a:hover{background:#7d3f8c}</style></head><body>'
+        . '<div class="caja"><img src="/assets/img/logo-ubb.jpg" alt="UBB Comunicaciones">'
+        . '<h1>Entra desde la plataforma</h1>'
+        . '<p>' . htmlspecialchars($mensajeSesion, ENT_QUOTES, 'UTF-8')
+        . ' Ahí da clic en <strong>Pagos</strong> y se abrirá con tu sesión.</p>'
+        . '<a href="' . $urlPlataformaSesion . '">Ir a la plataforma</a></div></body></html>';
     exit;
 }
 
