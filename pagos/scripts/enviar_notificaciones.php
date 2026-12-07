@@ -25,6 +25,10 @@ declare(strict_types=1);
  *   TWILIO_TOKEN=...
  *   TWILIO_FROM=+1...
  *
+ * No se envían (quedan DESCARTADA con su motivo): los avisos con más de
+ * UBB_HORAS_VIGENCIA_AVISO horas en la cola, y los recordatorios de una
+ * mensualidad que ya se pagó en Pagos o que UISP marca pagada.
+ *
  * Con PROVEEDOR=ninguno (o sin archivo) solo muestra los mensajes; el
  * personal puede enviarlos manualmente desde el módulo Notificaciones.
  *
@@ -180,11 +184,32 @@ try {
     echo $enviar ? "MODO: ENVIAR\n\n" : "MODO: VISTA PREVIA (no se envía nada)\n\n";
 
     $maxIntentos = UBB_MAX_INTENTOS_NOTIFICACION;
+    $horasVigencia = UBB_HORAS_VIGENCIA_AVISO;
+    $sinEnviar = "(estado = 'PENDIENTE' OR (estado = 'ERROR' AND intentos < $maxIntentos))";
+
+    // Los avisos que llevan más de 2 días esperando ya no se mandan: llegarían
+    // tarde (p. ej. un "vence hoy" de la semana pasada).
+    $viejos = (int)$conexion->query("
+        SELECT COUNT(*) FROM notificaciones_cola
+        WHERE $sinEnviar AND fecha_creacion < NOW() - INTERVAL $horasVigencia HOUR
+    ")->fetch_row()[0];
+
+    if ($viejos > 0) {
+        if ($enviar) {
+            $conexion->query("
+                UPDATE notificaciones_cola
+                SET estado = 'DESCARTADA',
+                    respuesta_proveedor = 'Llevaba más de $horasVigencia horas en la cola; ya no se envía.'
+                WHERE $sinEnviar AND fecha_creacion < NOW() - INTERVAL $horasVigencia HOUR
+            ");
+        }
+        echo ($enviar ? 'Descartados' : 'Se descartarían') . " por viejos (más de $horasVigencia h): $viejos\n";
+    }
+
     $pendientes = $conexion->query("
-        SELECT id_notificacion, id_cliente, id_servicio, tipo, datos_json, intentos
+        SELECT id_notificacion, id_cliente, id_servicio, id_obligacion, tipo, datos_json, intentos
         FROM notificaciones_cola
-        WHERE estado = 'PENDIENTE'
-           OR (estado = 'ERROR' AND intentos < $maxIntentos)
+        WHERE $sinEnviar AND fecha_creacion >= NOW() - INTERVAL $horasVigencia HOUR
         ORDER BY fecha_creacion ASC
         LIMIT 200
     ")->fetch_all(MYSQLI_ASSOC);
@@ -192,9 +217,30 @@ try {
     echo "Mensajes por enviar: " . count($pendientes) . "\n\n";
 
     if (!$pendientes) {
-        registrarEjecucion($conexion, 'NOTIFICACIONES', $enviar, $inicio, ['pendientes' => 0]);
+        registrarEjecucion($conexion, 'NOTIFICACIONES', $enviar, $inicio, ['pendientes' => 0, 'descartadas' => $enviar ? $viejos : 0]);
         exit(0);
     }
+
+    // Un recordatorio se revisa otra vez justo antes de mandarlo: pudo pagarse
+    // (en Pagos o en UISP) desde que se encoló.
+    $revisarObligacion = $conexion->prepare("
+        SELECT o.estado,
+               o.monto - COALESCE((
+                   SELECT SUM(po.monto_aplicado)
+                   FROM pagos_obligaciones po
+                   INNER JOIN pagos p ON p.id_pago = po.id_pago
+                   WHERE po.id_obligacion = o.id_obligacion AND p.estado_pago = 'PAGADO'
+               ), 0) AS saldo,
+               " . UBB_SQL_FACTURA_AVISO . "
+        FROM obligaciones_pago o
+        LEFT JOIN uisp_facturas f ON f.uisp_invoice_id = o.uisp_invoice_id
+        WHERE o.id_obligacion = ?
+    ");
+    $marcarDescartada = $conexion->prepare("
+        UPDATE notificaciones_cola SET estado = 'DESCARTADA', respuesta_proveedor = ?
+        WHERE id_notificacion = ?
+    ");
+    $descartadas = $enviar ? $viejos : 0;
 
     // Nombre y teléfono desde la plataforma (solo lectura).
     $plataforma = conectarPlataformaCli();
@@ -234,6 +280,36 @@ try {
         $texto = redactarNotificacion($tipo, $nombre, $idServicio, $datos);
 
         echo "— #$idNotificacion $tipo | cliente $idCliente | tel. " . ($telefono ?? 'SIN TELÉFONO') . "\n";
+
+        $motivoDescarte = null;
+        if ($fila['id_obligacion'] !== null
+            && in_array($tipo, ['RECORDATORIO_PREVIO', 'RECORDATORIO_HOY', 'ULTIMO_AVISO'], true)) {
+            $idObligacion = (int)$fila['id_obligacion'];
+            $revisarObligacion->bind_param('i', $idObligacion);
+            $revisarObligacion->execute();
+            $obligacion = $revisarObligacion->get_result()->fetch_assoc();
+
+            if (!$obligacion) {
+                $motivoDescarte = 'La mensualidad ya no existe.';
+            } elseif ($obligacion['estado'] !== 'PENDIENTE') {
+                $motivoDescarte = "La mensualidad ya está {$obligacion['estado']}.";
+            } else {
+                $revision = revisarMensualidadParaAviso($obligacion);
+                if (!$revision['avisar']) {
+                    $motivoDescarte = $revision['motivo'] . '.';
+                }
+            }
+        }
+
+        if ($motivoDescarte !== null) {
+            echo "  · No se envía: $motivoDescarte\n\n";
+            if ($enviar) {
+                $marcarDescartada->bind_param('si', $motivoDescarte, $idNotificacion);
+                $marcarDescartada->execute();
+                $descartadas++;
+            }
+            continue;
+        }
 
         if (!$enviar) {
             echo '  ' . str_replace("\n", "\n  ", $texto) . "\n\n";
@@ -279,12 +355,13 @@ try {
     $actualizar->close();
 
     echo "===== RESUMEN =====\n";
-    echo "Enviadas: $enviadas | Con error o sin teléfono: $errores\n";
+    echo "Enviadas: $enviadas | Con error o sin teléfono: $errores | Descartadas: $descartadas\n";
 
     registrarEjecucion($conexion, 'NOTIFICACIONES', $enviar, $inicio, [
         'pendientes' => count($pendientes),
         'enviadas' => $enviadas,
         'errores' => $errores,
+        'descartadas' => $descartadas,
     ]);
 
 } catch (Throwable $e) {

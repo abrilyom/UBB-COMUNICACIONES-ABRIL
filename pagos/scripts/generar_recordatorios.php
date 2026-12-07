@@ -9,6 +9,9 @@ declare(strict_types=1);
  *   - RECORDATORIO_HOY:    la mensualidad vence hoy.
  *   - ULTIMO_AVISO:        hoy termina el periodo de gracia (día 10).
  *
+ * Igual que los cortes, cada mensualidad se confirma con su factura de UISP:
+ * si UISP ya la marca pagada (o no está sincronizada), no se avisa.
+ *
  * Cada aviso se encola una sola vez por mensualidad, aunque el script se
  * ejecute varias veces el mismo día. El envío lo hace enviar_notificaciones.php.
  *
@@ -48,7 +51,8 @@ try {
     $stmt = $conexion->prepare("
         SELECT o.id_obligacion, o.id_cliente, o.id_servicio, o.fecha_vencimiento,
                o.referencia_cobro,
-               o.monto - COALESCE(a.total_pagado, 0) AS saldo
+               o.monto - COALESCE(a.total_pagado, 0) AS saldo,
+               " . UBB_SQL_FACTURA_AVISO . "
         FROM obligaciones_pago o
         LEFT JOIN (
             SELECT po.id_obligacion, SUM(po.monto_aplicado) AS total_pagado
@@ -57,6 +61,7 @@ try {
             WHERE p.estado_pago = 'PAGADO'
             GROUP BY po.id_obligacion
         ) a ON a.id_obligacion = o.id_obligacion
+        LEFT JOIN uisp_facturas f ON f.uisp_invoice_id = o.uisp_invoice_id
         WHERE o.concepto = 'MENSUALIDAD'
           AND o.estado = 'PENDIENTE'
           AND DATE(o.fecha_vencimiento) = ?
@@ -64,6 +69,7 @@ try {
     ");
 
     $total = 0;
+    $omitidos = 0;
 
     foreach ($avisos as $tipo => $fechaVencimiento) {
         $fecha = $fechaVencimiento->format('Y-m-d');
@@ -74,6 +80,15 @@ try {
         echo "$tipo (vencimiento $fecha): " . count($filas) . " mensualidad(es)\n";
 
         foreach ($filas as $fila) {
+            // Antes de avisar se confirma con la factura de UISP (puede estar pagada allá).
+            $revision = revisarMensualidadParaAviso($fila);
+
+            if (!$revision['avisar']) {
+                $omitidos++;
+                echo "  · Obligación {$fila['id_obligacion']} (servicio {$fila['id_servicio']}): no se avisa. {$revision['motivo']}.\n";
+                continue;
+            }
+
             $total++;
 
             if (!$confirmar) {
@@ -89,7 +104,7 @@ try {
                 (string)$fila['id_obligacion'],
                 [
                     'fecha' => (new DateTimeImmutable($fila['fecha_vencimiento']))->format('d/m/Y'),
-                    'saldo' => number_format((float)$fila['saldo'], 2, '.', ','),
+                    'saldo' => number_format($revision['saldo'], 2, '.', ','),
                     'referencia' => (string)$fila['referencia_cobro'],
                 ]
             );
@@ -103,11 +118,12 @@ try {
     $stmt->close();
 
     echo "\nTotal de avisos: $total\n";
+    echo "No se avisan (pagadas en UISP o sin confirmar): $omitidos\n";
     echo $confirmar
         ? "Avisos encolados. Ejecuta enviar_notificaciones.php para mandarlos.\n"
         : "SIMULACIÓN COMPLETADA. Para encolar, agrega --confirmar.\n";
 
-    registrarEjecucion($conexion, 'RECORDATORIOS', $confirmar, $inicio, ['avisos' => $total]);
+    registrarEjecucion($conexion, 'RECORDATORIOS', $confirmar, $inicio, ['avisos' => $total, 'omitidos' => $omitidos]);
 
 } catch (Throwable $e) {
     if (isset($conexion) && $conexion instanceof mysqli) {

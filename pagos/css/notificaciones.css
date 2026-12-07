@@ -405,3 +405,70 @@ body > .contenedor.nt-page {
         width: 100%;
     }
 }
+
+/* Avisos automáticos (cola de WhatsApp / SMS) */
+.nt-aviso {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 800;
+    white-space: nowrap;
+    color: #5b5466;
+    background: #f0edf3;
+}
+
+.nt-aviso-enviada {
+    color: #1f6b3a;
+    background: #e3f5e9;
+}
+
+.nt-aviso-error,
+.nt-aviso-sin_telefono {
+    color: #a32929;
+    background: #fde8e8;
+}
+
+.nt-aviso-pendiente {
+    color: #765000;
+    background: #fff3cf;
+}
+
+.nt-aviso-detalle {
+    display: block;
+    margin-top: 3px;
+    color: #7a7385;
+    font-size: 11px;
+}
+
+.nt-cola {
+    margin-top: 18px;
+}
+
+.nt-cola-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 4px 0;
+}
+
+.nt-cola-cabecera h2 {
+    margin: 0;
+    font-size: 16px;
+}
+
+.nt-cola-texto,
+.nt-cola-resumen {
+    margin: 8px 4px 12px;
+    color: #5b5466;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.nt-cola-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 16px;
+}

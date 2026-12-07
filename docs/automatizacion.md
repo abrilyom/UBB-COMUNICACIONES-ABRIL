@@ -710,3 +710,18 @@ mariadb ubb_pagos < db/migraciones/2026-12-14_pagos_cancelaciones.sql
 ```
 
 Mientras no se aplique la migración, el botón no aparece.
+
+### Qué revisa el sistema antes de avisar (2026-12-07)
+
+- **Recordatorios confirmados con UISP:** igual que los cortes, si la mensualidad viene de una factura de UISP y UISP la marca PAGADA o ANULADA, no se avisa; si está PENDIENTE o PARCIAL se avisa por el saldo menor. Si la factura no está sincronizada, no se avisa (no se puede confirmar el adeudo). La página Notificaciones aplica la misma regla.
+- **Se revisa otra vez al enviar:** un recordatorio que se pagó entre que se encoló y se envía queda DESCARTADA con su motivo.
+- **Avisos viejos:** lo que lleva más de 48 horas en la cola queda DESCARTADA (llegaría tarde). Requiere la migración `db/migraciones/2026-12-16_notificaciones_descartadas.sql`.
+- **Pago recibido:** se encola también al registrar un pago en la oficina (`registrar.php`) y al aplicar un pago de UISP (`aplicar_pagos_uisp.php`), solo si es dinero (no cortesía ni saldo de UISP), está PAGADO y es de los últimos 2 días.
+- **Página Notificaciones:** muestra por mensualidad el estado de su aviso automático (en espera, enviado, error, sin teléfono, descartado) y los avisos de los últimos 7 días.
+
+Para activar el envío cuando haya proveedor, en el crontab de root de dns-server (el script corre dentro del contenedor):
+
+```cron
+0 9 * * * docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/generar_recordatorios.php --confirmar >> /var/log/ubb/notificaciones.log 2>&1
+5 9 * * * docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/enviar_notificaciones.php --enviar >> /var/log/ubb/notificaciones.log 2>&1
+```

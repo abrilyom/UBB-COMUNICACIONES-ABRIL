@@ -7,8 +7,53 @@ function escNotificacion($valor) {
     return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
+require_once __DIR__ . "/includes/notificaciones_cola.php";
+
 $notificaciones = [];
 $errorCarga = null;
+$pagadasEnUisp = 0;
+$avisosPorObligacion = [];
+$avisosRecientes = [];
+$conteoCola = [];
+$colaDisponible = false;
+
+const NT_TIPOS_AVISO = [
+    "RECORDATORIO_PREVIO" => "3 días antes",
+    "RECORDATORIO_HOY" => "Vence hoy",
+    "ULTIMO_AVISO" => "Último día de gracia",
+    "SUSPENSION" => "Suspensión",
+    "PAGO_RECIBIDO" => "Pago recibido",
+];
+
+const NT_ESTADOS_AVISO = [
+    "PENDIENTE" => "En espera",
+    "ENVIADA" => "Enviado",
+    "ERROR" => "Error al enviar",
+    "SIN_TELEFONO" => "Sin teléfono válido",
+    "DESCARTADA" => "Descartado",
+];
+
+/** Proveedor de mensajes configurado en el servidor (el mismo archivo que usa enviar_notificaciones.php). */
+function proveedorNotificaciones(): string
+{
+    $archivo = "/etc/ubb-notificaciones.env";
+    $config = is_readable($archivo) ? parse_ini_file($archivo, false, INI_SCANNER_RAW) : false;
+
+    return strtolower((string)(is_array($config) ? ($config["PROVEEDOR"] ?? "ninguno") : "ninguno"));
+}
+
+/** Segundos entre la hora de la base de datos (NOW(), puede ser UTC) y la de México. */
+$desfaseBaseDatos = 0;
+
+/** Fecha de la cola (la pone la base con NOW()) en hora de México. */
+function fechaAviso(?string $fecha): string
+{
+    global $desfaseBaseDatos;
+
+    return $fecha ? date("d/m H:i", strtotime($fecha) + $desfaseBaseDatos) : "";
+}
+
+$proveedorAvisos = proveedorNotificaciones();
 
 $categorias = [
     "proximo" => 0,
@@ -37,7 +82,8 @@ try {
             GREATEST(
                 o.monto - COALESCE(a.total_pagado, 0),
                 0
-            ) AS saldo_pendiente
+            ) AS saldo_pendiente,
+            " . UBB_SQL_FACTURA_AVISO . "
         FROM obligaciones_pago o
         LEFT JOIN (
             SELECT
@@ -49,6 +95,7 @@ try {
             WHERE p.estado_pago = 'PAGADO'
             GROUP BY po.id_obligacion
         ) a ON a.id_obligacion = o.id_obligacion
+        LEFT JOIN uisp_facturas f ON f.uisp_invoice_id = o.uisp_invoice_id
         WHERE o.concepto = 'MENSUALIDAD'
           AND o.estado = 'PENDIENTE'
           AND o.fecha_vencimiento IS NOT NULL
@@ -57,7 +104,71 @@ try {
     ";
 
     $resultado = $conexion->query($sql);
-    $obligaciones = $resultado->fetch_all(MYSQLI_ASSOC);
+    $obligaciones = [];
+
+    // Igual que los cortes: si UISP ya marca pagada la factura, no se avisa.
+    foreach ($resultado->fetch_all(MYSQLI_ASSOC) as $fila) {
+        $revision = revisarMensualidadParaAviso([
+            "saldo" => $fila["saldo_pendiente"],
+            "uisp_invoice_id" => $fila["uisp_invoice_id"],
+            "uisp_estado" => $fila["uisp_estado"],
+            "uisp_saldo" => $fila["uisp_saldo"],
+        ]);
+
+        if ($revision["pagada"]) {
+            $pagadasEnUisp++;
+            continue;
+        }
+
+        $fila["saldo_pendiente"] = $revision["saldo"];
+        $fila["sin_confirmar"] = $revision["avisar"] ? null : $revision["motivo"];
+        $obligaciones[] = $fila;
+    }
+
+    // Avisos automáticos (notificaciones_cola). Si la tabla aún no existe, la
+    // página sigue funcionando sin esta parte.
+    try {
+        // Redondeado a 15 minutos, para no arrastrar los segundos de la consulta.
+        $horaBase = strtotime((string)$conexion->query("SELECT NOW()")->fetch_row()[0]);
+        $desfaseBaseDatos = (int)(round((time() - $horaBase) / 900) * 900);
+
+        if ($obligaciones) {
+            $idsObligaciones = implode(",", array_map(fn($f) => (int)$f["id_obligacion"], $obligaciones));
+            $resultadoCola = $conexion->query("
+                SELECT id_obligacion, tipo, estado, fecha_creacion, fecha_envio, respuesta_proveedor
+                FROM notificaciones_cola
+                WHERE id_obligacion IN ($idsObligaciones)
+                  AND tipo IN ('RECORDATORIO_PREVIO', 'RECORDATORIO_HOY', 'ULTIMO_AVISO')
+                ORDER BY id_notificacion
+            ");
+            while ($aviso = $resultadoCola->fetch_assoc()) {
+                // Queda el último aviso de cada mensualidad.
+                $avisosPorObligacion[(int)$aviso["id_obligacion"]] = $aviso;
+            }
+        }
+
+        $avisosRecientes = $conexion->query("
+            SELECT id_notificacion, id_cliente, id_servicio, tipo, estado, telefono,
+                   fecha_creacion, fecha_envio, respuesta_proveedor
+            FROM notificaciones_cola
+            WHERE fecha_creacion >= NOW() - INTERVAL 7 DAY
+            ORDER BY id_notificacion DESC
+            LIMIT 30
+        ")->fetch_all(MYSQLI_ASSOC);
+
+        $resultadoConteo = $conexion->query("
+            SELECT estado, COUNT(*) AS total
+            FROM notificaciones_cola
+            WHERE fecha_creacion >= NOW() - INTERVAL 7 DAY
+            GROUP BY estado
+        ");
+        while ($conteo = $resultadoConteo->fetch_assoc()) {
+            $conteoCola[$conteo["estado"]] = (int)$conteo["total"];
+        }
+        $colaDisponible = true;
+    } catch (Throwable $e) {
+        error_log("Notificaciones: no se pudo leer notificaciones_cola: " . $e->getMessage());
+    }
 
     /*
      * Consultar los clientes y servicios en la plataforma remota.
@@ -189,7 +300,9 @@ try {
             "situacion" => $situacion,
             "saldo" => $saldo,
             "referencia" => $referencia,
-            "mensaje" => $mensaje
+            "mensaje" => $mensaje,
+            "aviso" => $avisosPorObligacion[(int)$obligacion["id_obligacion"]] ?? null,
+            "sin_confirmar" => $obligacion["sin_confirmar"]
         ];
     }
 
@@ -334,7 +447,11 @@ $totalNotificaciones = count($notificaciones);
 
             <span class="adeudos-ayuda">
                 <strong><?= number_format($totalNotificaciones) ?></strong> mensualidades con saldo pendiente.
-                Los pagos confirmados y sus abonos se descuentan del saldo. La búsqueda y los filtros se aplican al momento.
+                Los pagos confirmados y sus abonos se descuentan del saldo.
+                <?php if ($pagadasEnUisp > 0): ?>
+                    No se muestran <strong><?= number_format($pagadasEnUisp) ?></strong> que UISP ya marca pagadas.
+                <?php endif; ?>
+                La búsqueda y los filtros se aplican al momento.
             </span>
 
         </div>
@@ -355,13 +472,14 @@ $totalNotificaciones = count($notificaciones);
                             <th>Vencimiento</th>
                             <th class="hist-num">Saldo</th>
                             <th>Situación</th>
+                            <th>Aviso automático</th>
                             <th>Acción</th>
                         </tr>
                     </thead>
                     <tbody>
                     <?php if (!$notificaciones): ?>
                         <tr>
-                            <td colspan="6" class="hist-vacio">
+                            <td colspan="7" class="hist-vacio">
                                 No hay mensualidades pendientes con saldo por cobrar.
                             </td>
                         </tr>
@@ -407,6 +525,24 @@ $totalNotificaciones = count($notificaciones);
                                     <span class="nt-estado nt-estado-<?= escNotificacion($fila["tipo"]) ?>">
                                         <?= escNotificacion($fila["situacion"]) ?>
                                     </span>
+                                    <?php if ($fila["sin_confirmar"]): ?>
+                                        <span class="nt-aviso-detalle" title="<?= escNotificacion($fila["sin_confirmar"]) ?>">Adeudo sin confirmar en UISP</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="hist-cliente">
+                                    <?php $aviso = $fila["aviso"]; ?>
+                                    <?php if ($aviso): ?>
+                                        <span class="nt-aviso nt-aviso-<?= escNotificacion(strtolower($aviso["estado"])) ?>"
+                                              title="<?= escNotificacion($aviso["respuesta_proveedor"] ?? "") ?>">
+                                            <?= escNotificacion(NT_ESTADOS_AVISO[$aviso["estado"]] ?? $aviso["estado"]) ?>
+                                        </span>
+                                        <span class="nt-aviso-detalle">
+                                            <?= escNotificacion(NT_TIPOS_AVISO[$aviso["tipo"]] ?? $aviso["tipo"]) ?>
+                                            · <?= escNotificacion(fechaAviso($aviso["fecha_envio"] ?? $aviso["fecha_creacion"])) ?>
+                                        </span>
+                                    <?php else: ?>
+                                        <span class="nt-aviso-detalle">—</span>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <?php if ($fila["telefono"] !== ""): ?>
@@ -414,7 +550,8 @@ $totalNotificaciones = count($notificaciones);
                                             type="button"
                                             class="hist-boton hist-boton--principal nt-btn-copiar"
                                             data-mensaje="<?= escNotificacion($fila["mensaje"]) ?>"
-                                        >Copiar mensaje</button>
+                                            <?php if (($aviso["estado"] ?? "") === "ENVIADA"): ?>title="El aviso automático ya se envió por WhatsApp"<?php endif; ?>
+                                        ><?= ($aviso["estado"] ?? "") === "ENVIADA" ? "Copiar de nuevo" : "Copiar mensaje" ?></button>
                                     <?php else: ?>
                                         <span class="nt-falta-telefono">Falta teléfono</span>
                                     <?php endif; ?>
@@ -430,6 +567,78 @@ $totalNotificaciones = count($notificaciones);
                 Mostrando <strong id="ntFilasVisibles"><?= $totalNotificaciones ?></strong>
                 de <?= $totalNotificaciones ?> mensualidades
             </div>
+
+        </section>
+
+
+        <!-- =================================================
+             AVISOS AUTOMÁTICOS (cola de WhatsApp / SMS)
+        ================================================== -->
+
+        <section class="cc-panel hist-tabla nt-cola" id="nt-cola">
+
+            <div class="nt-cola-cabecera">
+                <h2>Avisos automáticos</h2>
+                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
+                    <span class="nt-aviso nt-aviso-pendiente">Envío automático sin proveedor</span>
+                <?php else: ?>
+                    <span class="nt-aviso nt-aviso-enviada">Envío por <?= escNotificacion($proveedorAvisos === "whatsapp_cloud" ? "WhatsApp" : "SMS") ?></span>
+                <?php endif; ?>
+            </div>
+
+            <p class="nt-cola-texto">
+                El sistema prepara solo los avisos de cada día: 3 días antes del vencimiento, el día que vence,
+                el último día de gracia, la suspensión y el pago recibido.
+                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
+                    Mientras no haya un proveedor de WhatsApp contratado, quedan en espera y se envían con
+                    <strong>Copiar mensaje</strong>.
+                <?php else: ?>
+                    Se envían solos; antes de mandar un recordatorio se revisa otra vez que no esté pagado.
+                <?php endif; ?>
+            </p>
+
+            <?php if (!$colaDisponible): ?>
+                <p class="nt-cola-texto">No se pudo leer la cola de avisos (¿falta aplicar la migración de automatización?).</p>
+            <?php else: ?>
+                <p class="nt-cola-resumen">
+                    Últimos 7 días:
+                    <?php foreach (NT_ESTADOS_AVISO as $clave => $texto): ?>
+                        <span><?= escNotificacion($texto) ?>: <strong><?= number_format($conteoCola[$clave] ?? 0) ?></strong></span>
+                    <?php endforeach; ?>
+                </p>
+
+                <div class="hist-tabla-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Fecha</th>
+                                <th>Aviso</th>
+                                <th>Servicio</th>
+                                <th>Estado</th>
+                                <th>Detalle</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php if (!$avisosRecientes): ?>
+                            <tr><td colspan="5" class="hist-vacio">No hay avisos en los últimos 7 días.</td></tr>
+                        <?php endif; ?>
+                        <?php foreach ($avisosRecientes as $aviso): ?>
+                            <tr>
+                                <td><?= escNotificacion(fechaAviso($aviso["fecha_envio"] ?? $aviso["fecha_creacion"])) ?></td>
+                                <td><?= escNotificacion(NT_TIPOS_AVISO[$aviso["tipo"]] ?? $aviso["tipo"]) ?></td>
+                                <td>#<?= escNotificacion($aviso["id_servicio"]) ?></td>
+                                <td>
+                                    <span class="nt-aviso nt-aviso-<?= escNotificacion(strtolower($aviso["estado"])) ?>">
+                                        <?= escNotificacion(NT_ESTADOS_AVISO[$aviso["estado"]] ?? $aviso["estado"]) ?>
+                                    </span>
+                                </td>
+                                <td class="nt-aviso-detalle"><?= escNotificacion(mb_strimwidth((string)($aviso["respuesta_proveedor"] ?? ""), 0, 120, "…", "UTF-8")) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php endif; ?>
 
         </section>
 

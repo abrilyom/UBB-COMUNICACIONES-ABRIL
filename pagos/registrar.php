@@ -4,6 +4,7 @@ require_once __DIR__ . "/includes/sesion.php";
 require_once "conexion.php";
 require_once __DIR__ . "/../vendor/autoload.php";
 require_once __DIR__ . "/includes/ticket_pago.php";
+require_once __DIR__ . "/includes/notificaciones_cola.php";
 
 /* Búsqueda de solo lectura de clientes y servicios remotos. */
 if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["buscar_clientes"])) {
@@ -969,6 +970,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $transaccionIniciada = false;
             $registro_ok = true;
+
+            // Aviso "recibimos tu pago" (se manda cuando haya proveedor de WhatsApp).
+            // Si falla, el pago ya quedó guardado: solo se anota en el log.
+            try {
+                encolarPagoRecibido($conexion, (int)$id_pago);
+            } catch (Throwable $errorAviso) {
+                error_log("Pago $id_pago: no se pudo encolar el aviso de pago recibido: " . $errorAviso->getMessage());
+            }
 
         } catch (Throwable $e) {
 

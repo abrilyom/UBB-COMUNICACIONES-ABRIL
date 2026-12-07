@@ -44,6 +44,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/../includes/entorno_cli.php';
+require_once __DIR__ . '/../includes/notificaciones_cola.php';
 
 const UISP_APLICAR_PROCESO = 'APLICAR_PAGOS_UISP';
 const UISP_METODOS_DINERO = ['EFECTIVO', 'TRANSFERENCIA', 'DEPOSITO', 'TARJETA'];
@@ -714,6 +715,15 @@ try {
 
             marcarResultado($conexion, $idImportacion, 'APLICADO', $idPago, $idCliente, $idServicio, $sobrantePorConfirmar);
             $conexion->commit();
+
+            // Aviso "recibimos tu pago" (solo pagos de dinero de los últimos 2 días).
+            try {
+                if (encolarPagoRecibido($conexion, $idPago)) {
+                    $contadores['avisos_pago'] = ($contadores['avisos_pago'] ?? 0) + 1;
+                }
+            } catch (Throwable $errorAviso) {
+                echo "  · Pago $idPago: no se pudo encolar el aviso de pago recibido: {$errorAviso->getMessage()}\n";
+            }
         } catch (RevisionPagoUisp $e) {
             $conexion->rollback();
             $motivo = $e->getMessage();
