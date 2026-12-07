@@ -119,12 +119,6 @@ $iconos = [
 
     <?php else: ?>
 
-        <div class="cc-panel cr-aviso">
-            Pagos solo corta y reactiva en automático los servicios donde RADIUS responde bien y el equipo coincide
-            con la plataforma (mismo usuario PPPoE, IP o MAC). Los demás quedan aquí. Conforme Jamileth y el
-            ingeniero completan los datos, el servicio sale de esta lista solo.
-        </div>
-
         <div class="cc-kpis hist-kpis">
             <?php foreach (CASOS_REVISION_GREZZ as $clave => $c): ?>
             <a class="cc-kpi <?= $colores[$clave] ?> cr-kpi" href="#caso-<?= strtolower($clave) ?>">
