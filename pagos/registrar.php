@@ -531,6 +531,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif (!ctype_digit((string)$id_cliente) || (int)$id_cliente <= 0) {
         $error = "El identificador del cliente no es válido.";
 
+    } elseif (trim((string)$id_servicio) === "") {
+        // Todo pago va ligado a un servicio: así un cliente con varios
+        // servicios no tiene pagos que no se sabe a cuál corresponden.
+        $error = "Selecciona el servicio del cliente al que corresponde el pago.";
+
     } elseif (
         $id_servicio !== ""
         && (!ctype_digit((string)$id_servicio) || (int)$id_servicio <= 0)
@@ -1391,7 +1396,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </div>
 
                 <div class="campo">
-                    <label for="id_servicio">ID del servicio <span class="registro-ui__opcional">Opcional</span></label>
+                    <label for="id_servicio">ID del servicio</label>
                     <input
                         type="number"
                         id="id_servicio"

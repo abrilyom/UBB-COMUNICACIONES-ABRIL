@@ -330,27 +330,14 @@
       serviciosCliente.appendChild(elemento(
         'p',
         'registro-ui__sin-servicios',
-        'Este cliente no tiene servicios asociados.'
+        'Este cliente no tiene servicios asociados. Para registrar un pago, ' +
+        'primero debe tener un servicio en la plataforma administrativa.'
       ));
 
-      const boton = document.createElement('button');
-      boton.type = 'button';
-      boton.className = 'registro-ui__resultado';
-      boton.textContent = 'Continuar sin servicio asociado';
-
-      boton.addEventListener('click', () => {
-        campoServicio.value = '';
-        limpiarReferenciaUbb();
-        limpiarObligaciones();
-        document.getElementById('clienteSeleccionadoServicio').textContent =
-          'Sin servicio asociado';
-        document.getElementById('clienteSeleccionadoEstado').textContent =
-          'El pago quedará asociado únicamente al cliente.';
-        estado.textContent = 'Cliente seleccionado';
-        serviciosCliente.replaceChildren();
-      });
-
-      serviciosCliente.appendChild(boton);
+      // Todo pago va ligado a un servicio: sin servicio no se puede registrar.
+      document.getElementById('clienteSeleccionadoServicio').textContent =
+        'Sin servicio: no se puede registrar el pago';
+      estado.textContent = 'El cliente no tiene servicios';
       return;
     }
 

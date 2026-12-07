@@ -236,6 +236,19 @@
 
     formulario.addEventListener('submit', evento => {
         evento.preventDefault();
+
+        // Todo pago va ligado a un servicio. Con un cliente de varios
+        // servicios hay que elegir uno antes de continuar.
+        if (obtener('#id_cliente') && !obtener('#id_servicio')) {
+            const estado = document.getElementById('estadoBusquedaCliente');
+            if (estado) estado.textContent = 'Selecciona el servicio que corresponde al pago';
+            const aviso = document.getElementById('clienteSeleccionadoServicio');
+            if (aviso) aviso.textContent = 'Falta elegir el servicio: selecciona uno de la lista';
+            (document.querySelector('.registro-ui__selector-servicios button')
+                || document.getElementById('buscarClienteRemoto'))?.focus();
+            return;
+        }
+
         actualizarResumen();
 
         modal.hidden = false;
