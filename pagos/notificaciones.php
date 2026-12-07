@@ -416,38 +416,41 @@ $totalNotificaciones = count($notificaciones);
 
         <section class="cc-panel hist-tabla nt-cola" id="nt-cola">
 
+            <?php $sinProveedor = $proveedorAvisos === "ninguno" || $proveedorAvisos === ""; ?>
             <div class="nt-cola-cabecera">
-                <h2>Avisos automáticos</h2>
-                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
-                    <span class="nt-aviso nt-aviso-pendiente">Envío automático sin proveedor</span>
-                <?php else: ?>
-                    <span class="nt-aviso nt-aviso-enviada">Envío por <?= escNotificacion($proveedorAvisos === "whatsapp_cloud" ? "WhatsApp" : "SMS") ?></span>
-                <?php endif; ?>
+                <span class="nt-cola-icono" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12Z"/><path d="M9 10h6M9 13.5h4"/></svg>
+                </span>
+                <div class="nt-cola-titulo">
+                    <h2>Avisos automáticos</h2>
+                    <span>Últimos 7 días</span>
+                </div>
+                <span class="nt-cola-proveedor <?= $sinProveedor ? "nt-cola-proveedor--inactivo" : "nt-cola-proveedor--activo" ?>">
+                    <i aria-hidden="true"></i>
+                    <?= $sinProveedor
+                        ? "WhatsApp sin conectar"
+                        : "Enviando por " . escNotificacion($proveedorAvisos === "whatsapp_cloud" ? "WhatsApp" : "SMS") ?>
+                </span>
             </div>
 
-            <p class="nt-cola-texto">
-                El sistema prepara solo los avisos de cada día: 3 días antes del vencimiento, el día que vence,
-                el último día de gracia, la suspensión y el pago recibido.
-                <?php if ($proveedorAvisos === "ninguno" || $proveedorAvisos === ""): ?>
-                    Mientras no haya un proveedor de WhatsApp contratado, quedan en espera y se envían con
-                    <strong>Copiar mensaje</strong>.
-                <?php else: ?>
-                    Se envían solos; antes de mandar un recordatorio se revisa otra vez que no esté pagado.
-                <?php endif; ?>
-            </p>
-
             <?php if (!$colaDisponible): ?>
-                <p class="nt-cola-texto">No se pudo leer la cola de avisos (¿falta aplicar la migración de automatización?).</p>
+                <p class="nt-cola-vacio">No se pudo leer la cola de avisos.</p>
             <?php else: ?>
-                <p class="nt-cola-resumen">
-                    Últimos 7 días:
+                <div class="nt-cola-conteos">
                     <?php foreach (NT_ESTADOS_AVISO as $clave => $texto): ?>
-                        <span><?= escNotificacion($texto) ?>: <strong><?= number_format($conteoCola[$clave] ?? 0) ?></strong></span>
+                        <div class="nt-cola-conteo nt-cola-conteo--<?= escNotificacion(strtolower($clave)) ?>">
+                            <strong><?= number_format($conteoCola[$clave] ?? 0) ?></strong>
+                            <span><?= escNotificacion($texto) ?></span>
+                        </div>
                     <?php endforeach; ?>
-                </p>
+                </div>
 
                 <details class="nt-cola-detalle">
-                <summary>Ver los últimos <?= count($avisosRecientes) ?> avisos</summary>
+                <summary>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                    <span class="nt-cola-ver">Ver los últimos <?= count($avisosRecientes) ?> avisos</span>
+                    <span class="nt-cola-ocultar">Ocultar avisos</span>
+                </summary>
                 <div class="hist-tabla-scroll">
                     <table>
                         <thead>
