@@ -108,7 +108,7 @@ $iconos = [
             </span>
             <div>
                 <h1>Revisión manual</h1>
-                <p>Servicios que Pagos no puede cortar ni reactivar solo, y quién los atiende.</p>
+                <p>Servicios que Pagos no puede cortar ni reactivar solo.</p>
             </div>
         </div>
     </header>
