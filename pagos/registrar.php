@@ -345,6 +345,30 @@ function validarClienteServicioRemoto(int $idCliente, ?int $idServicio): bool
     }
 }
 
+/*
+ * Pago con tarjeta / terminal que ya usó este folio de autorización (no cancelado).
+ * Evita contar dos veces el mismo cobro de la terminal. Devuelve el folio PAG-… o null.
+ */
+function pagoConFolioTerminal(string $folio): ?string
+{
+    global $conexion;
+
+    $stmt = $conexion->prepare(
+        "SELECT id_pago FROM pagos
+         WHERE metodo_pago = 'TARJETA'
+           AND estado_pago IN ('PAGADO', 'PENDIENTE')
+           AND TRIM(referencia) = ?
+         ORDER BY id_pago
+         LIMIT 1"
+    );
+    $stmt->bind_param("s", $folio);
+    $stmt->execute();
+    $fila = $stmt->get_result()->fetch_row();
+    $stmt->close();
+
+    return $fila ? "PAG-" . str_pad((string)$fila[0], 6, "0", STR_PAD_LEFT) : null;
+}
+
 /* Comprueba que la referencia UBB corresponda al cliente y servicio. */
 function validarReferenciaUbb(int $idCliente, int $idServicio): bool
 {
@@ -526,6 +550,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     } elseif ($id_cliente === "" || $montoTexto === "" || $fechaTexto === "") {
         $error = "Completa los campos obligatorios.";
+
+    } elseif ($metodo_pago === "TARJETA" && $referencia === "") {
+        // Sin el folio de la terminal no hay cómo rastrear el cobro en una aclaración.
+        $error = "Con tarjeta / terminal captura el folio de autorización o el número de ticket.";
+
+    } elseif ($metodo_pago === "TARJETA" && ($folioUsado = pagoConFolioTerminal($referencia)) !== null) {
+        $error = "El folio de terminal \"$referencia\" ya se registró en el pago $folioUsado. "
+            . "Revisa que no sea el mismo cobro; si es otro, captura su propio folio.";
 
     } elseif (
         !preg_match('/^(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?$/D', $montoTexto)

@@ -10,7 +10,7 @@ $esAdmin = function_exists("esAdministrador") && esAdministrador();
 // [archivo, nombre, para qué sirve]
 $secciones = [
     ["index.php", "Centro de control", "Resumen del día: pagos recibidos, servicios activos y suspendidos, lo que vence pronto y si los procesos automáticos están funcionando."],
-    ["registrar.php", "Registrar pago", "Captura un pago hecho en la oficina (efectivo, transferencia, depósito o tarjeta). Se aplica solo a las mensualidades pendientes y genera el comprobante."],
+    ["registrar.php", "Registrar pago", "Captura un pago hecho en la oficina (efectivo, transferencia, depósito o tarjeta). Se aplica solo a las mensualidades pendientes y genera el comprobante. Con tarjeta / terminal se pide el folio de autorización, y un mismo folio no se puede registrar dos veces."],
     ["adeudos.php", "Adeudos", "Clientes que deben, cuánto y desde cuándo. Indica si todavía están en sus 10 días de gracia o si ya pasaron."],
     ["mensualidades.php", "Mensualidades", "Revisa que el sistema haya creado la mensualidad de cada servicio en el mes. Muestra también los servicios a los que les falta."],
     ["historial.php", "Historial", "Todos los pagos registrados. Aquí se busca un pago, se ve su comprobante o se cancela. La pestaña \"Pagos de UISP\" muestra los que llegaron desde UISP."],

@@ -406,7 +406,7 @@
             visible: true,
             etiqueta: 'Folio de autorización o ticket',
             placeholder: 'Ej. Número de autorización de la terminal',
-            ayuda: 'Captura el folio de autorización o número de ticket.'
+            ayuda: 'Obligatorio: el folio de autorización o número de ticket de la terminal. No se puede usar el mismo folio en dos pagos.'
         }
     };
 
@@ -428,6 +428,16 @@
 
         referencia.placeholder = datos.placeholder;
         ayuda.textContent = datos.ayuda;
+
+        // Con tarjeta / terminal el folio es obligatorio (el servidor también lo valida).
+        const obligatorio = seleccionado === 'TARJETA';
+        referencia.required = obligatorio;
+
+        const marca = etiqueta.querySelector('.registro-ui__opcional, .registro-ui__requerido');
+        if (marca) {
+            marca.className = obligatorio ? 'registro-ui__requerido' : 'registro-ui__opcional';
+            marca.textContent = obligatorio ? 'Obligatorio' : 'Opcional';
+        }
     }
 
     formulario.querySelectorAll('input[name="metodo_pago"]')
