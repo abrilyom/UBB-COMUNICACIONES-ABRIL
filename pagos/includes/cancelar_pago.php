@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  * Reglas:
  *   - Cualquier usuario que no sea de solo consulta. Por ahora no exige
- *     haber entrado desde la plataforma (UBB_CANCELAR_SIN_SESION); si no hay
+ *     haber entrado con usuario (UBB_CANCELAR_SIN_SESION, modo de emergencia); si no hay
  *     sesión, queda registrado como "Sin sesión".
  *   - Solo pagos PAGADO o PENDIENTE (uno cancelado no se cancela otra vez).
  *   - No los que vienen de UISP (referencia "UISP-…" o método SALDO_UISP):
@@ -27,8 +27,8 @@ declare(strict_types=1);
 const UBB_MOTIVO_CANCELACION_MIN = 5;
 const UBB_MOTIVO_CANCELACION_MAX = 500;
 
-// Mientras no se exija entrar desde la plataforma de Jamileth, se puede
-// cancelar sin sesión. Para volver a exigirla, cambiar a false.
+// Pagos ya exige entrar con usuario propio (login.php). Esto solo importa en el
+// modo de emergencia sin sesión: true = se puede cancelar y queda como "Sin sesión".
 const UBB_CANCELAR_SIN_SESION = true;
 
 /** true si ya se aplicó la migración de cancelaciones. */
@@ -97,7 +97,7 @@ function cancelarPago(mysqli $conexion, int $idPago, string $motivo): array
 
     if (!puedeCancelarPagos()) {
         return ['ok' => false, 'mensaje' => (puedeModificar()
-            ? 'Para cancelar pagos entra a Pagos desde la plataforma con tu usuario.'
+            ? 'Para cancelar pagos entra a Pagos con tu usuario.'
             : 'Tu usuario es de solo consulta: no puede cancelar pagos.')];
     }
 

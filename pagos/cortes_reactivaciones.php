@@ -58,7 +58,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!$origen || $origen !== $propio) {
         $errorAccion = "Solicitud no válida.";
     } elseif ($usuarioAccion === null) {
-        $errorAccion = "Para aprobar o descartar cortes entra a Pagos desde la plataforma (con tu usuario).";
+        $errorAccion = "Para aprobar o descartar cortes entra a Pagos con tu usuario.";
     } elseif (!isset($transiciones[$accion]) || !$ids) {
         $errorAccion = "Selecciona al menos un corte.";
     } elseif ($accion === "descartar" && $nota === "") {
@@ -384,7 +384,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
                 su IP/MAC coincide y su factura (UISP o plataforma) también dice que falta pagar. Revisa el detalle;
                 lo aprobado se envía a RADIUS en la madrugada (2:00) y se vuelve a revisar
                 antes de enviarlo. Lo que no se decida antes de esa madrugada no se envía.
-                <?php if (!$puedeDecidir): ?><strong>Para aprobar o descartar entra a Pagos desde la plataforma.</strong><?php endif; ?>
+                <?php if (!$puedeDecidir): ?><strong>Para aprobar o descartar entra a Pagos con tu usuario.</strong><?php endif; ?>
             </p>
 
             <?php if ($mensajeAccion): ?><div class="cr-mensaje cr-mensaje--ok"><?= escCortes($mensajeAccion) ?></div><?php endif; ?>

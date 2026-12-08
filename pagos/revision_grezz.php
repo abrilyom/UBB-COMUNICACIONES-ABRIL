@@ -35,7 +35,7 @@ try {
     if ($casoCsv !== "" && (!isset(CASOS_REVISION_GREZZ[$casoCsv]) || usuarioSesion() === null)) {
         http_response_code(403);
         header("Content-Type: text/plain; charset=UTF-8");
-        echo "Para descargar la lista entra a Pagos desde la plataforma (con tu usuario).";
+        echo "Para descargar la lista entra a Pagos con tu usuario.";
         exit;
     }
 
@@ -158,7 +158,7 @@ $iconos = [
                             Descargar lista (CSV)
                         </a>
                     <?php else: ?>
-                        Para descargar la lista entra a Pagos desde la plataforma.
+                        Para descargar la lista entra a Pagos con tu usuario.
                     <?php endif; ?>
                 <?php endif; ?>
             </p>

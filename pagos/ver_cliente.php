@@ -647,7 +647,6 @@ function exp_estado_clase(string $estado): string {
                                 <small>
                                     <a href="ver_servicio.php?id=<?= (int)$idServ ?>">Servicio #<?= (int)$idServ ?></a>
                                     · Debe la mensualidad del <?= exp_h($pc["vencimiento"]) ?> y tiene <?= (int)UBB_DIAS_GRACIA ?> días para pagar.
-                                    Antes de cortar se pide aprobación.
                                 </small>
                             </div>
                         </div>
