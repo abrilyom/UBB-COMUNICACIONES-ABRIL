@@ -516,7 +516,7 @@ $regresar = $servicio
                 <div class="exp-vacio"><?= vs_h($aviso) ?></div>
             <?php endforeach; ?>
             <?php if (!$cortes["eventos"]): ?>
-                <div class="exp-vacio">A este servicio no se le ha suspendido ni reactivado desde UBB Pagos.</div>
+                <div class="exp-vacio exp-vacio--chico">Todavía no se le ha cortado ni reactivado el internet.</div>
             <?php else: ?>
                 <div class="exp-tabla-scroll">
                     <table class="exp-tabla">

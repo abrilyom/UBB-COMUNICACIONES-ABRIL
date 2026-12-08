@@ -633,13 +633,23 @@ function exp_estado_clase(string $estado): string {
                 <div class="exp-cortes-proximos">
                     <?php foreach ($proximosCortes as $idServ => $pc): ?>
                         <div class="exp-corte-proximo <?= $pc["ya_toca"] ? "ya-toca" : "" ?>">
-                            <strong><a href="ver_servicio.php?id=<?= (int)$idServ ?>">Servicio #<?= (int)$idServ ?></a></strong>
-                            <?php if ($pc["ya_toca"]): ?>
-                                ya se puede cortar desde el <?= exp_h($pc["corte"]) ?>
-                            <?php else: ?>
-                                se podrá cortar el <?= exp_h($pc["corte"]) ?> si no paga
-                            <?php endif; ?>
-                            <small>Mensualidad vencida desde <?= exp_h($pc["vencimiento"]) ?> + <?= (int)UBB_DIAS_GRACIA ?> días de gracia. Antes de cortar se pide aprobación.</small>
+                            <span class="exp-corte-icono" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                            </span>
+                            <div class="exp-corte-texto">
+                                <strong>
+                                    <?php if ($pc["ya_toca"]): ?>
+                                        Ya se puede cortar desde el <?= exp_h($pc["corte"]) ?>
+                                    <?php else: ?>
+                                        Se cortará el <?= exp_h($pc["corte"]) ?> si no paga
+                                    <?php endif; ?>
+                                </strong>
+                                <small>
+                                    <a href="ver_servicio.php?id=<?= (int)$idServ ?>">Servicio #<?= (int)$idServ ?></a>
+                                    · Debe la mensualidad del <?= exp_h($pc["vencimiento"]) ?> y tiene <?= (int)UBB_DIAS_GRACIA ?> días para pagar.
+                                    Antes de cortar se pide aprobación.
+                                </small>
+                            </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -650,7 +660,7 @@ function exp_estado_clase(string $estado): string {
             <?php endforeach; ?>
 
             <?php if (!$historialCortes["eventos"]): ?>
-                <div class="exp-vacio">A este cliente no se le ha suspendido ni reactivado ningún servicio desde UBB Pagos.</div>
+                <div class="exp-vacio exp-vacio--chico">Todavía no se le ha cortado ni reactivado el internet.</div>
             <?php else: ?>
                 <div class="exp-tabla-scroll">
                     <table class="exp-tabla">

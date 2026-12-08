@@ -77,10 +77,20 @@
 .exp-badge.pendiente { background:var(--cc-atencion-fondo); color:var(--cc-atencion); }
 .exp-badge.suspendido,.exp-badge.baja,.exp-badge.cancelado { background:var(--cc-error-fondo); color:var(--cc-error); }
 .exp-badge.inactivo,.exp-badge.neutral { background:#eeeef2; color:#666; }
-.exp-cortes-proximos { display:flex; flex-wrap:wrap; gap:10px; margin:0 0 12px; }
-.exp-corte-proximo { padding:10px 14px; border-radius:10px; background:var(--cc-atencion-fondo); color:var(--cc-atencion); }
+.exp-cortes-proximos { display:flex; flex-direction:column; gap:10px; margin:14px 20px 0; }
+.exp-corte-proximo {
+    display:flex; align-items:center; gap:12px;
+    padding:12px 16px; border-radius:11px;
+    background:var(--cc-atencion-fondo); color:var(--cc-atencion);
+    border-left:4px solid currentColor;
+}
 .exp-corte-proximo.ya-toca { background:var(--cc-error-fondo); color:var(--cc-error); }
-.exp-corte-proximo small { display:block; color:#666; margin-top:2px; }
+.exp-corte-icono { flex:0 0 auto; display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:#fff; }
+.exp-corte-icono svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.exp-corte-texto strong { display:block; font-size:14px; }
+.exp-corte-texto small { display:block; margin-top:2px; color:var(--cc-texto-suave); font-size:12.5px; line-height:1.5; }
+.exp-corte-texto small a { color:var(--cc-morado); font-weight:700; }
+.exp-vacio--chico { padding:14px; font-size:13px; }
 
 /* Origen del pago en el historial */
 .exp-origen { display:inline-block; padding:4px 10px; border-radius:999px; font-size:11px; font-weight:800; letter-spacing:.3px; }
