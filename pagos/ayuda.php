@@ -33,7 +33,7 @@ $preguntas = [
     ["¿Cuándo se le regresa el servicio?",
      "En cuanto su pago queda registrado y cubre lo que debe. El sistema revisa cada 5 minutos y pide a RADIUS que reactive el servicio, sin que nadie tenga que hacerlo a mano."],
     ["Un cliente pagó en UISP y su pago no aparece.",
-     "Los pagos de UISP se traen cada 15 minutos. Si después de ese tiempo no aparece en Historial, revisa la pantalla Revisión UISP: ahí quedan los pagos que necesitan una decisión."],
+     "Los pagos de UISP se traen cada 15 minutos. Si después de ese tiempo no aparece en Historial, revisa Revisión, pestaña Revisión UISP: ahí quedan los pagos que necesitan una decisión."],
     ["Un cliente pagó de más o quiere adelantar su pago.",
      "En efectivo o tarjeta se registra lo que entrega. Se cubre lo que debe y lo que sobra queda como saldo a favor: en máximo 15 minutos después de que se genere su siguiente mensualidad (o la factura de la plataforma), se abona sola y solo queda por cobrar la diferencia. Con transferencia o depósito solo se puede registrar lo que debe."],
     ["¿Qué significa \"Por confirmar\"?",

@@ -925,7 +925,7 @@ function e_tablero($valor): string
     <section class="cc-seccion" id="cc-reactivar" aria-labelledby="cc-titulo-reactivar">
         <div class="cc-seccion-titulo">
             <h2 id="cc-titulo-reactivar">Pagaron y siguen cortados (<?= number_format($total_reactivar) ?>)</h2>
-            <p>La reactivación automática no se hizo o falló. Pide a Grezz que los reactive; cada uno sale de la lista cuando RADIUS lo reporte activo.</p>
+            <p>La reactivación automática no se hizo o falló. Pide al encargado de la API RADIUS que los reactive; cada uno sale de la lista cuando RADIUS lo reporte activo.</p>
         </div>
 
         <div class="cc-panel cc-actividad">

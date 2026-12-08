@@ -374,7 +374,7 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         <div class="cc-panel cr-aviso">
             <strong>Los cortes son automáticos.</strong> De lunes a viernes a las 2:00 a. m. (sin festivos) se cortan
             hasta <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> servicios que deben su mensualidad.
-            Los que no se pueden cortar solos van a <a href="revision_grezz.php">Revisión manual</a>.
+            Los que no se pueden cortar solos van a <a href="revision_grezz.php">Revisión → Revisión manual</a>.
         </div>
         <?php else: ?>
         <section class="cc-panel hist-tabla" id="por-aprobar">
