@@ -601,11 +601,7 @@ $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $
         <div class="mens-faltantes-cabecera">
             <div>
                 <h2>Sin mensualidad (<?= number_format(count($faltantes)) ?>)</h2>
-                <p>
-                    Servicios que no están dados de baja y no tienen mensualidad en <?= escMens($mesMinusculas) ?>.
-                    Mientras no la tengan, no salen en Adeudos y no se les puede cortar.
-                    La columna <strong>Posible causa</strong> dice por qué falta.
-                </p>
+                <p>Servicios que no están dados de baja y no tienen mensualidad. No salen en Adeudos y no se les puede cortar.</p>
             </div>
             <?php if ($faltantes): ?>
                 <button type="button" class="hist-boton adeudos-exportar" id="exportarFaltantes">
