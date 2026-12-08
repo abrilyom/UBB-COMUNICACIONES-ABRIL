@@ -212,8 +212,12 @@ function consultarServicioGrezz(int $idServicio): array
 function listarServiciosGrezz(): array
 {
     $archivoToken = '/etc/ubb-grezz-consulta.token';
-    $archivoCache = '/tmp/ubb_grezz_servicios_cache.json';
-    $archivoBloqueo = '/tmp/ubb_grezz_servicios_cache.lock';
+    // Una caché por usuario del sistema: los procesos del cron corren como root y
+    // la web como www-data. Si compartían el archivo, el primero en crearlo (root)
+    // dejaba a la web sin poder abrirlo, y cada pantalla consultaba a Grezz sin caché.
+    $usuarioSistema = function_exists('posix_geteuid') ? (string)posix_geteuid() : preg_replace('/\W/', '', get_current_user());
+    $archivoCache = sys_get_temp_dir() . '/ubb_grezz_servicios_cache_' . $usuarioSistema . '.json';
+    $archivoBloqueo = sys_get_temp_dir() . '/ubb_grezz_servicios_cache_' . $usuarioSistema . '.lock';
 
     // El archivo de bloqueo puede pertenecer a otro usuario (por ejemplo,
     // www-data desde la web y root desde un script). Si no se puede abrir,

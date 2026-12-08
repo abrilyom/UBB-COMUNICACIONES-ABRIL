@@ -14,6 +14,11 @@ declare(strict_types=1);
 require_once __DIR__ . '/includes/sesion.php';
 require_once __DIR__ . '/api/cliente_avisos_plataforma.php';
 
+// Esta página no guarda nada en la sesión: se libera ya. Si no, mientras espera a
+// la plataforma (hasta 6 s) la sesión queda bloqueada y la siguiente pantalla que
+// abre el usuario tiene que esperar a que termine.
+session_write_close();
+
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
