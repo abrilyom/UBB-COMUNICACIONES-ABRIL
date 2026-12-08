@@ -510,8 +510,7 @@ $regresar = $servicio
         <section class="exp-seccion">
             <h3>Cortes y reactivaciones</h3>
             <div class="exp-nota">
-                Cada vez que se suspendió o reactivó este servicio: quién lo hizo y si RADIUS lo aplicó.
-                Ver todos en <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
+                Las veces que se cortó o reactivó el internet de este servicio, y si RADIUS lo aplicó.
             </div>
             <?php foreach ($cortes["avisos"] as $aviso): ?>
                 <div class="exp-vacio"><?= vs_h($aviso) ?></div>

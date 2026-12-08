@@ -544,8 +544,8 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Servicios contratados</h3>
             <div class="exp-nota">
-                Cuánto ha pagado y cuánto debe en cada servicio.
-                No incluye los pagos viejos de UISP, porque no dicen de qué servicio son.
+                Cuánto ha pagado y cuánto debe el cliente en cada servicio.
+                <strong>Por confirmar</strong> son pagos registrados que aún no se revisan.
             </div>
 
             <?php if (!$servicios): ?>
@@ -626,8 +626,7 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Cortes y reactivaciones</h3>
             <div class="exp-nota">
-                Cada vez que se suspendió o reactivó un servicio de este cliente: quién lo hizo y si RADIUS lo aplicó.
-                Para aprobar un corte pendiente, entra a <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
+                Las veces que se cortó o reactivó el internet de este cliente, y si RADIUS lo aplicó.
             </div>
 
             <?php if ($proximosCortes): ?>
@@ -692,7 +691,7 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Historial de pagos</h3>
             <div class="exp-nota">
-                Todos los pagos del cliente, del más reciente al más antiguo. Si un pago de UISP ya se aplicó en UBB, solo aparece una vez.
+                Todos los pagos del cliente, del más nuevo al más viejo.
                 <br>
                 <strong><?= count($pagos) ?></strong> pagos en UBB
                 · <strong><?= (int)$uispSoloHistorico ?></strong> pagos viejos de UISP
