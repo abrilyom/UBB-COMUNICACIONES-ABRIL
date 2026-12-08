@@ -293,6 +293,38 @@ try {
 }
 
 $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
+
+/* Pestañas: se ve una lista a la vez (?vista=). */
+const MENS_VISTAS = [
+    "por_cobrar" => ["titulo" => "Por cobrar", "estados" => ["PENDIENTE", "PARCIAL"]],
+    "pagadas"    => ["titulo" => "Pagadas", "estados" => ["PAGADA"]],
+    "canceladas" => ["titulo" => "Canceladas", "estados" => ["CANCELADA"]],
+    "sin"        => ["titulo" => "Sin mensualidad", "estados" => []],
+];
+$vista = (string)($_GET["vista"] ?? "por_cobrar");
+if (!isset(MENS_VISTAS[$vista])) {
+    $vista = "por_cobrar";
+}
+$conteoVista = [];
+foreach (MENS_VISTAS as $clave => $v) {
+    $conteoVista[$clave] = $clave === "sin"
+        ? count($faltantes)
+        : count(array_filter($mensualidades, fn($m) => in_array($m["estado"], $v["estados"], true)));
+}
+$mensualidadesVista = $vista === "sin"
+    ? []
+    : array_values(array_filter($mensualidades, fn($m) => in_array($m["estado"], MENS_VISTAS[$vista]["estados"], true)));
+$conteoOrigenVista = array_fill_keys(array_keys(MENS_ORIGENES), 0);
+foreach ($mensualidadesVista as $m) {
+    $conteoOrigenVista[$m["origen"]]++;
+}
+$mesMinusculas = mb_strtolower($nombreMes, "UTF-8");
+$leyendasVista = [
+    "por_cobrar" => "Mensualidades de $mesMinusculas que todavía tienen saldo. Las de <strong>pago parcial</strong> ya recibieron una parte; las pendientes, nada.",
+    "pagadas"    => "Mensualidades de $mesMinusculas que ya están cubiertas por completo, con pagos en la oficina, en UISP o con saldo a favor.",
+    "canceladas" => "Mensualidades que no se cobran, por ejemplo porque el servicio estuvo cortado todo el mes. Debajo del estado se ve el motivo.",
+];
+$urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $mesElegido, "vista" => $v]);
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -324,7 +356,7 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
             </span>
             <div>
                 <h1>Mensualidades de <?= escMens(mb_strtolower($nombreMes, "UTF-8")) ?></h1>
-                <p>Lo que cada servicio debe pagar este mes y cuáles aún no tienen mensualidad.</p>
+                <p>Revisa que cada servicio tenga su mensualidad del mes y cuánto se ha cobrado</p>
             </div>
         </div>
 
@@ -335,6 +367,7 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
                     <option value="<?= escMens($clave) ?>" <?= $clave === $mesElegido ? "selected" : "" ?>><?= escMens($texto) ?></option>
                 <?php endforeach; ?>
             </select>
+            <input type="hidden" name="vista" value="<?= escMens($vista) ?>">
             <noscript><button type="submit">Ver</button></noscript>
         </form>
     </header>
@@ -388,7 +421,7 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
             <span class="cc-kpi-detalle">Saldo pendiente del mes</span>
         </div>
 
-        <a class="cc-kpi mens-kpi-enlace <?= $faltantesSinCorte ? "cc-kpi--proximos" : "cc-kpi--activos" ?>" href="#faltantes">
+        <a class="cc-kpi mens-kpi-enlace <?= $faltantesSinCorte ? "cc-kpi--proximos" : "cc-kpi--activos" ?>" href="<?= escMens($urlVista("sin")) ?>">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></span>
                 <span class="cc-kpi-nombre">Sin mensualidad</span>
@@ -407,6 +440,20 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
 
 
     <!-- =================================================
+         PESTAÑAS: una lista a la vez
+    ================================================== -->
+
+    <nav class="hist-pestanas mens-pestanas" aria-label="Listas de mensualidades">
+        <?php foreach (MENS_VISTAS as $clave => $v): ?>
+            <a href="<?= escMens($urlVista($clave)) ?>"<?= $clave === $vista ? ' aria-current="page"' : "" ?>>
+                <?= escMens($v["titulo"]) ?> <span class="mens-pestana-conteo"><?= number_format($conteoVista[$clave]) ?></span>
+            </a>
+        <?php endforeach; ?>
+    </nav>
+
+    <?php if ($vista !== "sin"): ?>
+
+    <!-- =================================================
          FILTROS (se aplican al momento, sin recargar)
     ================================================== -->
 
@@ -421,21 +468,11 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
         </div>
 
         <label class="hist-campo">
-            <span>Estado</span>
-            <select id="filtroEstado">
-                <option value="">Todos los estados (<?= number_format(count($mensualidades)) ?>)</option>
-                <?php foreach (MENS_ESTADOS as $clave => $texto): ?>
-                    <option value="<?= $clave ?>"><?= escMens($texto) ?> (<?= number_format($conteoEstado[$clave]) ?>)</option>
-                <?php endforeach; ?>
-            </select>
-        </label>
-
-        <label class="hist-campo">
-            <span>Origen</span>
+            <span>De dónde sale</span>
             <select id="filtroOrigen">
-                <option value="">Todos los orígenes</option>
+                <option value="">Todas</option>
                 <?php foreach (MENS_ORIGENES as $clave => $texto): ?>
-                    <option value="<?= $clave ?>"><?= escMens($texto) ?> (<?= number_format($conteoOrigen[$clave]) ?>)</option>
+                    <option value="<?= $clave ?>"><?= escMens($texto) ?> (<?= number_format($conteoOrigenVista[$clave]) ?>)</option>
                 <?php endforeach; ?>
             </select>
         </label>
@@ -445,16 +482,21 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
             Exportar a Excel
         </button>
 
-        <span class="adeudos-ayuda">Los filtros se aplican al momento y la exportación descarga solo lo que ves.</span>
-
     </div>
 
 
     <!-- =================================================
-         TABLA DE MENSUALIDADES
+         TABLA DE LA PESTAÑA ELEGIDA
     ================================================== -->
 
     <section class="cc-panel hist-tabla">
+
+        <div class="mens-faltantes-cabecera">
+            <div>
+                <h2><?= escMens(MENS_VISTAS[$vista]["titulo"]) ?> (<?= number_format(count($mensualidadesVista)) ?>)</h2>
+                <p><?= $leyendasVista[$vista] ?></p>
+            </div>
+        </div>
 
         <div class="hist-tabla-scroll">
             <table id="tablaMensualidades">
@@ -474,10 +516,10 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
                 <tbody>
                 <?php if ($errorCarga): ?>
                     <tr><td colspan="9" class="hist-vacio"><?= escMens($errorCarga) ?></td></tr>
-                <?php elseif (!$mensualidades): ?>
-                    <tr><td colspan="9" class="hist-vacio">No hay mensualidades generadas para <?= escMens(mb_strtolower($nombreMes, "UTF-8")) ?>.</td></tr>
+                <?php elseif (!$mensualidadesVista): ?>
+                    <tr><td colspan="9" class="hist-vacio">No hay mensualidades en esta lista para <?= escMens($mesMinusculas) ?>.</td></tr>
                 <?php else: ?>
-                    <?php foreach ($mensualidades as $m):
+                    <?php foreach ($mensualidadesVista as $m):
                         $vence = $m["vencimiento"] ? $m["vencimiento"]->format("d/m/Y") : "—";
                         $busqueda = implode(" ", [$m["nombre"], $m["telefono"], $m["id_cliente"], $m["id_servicio"], $m["paquete"], $m["referencia"]]);
                         $claseEstado = [
@@ -542,12 +584,13 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
         </div>
 
         <div class="adeudos-pie">
-            Mostrando <strong id="mensualidadesVisibles"><?= count($mensualidades) ?></strong> de <?= count($mensualidades) ?> mensualidades
-            · Saldo de lo mostrado: <strong id="mensualidadesSaldoVisible">—</strong>
+            Mostrando <strong id="mensualidadesVisibles"><?= count($mensualidadesVista) ?></strong> de <?= count($mensualidadesVista) ?> mensualidades
+            <span<?= $vista === "por_cobrar" ? "" : " hidden" ?>>· Falta cobrar de lo mostrado: <strong id="mensualidadesSaldoVisible">—</strong></span>
         </div>
 
     </section>
 
+    <?php else: ?>
 
     <!-- =================================================
          SERVICIOS SIN MENSUALIDAD
@@ -557,8 +600,12 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
 
         <div class="mens-faltantes-cabecera">
             <div>
-                <h2>Servicios sin mensualidad en <?= escMens(mb_strtolower($nombreMes, "UTF-8")) ?></h2>
-                <p>Servicios que no son baja, instalados a más tardar el <?= $finMes->format("d/m/Y") ?>, sin ninguna mensualidad del mes (ni pagada, ni pendiente, ni cancelada). Mientras no la tengan, no aparecen en Adeudos.</p>
+                <h2>Sin mensualidad (<?= number_format(count($faltantes)) ?>)</h2>
+                <p>
+                    Servicios que no están dados de baja y no tienen mensualidad en <?= escMens($mesMinusculas) ?>.
+                    Mientras no la tengan, no salen en Adeudos y no se les puede cortar.
+                    La columna <strong>Posible causa</strong> dice por qué falta.
+                </p>
             </div>
             <?php if ($faltantes): ?>
                 <button type="button" class="hist-boton adeudos-exportar" id="exportarFaltantes">
@@ -631,6 +678,8 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
 
     </section>
 
+    <?php endif; ?>
+
 </main>
 
 <script>
@@ -658,7 +707,6 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
     if (tabla) {
         const filas = [...tabla.querySelectorAll("tbody tr[data-registro]")];
         const buscador = document.getElementById("buscarMensualidad");
-        const estado = document.getElementById("filtroEstado");
         const origen = document.getElementById("filtroOrigen");
         const contador = document.getElementById("mensualidadesVisibles");
         const saldoVisible = document.getElementById("mensualidadesSaldoVisible");
@@ -671,7 +719,6 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
 
             filas.forEach(f => {
                 const ok = (f.dataset.busqueda || "").toLocaleLowerCase("es").includes(texto)
-                    && (!estado.value || f.dataset.estado === estado.value)
                     && (!origen.value || f.dataset.origen === origen.value);
 
                 f.hidden = !ok;
@@ -687,13 +734,13 @@ $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
         }
 
         buscador.addEventListener("input", aplicar);
-        [estado, origen].forEach(el => el.addEventListener("change", aplicar));
+        origen.addEventListener("change", aplicar);
 
         document.getElementById("exportarMensualidades").addEventListener("click", () => exportar(
             ["Cliente", "Teléfono", "ID cliente", "ID servicio", "Paquete", "Estado", "Vence",
              "Importe", "Pagado", "Saldo", "Origen", "Referencia", "Nota"],
             filas.filter(f => !f.hidden),
-            "mensualidades_" + mes + ".csv"
+            "mensualidades_" + <?= json_encode($vista) ?> + "_" + mes + ".csv"
         ));
 
         aplicar();

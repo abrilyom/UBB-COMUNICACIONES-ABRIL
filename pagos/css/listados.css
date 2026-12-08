@@ -1061,3 +1061,17 @@
 }
 .hist-pestanas a:hover { background: var(--cc-morado-suave); color: var(--cc-morado); }
 .hist-pestanas a[aria-current="page"] { background: var(--cc-morado-medio); color: #fff; }
+
+/* Mensualidades: número de cada pestaña */
+.mens-pestana-conteo {
+    display: inline-block;
+    min-width: 22px;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--cc-morado-suave);
+    color: var(--cc-morado);
+    font-size: 11px;
+    text-align: center;
+}
+.hist-pestanas a[aria-current="page"] .mens-pestana-conteo { background: rgba(255, 255, 255, .25); color: #fff; }
