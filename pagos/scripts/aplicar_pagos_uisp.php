@@ -45,6 +45,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/entorno_cli.php';
 require_once __DIR__ . '/../includes/notificaciones_cola.php';
+require_once __DIR__ . '/../includes/saldo_favor.php';
 
 const UISP_APLICAR_PROCESO = 'APLICAR_PAGOS_UISP';
 const UISP_METODOS_DINERO = ['EFECTIVO', 'TRANSFERENCIA', 'DEPOSITO', 'TARJETA'];
@@ -752,29 +753,16 @@ try {
     }
 
     /* ===== Saldo a favor → siguiente mensualidad =====
-     * Lo que sobró de un pago de UISP (monto menos lo ya aplicado) se abona a las
-     * mensualidades pendientes del mismo servicio, de la más antigua a la más nueva.
-     * Corre en cada ejecución: cuando se genera la mensualidad siguiente, se abona sola
-     * y solo queda por cobrar la diferencia. Se registra como aplicación del pago original.
+     * Lo que sobró de un pago (monto menos lo ya aplicado) se abona a las
+     * mensualidades pendientes del mismo servicio, de la más antigua a la más nueva,
+     * incluidas las de facturas de la plataforma (id_factura). Corre en cada ejecución:
+     * cuando se genera la mensualidad o la factura siguiente, se abona sola y solo queda
+     * por cobrar la diferencia. Se registra como aplicación del pago original.
+     * Pagos de UISP y de la oficina (Registrar pago); ver includes/saldo_favor.php.
      */
-    $creditos = $conexion->query("
-        SELECT p.id_pago, p.id_cliente, p.id_servicio, p.referencia,
-               -- Sin decisión del personal, el saldo a favor no puede ser mayor al que registró UISP
-               -- (así lo que pagó facturas viejas no se vuelve saldo a favor).
-               IF(MAX(u.decision_revision) = 'SALDO_FAVOR',
-                  p.monto - COALESCE(SUM(po.monto_aplicado), 0),
-                  LEAST(p.monto - COALESCE(SUM(po.monto_aplicado), 0), COALESCE(MAX(u.credito_uisp), 0))
-               ) AS disponible
-        FROM pagos p
-        LEFT JOIN pagos_obligaciones po ON po.id_pago = p.id_pago
-        LEFT JOIN uisp_pagos_importacion u ON u.id_pago_ubb = p.id_pago
-        WHERE p.estado_pago = 'PAGADO'
-          AND p.referencia LIKE 'UISP-%'
-          AND (" . (UISP_SALDO_FAVOR_AUTOMATICO ? '1' : "u.decision_revision = 'SALDO_FAVOR'") . ")
-        GROUP BY p.id_pago, p.id_cliente, p.id_servicio, p.referencia, p.monto, p.fecha_pago
-        HAVING disponible > 0
-        ORDER BY p.fecha_pago ASC, p.id_pago ASC
-    ")->fetch_all(MYSQLI_ASSOC);
+    $creditos = $conexion->query(
+        consultaSaldoFavor($conexion) . " ORDER BY p.fecha_pago ASC, p.id_pago ASC"
+    )->fetch_all(MYSQLI_ASSOC);
 
     foreach ($creditos as &$c) {
         $c['disponible'] = centavos($c['disponible']);

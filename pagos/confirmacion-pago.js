@@ -171,10 +171,17 @@
             return;
         }
 
+        // Lo que pase del saldo es saldo a favor (solo efectivo y tarjeta):
+        // se abona solo a su siguiente mensualidad o factura.
+        const codigoMetodo = formulario.querySelector(
+            'input[name="metodo_pago"]:checked'
+        )?.value || 'EFECTIVO';
+        const aceptaSaldoFavor = ['EFECTIVO', 'TARJETA'].includes(codigoMetodo);
         const superaSaldo = abono > saldo;
+        const saldoFavor = superaSaldo ? Math.round((abono - saldo) * 100) / 100 : 0;
         const restante = Math.max(0, saldo - abono);
 
-        botonAceptar.disabled = !(abono > 0 && saldo > 0 && !superaSaldo);
+        botonAceptar.disabled = !(abono > 0 && saldo > 0 && (!superaSaldo || aceptaSaldoFavor));
 
         const filas = [
             ['Concepto', () => opcion.dataset.concepto || 'Mensualidad'],
@@ -182,12 +189,21 @@
             ['Importe original', () => dinero(total)],
             ['Aplicado anteriormente', () => dinero(aplicado)],
             ['Saldo antes del pago', () => dinero(saldo)],
-            ['Abono que se registrará', () => dinero(abono)],
+            ['Abono que se registrará', () => dinero(superaSaldo ? saldo : abono)],
             [
                 'Saldo después del abono',
-                () => superaSaldo ? 'No válido: supera el saldo' : dinero(restante)
+                () => superaSaldo && !aceptaSaldoFavor
+                    ? 'No válido: con transferencia o depósito no se puede pagar de más'
+                    : dinero(restante)
             ]
         ];
+
+        if (superaSaldo && aceptaSaldoFavor) {
+            filas.push([
+                'Saldo a favor',
+                () => dinero(saldoFavor) + ' (se abona solo a su siguiente mensualidad o factura)'
+            ]);
+        }
 
         filas.forEach(([etiqueta, obtenerValor]) =>
             crearFila(contenedor, etiqueta, obtenerValor)

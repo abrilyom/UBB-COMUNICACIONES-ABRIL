@@ -5,6 +5,7 @@ require_once "conexion.php";
 require_once __DIR__ . "/../vendor/autoload.php";
 require_once __DIR__ . "/includes/ticket_pago.php";
 require_once __DIR__ . "/includes/notificaciones_cola.php";
+require_once __DIR__ . "/includes/saldo_favor.php";
 
 /* Búsqueda de solo lectura de clientes y servicios remotos. */
 if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["buscar_clientes"])) {
@@ -390,6 +391,7 @@ $enlace_comprobante = "";
 $id_pago = 0;
 $folio_pago = "";
 $monto_registrado = 0;
+$saldo_favor_registrado = 0.0;
 $fecha_registrada = "";
 $metodo_registrado = "";
 $estadoPago = "";
@@ -420,9 +422,13 @@ function cargarPagoRegistrado(int $idPago): ?array
 {
     global $conexion;
 
+    // saldo_favor: lo que no se aplicó a una mensualidad (pagó de más o por adelantado).
     $stmt = $conexion->prepare("
-        SELECT id_pago, monto, fecha_pago, metodo_pago, estado_pago, comprobante
-        FROM pagos WHERE id_pago = ?
+        SELECT p.id_pago, p.monto, p.fecha_pago, p.metodo_pago, p.estado_pago, p.comprobante,
+               p.monto - COALESCE((
+                   SELECT SUM(po.monto_aplicado) FROM pagos_obligaciones po WHERE po.id_pago = p.id_pago
+               ), 0) AS saldo_favor
+        FROM pagos p WHERE p.id_pago = ?
     ");
     $stmt->bind_param("i", $idPago);
     $stmt->execute();
@@ -461,6 +467,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["registrado"])) {
         $id_pago = (int)$pagoRegistrado["id_pago"];
         $folio_pago = "PAG-" . str_pad((string)$id_pago, 6, "0", STR_PAD_LEFT);
         $monto_registrado = $pagoRegistrado["monto"];
+        $saldo_favor_registrado = $pagoRegistrado["estado_pago"] === "PAGADO" ? (float)$pagoRegistrado["saldo_favor"] : 0.0;
         $fecha_registrada = (string)$pagoRegistrado["fecha_pago"];
         $metodo_registrado = (string)$pagoRegistrado["metodo_pago"];
         $estadoPago = (string)$pagoRegistrado["estado_pago"];
@@ -622,6 +629,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $transaccionIniciada = true;
             $saldo_centavos = 0;
+            /*
+             * Saldo a favor: si el cliente paga más de lo que debe la mensualidad
+             * (o paga sin deber nada), la mensualidad se cubre y lo que sobra queda
+             * en el pago sin aplicar. scripts/aplicar_pagos_uisp.php lo abona solo a
+             * sus siguientes mensualidades (includes/saldo_favor.php).
+             * Solo con efectivo y tarjeta: las transferencias y depósitos se confirman
+             * después con el banco, y la conciliación no acepta importes mayores al saldo.
+             */
+            $aplicar_centavos = $monto_centavos;
+            $saldo_favor_centavos = 0;
             $periodo_obligacion = "";
             $concepto_obligacion = "";
 
@@ -743,7 +760,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 }
 
                 if ($monto_centavos > $saldo_centavos) {
-                    throw new DomainException("El monto recibido supera el saldo pendiente de la mensualidad.");
+                    if (!in_array($metodo_pago, UBB_METODOS_SALDO_FAVOR, true)) {
+                        throw new DomainException(
+                            "La mensualidad debe $" . number_format($saldo_centavos / 100, 2)
+                            . ". Con transferencia o depósito no se puede registrar más de lo que debe;"
+                            . " el saldo a favor solo se acepta en efectivo o tarjeta."
+                        );
+                    }
+
+                    $aplicar_centavos = $saldo_centavos;
+                    $saldo_favor_centavos = $monto_centavos - $saldo_centavos;
                 }
 
             } elseif ($id_servicio !== null) {
@@ -788,6 +814,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 if ($hayPendientes) {
                     throw new DomainException("Selecciona la mensualidad pendiente a la que deseas aplicar el pago.");
                 }
+
+                // No debe nada: el pago completo es por adelantado (saldo a favor).
+                $aplicar_centavos = 0;
+                $saldo_favor_centavos = $monto_centavos;
             }
 
             /*
@@ -920,11 +950,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     throw new RuntimeException("No se pudo preparar la aplicación del pago.");
                 }
 
+                // Solo lo que debe la mensualidad; el resto queda como saldo a favor.
+                $monto_aplicado = sprintf("%d.%02d", intdiv($aplicar_centavos, 100), $aplicar_centavos % 100);
+
                 $stmtAplicacion->bind_param(
                     "iis",
                     $id_pago,
                     $id_obligacion,
-                    $monto
+                    $monto_aplicado
                 );
 
                 if (!$stmtAplicacion->execute()) {
@@ -940,7 +973,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                  */
                 $estadoFinal = (
                     $estadoPago === "PAGADO"
-                    && $monto_centavos === $saldo_centavos
+                    && $aplicar_centavos === $saldo_centavos
                 ) ? "PAGADA" : "PENDIENTE";
 
                 $stmtEstado = $conexion->prepare(
@@ -1063,8 +1096,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         "concepto" => $concepto_obligacion,
                         // Lo que queda por pagar de la mensualidad después de este pago.
                         "saldo_restante_centavos" => $periodo_obligacion !== ""
-                            ? $saldo_centavos - $monto_centavos
+                            ? $saldo_centavos - $aplicar_centavos
                             : 0,
+                        // Lo que sobró y se abonará a sus siguientes mensualidades.
+                        "saldo_favor_centavos" => $saldo_favor_centavos,
                         "monto" => $monto,
                         "referencia" => $referencia,
                         "referencia_ubb" => $datosTicket["referencia_ubb"],
@@ -1233,6 +1268,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             'UTF-8'
                         ); ?></strong>
                     </div>
+                    <?php if ($saldo_favor_registrado > 0.004): ?>
+                        <div class="ubb-resultado-favor">
+                            <span>Saldo a favor</span>
+                            <strong>$<?php echo number_format($saldo_favor_registrado, 2); ?></strong>
+                            <small>Se abona solo a su siguiente mensualidad o factura.</small>
+                        </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="ubb-resultado-comprobante">

@@ -10852,3 +10852,15 @@ header.ubb-encabezado-ref a.ubb-salir-visual {
         overflow-x: auto !important;
     }
 }
+
+/* Saldo a favor en la confirmación del pago: renglón completo, en verde. */
+.ubb-resultado-datos > div.ubb-resultado-favor {
+    grid-column: 1 / -1;
+    border-color: #cfe9d6;
+    background: #f2fbf4;
+}
+
+.ubb-resultado-favor small {
+    color: #4d7a5a;
+    font-size: 12px;
+}

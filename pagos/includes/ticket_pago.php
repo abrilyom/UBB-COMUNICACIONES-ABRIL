@@ -40,7 +40,7 @@ function textoPeriodoTicket(string $periodo): string
  * Arma el HTML del ticket. Claves de $t:
  *   folio, estado_pago (PAGADO|PENDIENTE), id_cliente, id_servicio (int|null),
  *   nombre, codigo_cliente, codigo_servicio, paquete, tecnologia,
- *   periodo, concepto, saldo_restante_centavos, monto (texto "289.00"),
+ *   periodo, concepto, saldo_restante_centavos, saldo_favor_centavos (opcional), monto (texto "289.00"),
  *   referencia, referencia_ubb (opcional, referencia permanente del servicio),
  *   metodo_pago, fecha_pago ("Y-m-d H:i:s"), ruta_logo,
  *   atendio (opcional, p. ej. "Ana López · Operador"),
@@ -136,12 +136,24 @@ function construirHtmlTicket(array $t): string
                 . number_format((float)($c["monto"] ?? 0), 2) . '</strong></td></tr>';
         }
     } else {
+        /* Saldo a favor: lo que pagó de más; se abona a su siguiente mensualidad. */
+        $saldoFavorCentavos = max(0, (int)($t["saldo_favor_centavos"] ?? 0));
+        $montoConcepto = $saldoFavorCentavos > 0
+            ? number_format(max(0, (float)($t["monto"] ?? 0) - $saldoFavorCentavos / 100), 2)
+            : $monto;
+
         $textoConcepto = $periodo !== ""
             ? $h($nombreConcepto($concepto, $periodo))
             : "Pago de servicio de internet";
 
-        $filasConcepto = '<tr><td>' . $textoConcepto . '</td><td class="der"><strong>$'
-            . $monto . '</strong></td></tr>';
+        $filasConcepto = ($periodo !== "" || $saldoFavorCentavos === 0)
+            ? '<tr><td>' . $textoConcepto . '</td><td class="der"><strong>$' . $montoConcepto . '</strong></td></tr>'
+            : "";
+
+        if ($saldoFavorCentavos > 0) {
+            $filasConcepto .= '<tr><td>Saldo a favor (se abona a su siguiente mensualidad)</td><td class="der"><strong>$'
+                . number_format($saldoFavorCentavos / 100, 2) . '</strong></td></tr>';
+        }
     }
 
     $filaSaldo = $saldoRestanteCentavos > 0

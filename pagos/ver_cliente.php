@@ -128,24 +128,14 @@ try {
     $resumen = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    // Saldo a favor: lo que sobró de pagos de UISP y aún no se abona a una mensualidad.
-    $stmt = $conexion->prepare("
-        SELECT COALESCE(SUM(p.monto - COALESCE(a.aplicado, 0)), 0)
-        FROM pagos p
-        LEFT JOIN (
-            SELECT id_pago, SUM(monto_aplicado) AS aplicado
-            FROM pagos_obligaciones
-            GROUP BY id_pago
-        ) a ON a.id_pago = p.id_pago
-        WHERE p.id_cliente = ?
-          AND p.estado_pago = 'PAGADO'
-          AND p.referencia LIKE 'UISP-%'
-          AND p.monto > COALESCE(a.aplicado, 0)
-    ");
-    $stmt->bind_param("i", $id_cliente);
-    $stmt->execute();
-    $saldoAFavor = (float)$stmt->get_result()->fetch_row()[0];
-    $stmt->close();
+    // Saldo a favor: lo que pagó de más (en UISP o en la oficina) y aún no se abona
+    // a una mensualidad. Misma regla que el abono automático (includes/saldo_favor.php).
+    require_once __DIR__ . "/includes/saldo_favor.php";
+    $saldoAFavor = (float)$conexion->query(
+        "SELECT COALESCE(SUM(disponible), 0) FROM ("
+        . consultaSaldoFavor($conexion, "p.id_cliente = " . (int)$id_cliente)
+        . ") s"
+    )->fetch_row()[0];
 
     // 4. HISTORIAL DE PAGOS REGISTRADOS EN UBB
     $stmt = $conexion->prepare("
@@ -530,6 +520,9 @@ function exp_estado_clase(string $estado): string {
                     <span class="cc-kpi-nombre">Saldo a favor</span>
                 </div>
                 <strong class="cc-kpi-numero">$<?= number_format($saldoAFavor ?? 0, 2) ?></strong>
+                <?php if (($saldoAFavor ?? 0) > 0.004): ?>
+                    <span class="cc-kpi-detalle">Se abona solo a su siguiente mensualidad o factura</span>
+                <?php endif; ?>
             </div>
             <div class="cc-kpi exp-kpi--gris">
                 <div class="cc-kpi-cabeza">
