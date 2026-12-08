@@ -586,24 +586,64 @@ $urlHistorial = static function (string $soloEstado = '') use ($desde, $hasta, $
 
 
     <!-- =================================================
-         PAGOS DEL PERIODO (la lista está en Historial)
+         PAGOS DEL PERIODO (lo mismo que trae la descarga CSV)
     ================================================== -->
 
-    <section class="cc-panel rep-ir-historial">
-        <span class="rep-ir-icono" aria-hidden="true">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        </span>
-        <div class="rep-ir-texto">
-            <h2>¿Buscas un pago en particular?</h2>
-            <p>
-                Los <strong><?= number_format(count($movimientos)) ?> pagos</strong> de este periodo están en Historial.
-                Ahí puedes buscarlos por cliente, ver su comprobante o cancelarlos.
-            </p>
+    <section class="cc-panel hist-tabla rep-pagos" id="rep-pagos">
+        <div class="rep-pagos-cabecera">
+            <div>
+                <h2>Pagos del periodo</h2>
+                <p>
+                    <strong><?= number_format(count($movimientos)) ?></strong> pagos del <?= h($fechaCorta($desde)) ?> al <?= h($fechaCorta($hasta)) ?><?= $metodo !== '' ? ' · ' . h($metodo) : '' ?><?= $estado !== '' ? ' · ' . h($estado) : '' ?>.
+                    La descarga trae solo estos pagos.
+                </p>
+            </div>
+            <div class="rep-pagos-acciones">
+                <a class="hist-boton" href="<?= h($urlHistorial()) ?>" title="Buscar, ver comprobante o cancelar">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    Abrir en Historial
+                </a>
+                <?php if ($movimientos): ?>
+                    <a class="hist-boton hist-boton--principal" href="<?= h($urlCsv) ?>">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
+                        Descargar estos pagos
+                    </a>
+                <?php endif; ?>
+            </div>
         </div>
-        <a class="hist-boton hist-boton--principal rep-ir-boton" href="<?= h($urlHistorial()) ?>">
-            Ver en Historial
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </a>
+        <div class="hist-tabla-scroll rep-pagos-scroll">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Folio</th>
+                        <th>Fecha</th>
+                        <th>Cliente</th>
+                        <th>Servicio</th>
+                        <th>Método</th>
+                        <th>Estado</th>
+                        <th class="hist-num">Monto</th>
+                    </tr>
+                </thead>
+                <tbody>
+                <?php if (!$movimientos): ?>
+                    <tr><td colspan="7" class="hist-vacio">No hubo pagos en este periodo.</td></tr>
+                <?php else: foreach ($movimientos as $m): ?>
+                    <tr>
+                        <td class="hist-fuerte">PAG-<?= str_pad((string)(int)$m['id_pago'], 6, '0', STR_PAD_LEFT) ?></td>
+                        <td class="hist-fecha">
+                            <?= h(date('d/m/Y', strtotime((string)$m['fecha_pago']))) ?>
+                            <span><?= h(date('H:i', strtotime((string)$m['fecha_pago']))) ?></span>
+                        </td>
+                        <td><a class="hist-boton" href="ver_cliente.php?id=<?= (int)$m['id_cliente'] ?>">#<?= h($m['id_cliente']) ?></a></td>
+                        <td class="hist-servicio"><?= $m['id_servicio'] === null ? '<span class="hist-suave">—</span>' : '#' . h($m['id_servicio']) ?></td>
+                        <td><span class="hist-pildora hist-pildora--metodo"><?= h($m['metodo_pago']) ?></span></td>
+                        <td><span class="hist-pildora hist-estado-<?= h(strtolower((string)$m['estado_pago'])) ?>"><?= h($m['estado_pago']) ?></span></td>
+                        <td class="hist-num hist-fuerte"><?= dinero($m['monto']) ?></td>
+                    </tr>
+                <?php endforeach; endif; ?>
+                </tbody>
+            </table>
+        </div>
     </section>
 
     <?php endif; ?>

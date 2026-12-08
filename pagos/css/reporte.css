@@ -211,39 +211,20 @@
     .rep-total { align-items: flex-start; }
 }
 
-/* ---------- Pagos del periodo: lleva a Historial ---------- */
+/* ---------- Pagos del periodo (lo que trae la descarga) ---------- */
 
-.rep-ir-historial {
+.rep-pagos { margin-top: 18px; }
+.rep-pagos-cabecera {
     display: flex;
     align-items: center;
-    gap: 16px;
-    margin-top: 18px;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
     padding: 18px 22px;
-    background: linear-gradient(100deg, #fff 0%, var(--cc-morado-suave) 100%);
-    border-left: 4px solid var(--cc-morado-medio);
 }
-.rep-ir-icono {
-    flex: 0 0 auto;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--cc-morado-suave);
-    color: var(--cc-morado);
-}
-.rep-ir-icono svg {
-    width: 22px; height: 22px;
-    fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
-}
-.rep-ir-texto { flex: 1 1 auto; min-width: 0; }
-.rep-ir-texto h2 { margin: 0 0 3px; font-size: 15px; color: var(--cc-texto); }
-.rep-ir-texto p { margin: 0; color: var(--cc-texto-suave); font-size: 13px; line-height: 1.5; }
-.rep-ir-texto strong { color: var(--cc-morado); }
-.rep-ir-boton { flex: 0 0 auto; white-space: nowrap; }
-.rep-ir-boton svg { order: 2; }
-
-@media (max-width: 700px) {
-    .rep-ir-historial { flex-wrap: wrap; }
-    .rep-ir-boton { width: 100%; justify-content: center; }
-}
+.rep-pagos-cabecera h2 { margin: 0 0 3px; font-size: 16px; }
+.rep-pagos-cabecera p { margin: 0; color: var(--cc-texto-suave); font-size: 13px; }
+.rep-pagos-cabecera p strong { color: var(--cc-morado); }
+.rep-pagos-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+.rep-pagos-scroll { max-height: 520px; overflow-y: auto; }
+.rep-pagos-scroll thead th { position: sticky; top: 0; z-index: 1; }
