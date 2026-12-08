@@ -544,9 +544,8 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Servicios contratados</h3>
             <div class="exp-nota">
-                Lo pagado, lo que falta confirmar y lo que debe de cada servicio, según los pagos y
-                mensualidades registrados en UBB. Los registros viejos que solo están en UISP no se
-                cuentan aquí porque no dicen a qué servicio corresponden.
+                Cuánto ha pagado y cuánto debe en cada servicio.
+                No incluye los pagos viejos de UISP, porque no dicen de qué servicio son.
             </div>
 
             <?php if (!$servicios): ?>
@@ -627,10 +626,8 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Cortes y reactivaciones</h3>
             <div class="exp-nota">
-                Lo que UBB Pagos le pidió a RADIUS para este cliente (suspender o reactivar), quién lo pidió
-                (automático o una persona) y qué respondió RADIUS; también los cortes que se propusieron
-                para aprobación y no se enviaron. Lo más reciente va primero.
-                Para aprobar o descartar un corte entra a <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
+                Cada vez que se suspendió o reactivó un servicio de este cliente: quién lo hizo y si RADIUS lo aplicó.
+                Para aprobar un corte pendiente, entra a <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
             </div>
 
             <?php if ($proximosCortes): ?>
@@ -695,11 +692,10 @@ function exp_estado_clase(string $estado): string {
         <section class="exp-seccion">
             <h3>Historial de pagos</h3>
             <div class="exp-nota">
-                Pagos registrados en UBB y registros importados de UISP, en una sola lista por fecha.
-                Los pagos de UISP que ya se aplicaron en UBB aparecen una sola vez, como pago UBB.
+                Todos los pagos del cliente, del más reciente al más antiguo. Si un pago de UISP ya se aplicó en UBB, solo aparece una vez.
                 <br>
                 <strong><?= count($pagos) ?></strong> pagos en UBB
-                · <strong><?= (int)$uispSoloHistorico ?></strong> registros solo en UISP (histórico)
+                · <strong><?= (int)$uispSoloHistorico ?></strong> pagos viejos de UISP
             </div>
 
             <?php if (!$historialPagos): ?>

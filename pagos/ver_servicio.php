@@ -510,8 +510,8 @@ $regresar = $servicio
         <section class="exp-seccion">
             <h3>Cortes y reactivaciones</h3>
             <div class="exp-nota">
-                Lo que UBB Pagos le pidió a RADIUS para este servicio, quién lo pidió y qué respondió RADIUS.
-                Lo más reciente va primero. Ver todas en <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
+                Cada vez que se suspendió o reactivó este servicio: quién lo hizo y si RADIUS lo aplicó.
+                Ver todos en <a href="cortes_reactivaciones.php">Cortes y reactivaciones</a>.
             </div>
             <?php foreach ($cortes["avisos"] as $aviso): ?>
                 <div class="exp-vacio"><?= vs_h($aviso) ?></div>
