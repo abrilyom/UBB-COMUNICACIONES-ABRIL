@@ -159,6 +159,18 @@ if (count($condiciones) > 0) {
    CONSULTA
 ========================= */
 
+// Hora para ordenar y mostrar: los pagos de "Registrar pago" se guardan con la fecha
+// elegida a las 12:00; si se capturaron ese mismo día, se usa la hora real de captura
+// (registrado_en). Así un pago de hoy sale arriba y con su hora, no a las 12:00.
+$momento = "fecha_pago";
+try {
+    if ($conexion->query("SHOW COLUMNS FROM pagos LIKE 'registrado_en'")->num_rows > 0) {
+        $momento = "IF(registrado_en IS NOT NULL AND DATE(registrado_en) = DATE(fecha_pago), registrado_en, fecha_pago)";
+    }
+} catch (Throwable $e) {
+    error_log("UBB historial: registrado_en: " . $e->getMessage());
+}
+
 $sql = "SELECT
             id_pago,
             id_cliente,
@@ -168,10 +180,11 @@ $sql = "SELECT
             fecha_pago,
             monto,
             metodo_pago,
-            estado_pago
+            estado_pago,
+            $momento AS momento
         FROM pagos
         $where
-        ORDER BY fecha_pago DESC";
+        ORDER BY momento DESC, id_pago DESC";
 
 $consulta = $conexion->query($sql);
 
@@ -486,7 +499,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
 
                             <td class="hist-fecha">
                                 <?php echo date("d/m/Y", strtotime($pago["fecha_pago"])); ?>
-                                <span><?php echo date("H:i", strtotime($pago["fecha_pago"])); ?></span>
+                                <span><?php echo date("H:i", strtotime($pago["momento"] ?? $pago["fecha_pago"])); ?></span>
                             </td>
 
                             <td>
