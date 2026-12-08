@@ -183,7 +183,7 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
         if ($motivo === 'COINCIDE') {
             $caso = '';
         } elseif ($motivo === 'NO_EN_GREZZ' || $motivo === 'SIN_RELACION') {
-            // Grezz no tiene cuenta para este servicio.
+            // RADIUS no tiene cuenta para este servicio.
             $caso = match (true) {
                 $baja => '',
                 $sinDatosPlataforma => 'EQUIPO',
@@ -191,7 +191,7 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
                 default => 'PAGO',
             };
         } else {
-            // Grezz sí lo tiene, pero no se sabe si es el mismo equipo.
+            // RADIUS sí lo tiene, pero no se sabe si es el mismo equipo.
             $caso = 'EQUIPO';
         }
 
