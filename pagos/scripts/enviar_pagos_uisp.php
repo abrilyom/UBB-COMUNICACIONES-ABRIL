@@ -26,10 +26,13 @@ declare(strict_types=1);
  *   - A qué factura de UISP se aplica (acordado el 08/12/2026): a la MISMA que
  *     se eligió en Pagos, nunca la escoge UISP. Si la mensualidad pagada viene
  *     de una factura de UISP, el pago se manda con esa factura (invoiceIds).
- *     Si viene de la factura de la plataforma administrativa, o no tiene
- *     factura, en UISP queda como crédito del cliente. Así un pago nunca cae en
- *     una factura vieja de UISP que se perdonó por estar sin servicio
- *     (meses_sin_servicio.php no las cancela en UISP).
+ *     Si viene de la factura de la plataforma administrativa, se aplica en las
+ *     dos ("aplicar a ambas", ingeniero): en Pagos a la de la plataforma y en
+ *     UISP a su factura abierta del MISMO MES y servicio. Si UISP no tiene
+ *     factura abierta de ese mes, o el pago no cubre mensualidad (saldo a
+ *     favor), queda como crédito. Nunca va a una factura de otro mes, como las
+ *     que se perdonaron por estar sin servicio (meses_sin_servicio.php no las
+ *     cancela en UISP).
  *     UBB_UISP_ENVIO_APLICAR_FACTURAS ya no se usa.
  *   - Cada pago se registra en uisp_pagos_enviados: nunca se manda dos veces.
  *     Si UISP no responde, queda ENVIANDO y NO se reintenta solo (podría haberse
@@ -111,32 +114,86 @@ function folioPago(int $idPago): string
 }
 
 /**
- * Facturas de UISP a las que se aplicó el pago en Pagos: las de las
- * mensualidades que cubre y que vienen de UISP (no de la plataforma
- * administrativa, que es la que vale si las dos existen).
+ * Facturas de UISP a las que va el pago ("aplicar a las dos", ingeniero 08/12/2026).
+ * Por cada mensualidad que cubre el pago en Pagos:
+ *   - si viene de una factura de UISP → esa factura;
+ *   - si viene de la factura de la plataforma administrativa → la factura de
+ *     UISP ABIERTA del MISMO MES y del mismo servicio (o, si el servicio no tiene
+ *     su ID de UISP, la única abierta de ese mes del cliente). Así el mes queda
+ *     pagado en los dos lados.
+ * Nunca una factura de otro mes (por ejemplo, un mes perdonado por estar sin
+ * servicio). Si no hay, el pago queda como crédito en UISP.
  *
+ * @param array<int, int> $uispServicioDe id_servicio UBB → uisp_service_id
  * @return array<int, string> uisp_invoice_id => número de factura
  */
-function facturasUispDelPago(mysqli $conexion, int $idPago): array
+function facturasUispDelPago(mysqli $conexion, int $idPago, array $uispServicioDe, string $clienteUisp): array
 {
     $stmt = $conexion->prepare("
-        SELECT DISTINCT o.uisp_invoice_id, COALESCE(NULLIF(TRIM(f.numero), ''), CONCAT('id ', o.uisp_invoice_id)) AS numero
+        SELECT DISTINCT o.id_servicio, o.periodo, o.id_factura, o.uisp_invoice_id
         FROM pagos_obligaciones po
         INNER JOIN obligaciones_pago o ON o.id_obligacion = po.id_obligacion
-        LEFT JOIN uisp_facturas f ON f.uisp_invoice_id = o.uisp_invoice_id
         WHERE po.id_pago = ?
           AND po.monto_aplicado > 0
-          AND o.id_factura IS NULL
-          AND o.uisp_invoice_id IS NOT NULL
-        ORDER BY o.uisp_invoice_id
+        ORDER BY o.periodo
     ");
     $stmt->bind_param('i', $idPago);
     $stmt->execute();
-    $facturas = [];
-    foreach ($stmt->get_result()->fetch_all(MYSQLI_NUM) as [$id, $numero]) {
-        $facturas[(int)$id] = (string)$numero;
-    }
+    $mensualidades = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $stmt->close();
+
+    $ids = [];
+    foreach ($mensualidades as $m) {
+        if ($m['uisp_invoice_id'] !== null) {
+            $ids[(int)$m['uisp_invoice_id']] = true;
+            continue;
+        }
+
+        if ($m['id_factura'] === null || !preg_match('/^(\d{4})(\d{2})$/', (string)$m['periodo'], $p)) {
+            continue;
+        }
+
+        // Factura de UISP abierta del mismo mes: primero por servicio, si no, por cliente (solo si hay una).
+        $mes = "{$p[1]}-{$p[2]}";
+        $servicioUisp = $uispServicioDe[(int)$m['id_servicio']] ?? null;
+        if ($servicioUisp !== null) {
+            $buscar = $conexion->prepare("
+                SELECT uisp_invoice_id FROM uisp_facturas
+                WHERE proforma = 0 AND estado IN ('PENDIENTE', 'PARCIAL')
+                  AND uisp_service_id = ? AND DATE_FORMAT(periodo_inicio, '%Y-%m') = ?
+            ");
+            $buscar->bind_param('is', $servicioUisp, $mes);
+        } else {
+            $buscar = $conexion->prepare("
+                SELECT uisp_invoice_id FROM uisp_facturas
+                WHERE proforma = 0 AND estado IN ('PENDIENTE', 'PARCIAL')
+                  AND uisp_client_id = ? AND DATE_FORMAT(periodo_inicio, '%Y-%m') = ?
+            ");
+            $buscar->bind_param('ss', $clienteUisp, $mes);
+        }
+        $buscar->execute();
+        $encontradas = $buscar->get_result()->fetch_all(MYSQLI_NUM);
+        $buscar->close();
+
+        if (count($encontradas) === 1) {
+            $ids[(int)$encontradas[0][0]] = true;
+        }
+    }
+
+    if ($ids === []) {
+        return [];
+    }
+
+    $facturas = [];
+    $r = $conexion->query('SELECT uisp_invoice_id, numero FROM uisp_facturas WHERE uisp_invoice_id IN ('
+        . implode(',', array_keys($ids)) . ')');
+    $numeros = [];
+    while ([$id, $numero] = $r->fetch_row()) {
+        $numeros[(int)$id] = trim((string)$numero);
+    }
+    foreach (array_keys($ids) as $id) {
+        $facturas[$id] = ($numeros[$id] ?? '') !== '' ? $numeros[$id] : "id $id";
+    }
 
     return $facturas;
 }
@@ -196,6 +253,12 @@ try {
     while ($fila = $r->fetch_row()) {
         [$idCliente, $uispId] = $fila;
         $uispDe[(int)$idCliente] = (string)$uispId;
+    }
+    // Servicio UBB → servicio UISP, para encontrar la factura de UISP del mismo mes.
+    $uispServicioDe = [];
+    $r = $plataforma->query("SELECT id_servicio, uisp_service_id FROM servicios WHERE uisp_service_id IS NOT NULL");
+    while ([$idServicioUbb, $idServicioUisp] = $r->fetch_row()) {
+        $uispServicioDe[(int)$idServicioUbb] = (int)$idServicioUisp;
     }
     $plataforma->close();
 
@@ -268,13 +331,13 @@ try {
             'applyToInvoicesAutomatically' => false,
         ];
 
-        $facturas = facturasUispDelPago($conexion, $idPago);
+        $facturas = facturasUispDelPago($conexion, $idPago, $uispServicioDe, $clienteUisp);
         if ($facturas !== []) {
             $datos['invoiceIds'] = array_keys($facturas);
         }
         $destino = $facturas !== []
             ? 'factura UISP ' . implode(', ', $facturas)
-            : 'crédito (la mensualidad no es de una factura de UISP)';
+            : 'crédito (UISP no tiene factura abierta de ese mes)';
 
         echo "  → $folio | cliente UISP $clienteUisp | \${$p['monto']} | $nombreMetodo | {$fecha->format('Y-m-d')} | $destino";
 

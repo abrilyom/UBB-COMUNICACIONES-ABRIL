@@ -324,10 +324,12 @@ Seguridad:
 | La mensualidad pagada en Pagos viene de… | En UISP |
 |---|---|
 | Factura de UISP | Se aplica solo a esa factura (`invoiceIds`) |
-| Factura de la plataforma administrativa | Crédito del cliente (la que vale es la de la plataforma) |
-| Sin factura, o pago sin mensualidad | Crédito del cliente |
+| Factura de la plataforma administrativa | Se aplica **también** a la factura de UISP abierta del **mismo mes** y servicio ("aplicar a ambas", ingeniero 08/12/2026); si no hay, crédito |
+| Sin factura, o pago sin mensualidad (saldo a favor) | Crédito del cliente |
 
-Así el pago nunca cae en una factura vieja de UISP que se perdonó por estar sin servicio: `meses_sin_servicio.php` la cancela en Pagos, pero no en UISP. `UBB_UISP_ENVIO_APLICAR_FACTURAS` ya no se usa (antes dejaba que UISP aplicara el pago a su factura abierta más antigua).
+Si los montos no coinciden (p. ej. $300 en la plataforma y $250 en UISP), UISP cubre su factura y el resto queda como crédito. El servicio se liga con `servicios.uisp_service_id` de la plataforma; sin ese dato, se usa la única factura abierta de ese mes del cliente.
+
+Así el pago nunca cae en una factura de otro mes de UISP, como las que se perdonaron por estar sin servicio: `meses_sin_servicio.php` la cancela en Pagos, pero no en UISP. `UBB_UISP_ENVIO_APLICAR_FACTURAS` ya no se usa (antes dejaba que UISP aplicara el pago a su factura abierta más antigua).
 
 **Prueba con un cliente (ingeniero, 08/12/2026):** `UBB_UISP_ENVIO_SOLO_CLIENTES=<id de cliente de UBB>` (varios separados por comas) manda solo los pagos de ese cliente; los demás no se tocan ni se marcan. Así se prueba "aplicar a las dos" (Pagos y facturas de UISP) con un cliente de prueba antes de abrirlo a todos.
 
