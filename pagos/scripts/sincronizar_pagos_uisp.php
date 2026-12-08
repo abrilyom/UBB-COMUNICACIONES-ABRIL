@@ -9,6 +9,8 @@ declare(strict_types=1);
  * para que todos los reportes los muestren sin cambios.
  *
  * - SOLO LECTURA sobre UISP: no crea, edita ni borra nada en el CRM.
+ * - No trae los pagos que salieron de UBB Pagos (enviar_pagos_uisp.php): ya
+ *   están en UBB y se contarían dos veces.
  * - Nunca duplica: cada pago se identifica por su ID de UISP
  *   (uisp_payment_id, índice único).
  * - Si un pago ya venía en el CSV (sin ID), se le asigna el ID a esa fila
@@ -125,6 +127,7 @@ $contadores = [
     'hasta' => $hasta,
     'en_uisp' => 0,
     'ya_sincronizados' => 0,
+    'enviados_desde_ubb' => 0,
     'enlazados_csv' => 0,
     'nuevos' => 0,
     'importe_nuevo' => 0.0,
@@ -166,6 +169,15 @@ try {
         $r = $conexion->query("SELECT uisp_payment_id FROM uisp_pagos_importacion WHERE uisp_payment_id IN ($lista)");
         while ($fila = $r->fetch_row()) {
             $yaGuardados[(int)$fila[0]] = true;
+        }
+    }
+
+    // Pagos que UBB Pagos creó en UISP (enviar_pagos_uisp.php).
+    $enviadosDesdeUbb = [];
+    if ($conexion->query("SHOW TABLES LIKE 'uisp_pagos_enviados'")->num_rows > 0) {
+        $r = $conexion->query("SELECT uisp_payment_id FROM uisp_pagos_enviados WHERE uisp_payment_id IS NOT NULL");
+        while ($fila = $r->fetch_row()) {
+            $enviadosDesdeUbb[(int)$fila[0]] = true;
         }
     }
 
@@ -217,6 +229,14 @@ try {
 
         if (isset($yaGuardados[$idPago])) {
             $contadores['ya_sincronizados']++;
+            continue;
+        }
+
+        // Pago que salió de UBB Pagos (enviar_pagos_uisp.php): ya está en UBB, no se trae.
+        // Se reconoce por su ID guardado o por la nota "UBB PAG-…" (por si se creó en
+        // UISP pero el envío no alcanzó a guardar el ID).
+        if (isset($enviadosDesdeUbb[$idPago]) || str_starts_with((string)($pago['note'] ?? ''), 'UBB PAG-')) {
+            $contadores['enviados_desde_ubb']++;
             continue;
         }
 
@@ -318,6 +338,7 @@ try {
     echo "\n===== RESUMEN =====\n";
     echo "Pagos en UISP:              {$contadores['en_uisp']}\n";
     echo "Ya sincronizados antes:     {$contadores['ya_sincronizados']}\n";
+    echo "Salieron de UBB Pagos:      {$contadores['enviados_desde_ubb']} (no se traen)\n";
     echo "Ya estaban en el CSV:       {$contadores['enlazados_csv']} (se les asigna el ID de UISP)\n";
     echo "Nuevos:                     {$contadores['nuevos']} | $" .
         number_format($contadores['importe_nuevo'], 2) . "\n";

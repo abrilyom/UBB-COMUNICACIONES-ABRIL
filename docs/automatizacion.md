@@ -299,6 +299,52 @@ La página no mueve dinero: solo guarda `decision_revision`. Si al reprocesarlo 
 
 **Cuando llegue la API de BBVA:** el mismo dinero aparecería en UISP y en el banco. Antes de activar ambas fuentes hay que decidir cuál aplica los pagos, para no registrarlos dos veces.
 
+### Mandar los pagos de UBB a UISP (`enviar_pagos_uisp.php`, apagado)
+
+El camino contrario: los pagos registrados en UBB Pagos (oficina y conciliación bancaria) se crean también en el CRM de UISP, para que ahí se vea al cliente como pagado. **Quedó programado pero apagado** (08/12/2026): la llave de UISP que tiene el sistema es de solo lectura, y escribir en UISP es decisión de la empresa.
+
+Qué hace cuando está encendido (cada corrida):
+
+1. Busca los pagos `PAGADO` de UBB desde `UBB_UISP_ENVIO_DESDE` (efectivo, transferencia, depósito, tarjeta; no los `UISP-…`, ni cortesías ni `SALDO_UISP`) que todavía no se mandaron.
+2. Los crea en UISP (`POST /payments`) con el cliente (`clientes.uisp_id`), el método (por nombre: Efectivo, Transferencia bancaria, Depósito, Tarjeta Débito/Crédito), la fecha y la nota **`UBB PAG-000123 · método · folio`**.
+3. Guarda cada uno en `uisp_pagos_enviados`, para no mandarlo dos veces.
+4. Si un pago enviado se cancela en UBB, lo borra en UISP (`DELETE /payments/{id}`).
+
+`sincronizar_pagos_uisp.php` no trae de regreso esos pagos (los reconoce por su ID guardado o por la nota `UBB PAG-`), así no se cuentan dos veces.
+
+Seguridad:
+
+- Sin las tres condiciones de abajo, aun con `--confirmar`, solo muestra lo que mandaría.
+- Si UISP no responde, el pago queda `ENVIANDO` y **no se reintenta solo** (podría haberse creado): hay que revisarlo en UISP y luego borrar esa fila de `uisp_pagos_enviados` o ponerle el `uisp_payment_id`.
+- Si UISP lo rechaza queda `ERROR` con el mensaje y se reintenta hasta 5 veces.
+- Clientes sin ID de UISP o métodos que UISP no tiene: `OMITIDO`, con el motivo.
+
+Por defecto UISP deja el pago como **crédito del cliente**, sin aplicarlo a sus facturas (muchos meses se cobran con la factura de la plataforma y la de UISP se cancela). Con `UBB_UISP_ENVIO_APLICAR_FACTURAS=1`, UISP lo aplica solo a las facturas abiertas del cliente. Lo decide la empresa.
+
+Para encenderlo:
+
+```bash
+# 1. La migración (solo crea una tabla)
+sudo mariadb ubb_pagos < db/migraciones/2026-12-17_uisp_pagos_enviados.sql
+
+# 2. La llave de ESCRITURA que cree el ingeniero en UISP (Sistema → Seguridad → Llaves de aplicación)
+sudo install -m 640 -o root -g root llave.txt /etc/ubb-uisp-escritura.token
+sudo docker cp /etc/ubb-uisp-escritura.token servidor-aviso-yomyom:/etc/ubb-uisp-escritura.token
+sudo docker exec servidor-aviso-yomyom chown root:www-data /etc/ubb-uisp-escritura.token
+sudo docker exec servidor-aviso-yomyom chmod 640 /etc/ubb-uisp-escritura.token
+
+# 3. Simular: muestra qué mandaría
+sudo docker exec -e UBB_UISP_ENVIO_DESDE=2026-12-15 servidor-aviso-yomyom php /var/www/html/pagos/scripts/enviar_pagos_uisp.php
+
+# 4. Mandar (primero con un solo día y revisar en UISP)
+sudo docker exec -e UBB_UISP_ENVIO=1 -e UBB_UISP_ENVIO_DESDE=2026-12-15 servidor-aviso-yomyom php /var/www/html/pagos/scripts/enviar_pagos_uisp.php --confirmar
+
+# 5. En el cron de root, junto a la sincronización de UISP (cada 15 minutos)
+*/15 * * * *  docker exec -e UBB_UISP_ENVIO=1 -e UBB_UISP_ENVIO_DESDE=2026-12-15 servidor-aviso-yomyom php /var/www/html/pagos/scripts/enviar_pagos_uisp.php --confirmar >> /var/log/ubb/enviar_pagos_uisp.log 2>&1
+```
+
+`UBB_UISP_ENVIO_DESDE` es el día desde el que se mandan pagos: los anteriores ya están en UISP o se capturaron a mano, y mandarlos los duplicaría. La llave se pierde si el contenedor se vuelve a crear: hay que copiarla otra vez (paso 2).
+
 ### Red: cómo llega dns-server al CRM
 
 Hay **dos redes distintas numeradas 192.168.102.0/24**: la de dns-server (`192.168.102.222`, router `192.168.102.1`) y la del CRM (`ubb-server6`, `192.168.102.253`). Por eso dns-server no puede usar `192.168.102.253`.
