@@ -251,7 +251,7 @@ $visibles = $filtro === ""
                 <svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>
             </span>
             <div>
-                <h1>Revisión de pagos UISP</h1>
+                <h1>Revisión</h1>
                 <p>
                     Pagos de UISP con dudas. Decide qué hacer con cada uno y se aplica en máximo 15 minutos.
                 </p>
@@ -261,6 +261,8 @@ $visibles = $filtro === ""
             <span class="cc-punto"></span><?= (int)$porDecidir ?> por decidir
         </span>
     </header>
+
+    <?php require __DIR__ . "/includes/pestanas_revision.php"; ?>
 
     <?php if ($mensaje): ?><div class="rv-aviso ok"><?= h($mensaje) ?></div><?php endif; ?>
     <?php if ($error): ?><div class="rv-aviso err"><?= h($error) ?></div><?php endif; ?>

@@ -19,9 +19,8 @@ $opcionesMenu = [
      "icono" => '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M7 15h4"/>'],
     ["archivo" => "cortes_reactivaciones.php", "texto" => "Cortes y reactivaciones",
      "icono" => '<path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/>'],
-    ["archivo" => "revision_grezz.php", "texto" => "Revisión manual",
-     "icono" => '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/>'],
-    ["archivo" => "revision_uisp.php", "texto" => "Revisión UISP",
+    // Revisión: una sola opción; adentro, pestañas Revisión manual y Revisión UISP.
+    ["archivo" => "revision_grezz.php", "texto" => "Revisión",
      "icono" => '<path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/>'],
     ["archivo" => "clientes.php", "texto" => "Clientes",
      "icono" => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M16 3.2a4 4 0 0 1 0 7.6M20 21v-2a4 4 0 0 0-3-3.9"/>'],
@@ -48,7 +47,8 @@ if (function_exists('puedeModificar') && !puedeModificar()) {
         <?php foreach ($opcionesMenu as $opcion): ?>
             <?php $activo = $paginaActual === $opcion["archivo"]
                 || ($paginaActual === "cortes_detalle.php" && $opcion["archivo"] === "cortes_reactivaciones.php")
-                || ($paginaActual === "reporte_uisp.php" && $opcion["archivo"] === "historial.php"); ?>
+                || ($paginaActual === "reporte_uisp.php" && $opcion["archivo"] === "historial.php")
+                || ($paginaActual === "revision_uisp.php" && $opcion["archivo"] === "revision_grezz.php"); ?>
             <a href="<?php echo htmlspecialchars($opcion["archivo"], ENT_QUOTES, "UTF-8"); ?>"
                class="<?php echo $activo ? "activo" : ""; ?>"
                <?php echo $activo ? 'aria-current="page"' : ""; ?>>

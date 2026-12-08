@@ -119,11 +119,13 @@ $iconos = [
                 <svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-2.4z"/></svg>
             </span>
             <div>
-                <h1>Revisión manual</h1>
+                <h1>Revisión</h1>
                 <p>Servicios que Pagos no puede cortar ni reactivar solo.</p>
             </div>
         </div>
     </header>
+
+    <?php require __DIR__ . "/includes/pestanas_revision.php"; ?>
 
     <?php if ($errorCarga): ?>
 
