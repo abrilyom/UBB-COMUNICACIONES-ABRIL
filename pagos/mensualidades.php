@@ -60,6 +60,31 @@ while ($cursor <= $ultimo) {
     $cursor = $cursor->modify("+1 month");
 }
 
+// Buscar una factura sin saber el mes (?factura=FAC-000006 o ?factura=024691):
+// se busca su mes y se abre ese mes con la factura en el buscador.
+$avisoFactura = null;
+$facturaBuscada = trim((string)($_GET["factura"] ?? ""));
+if ($facturaBuscada !== "") {
+    $mesFactura = null;
+    try {
+        require_once __DIR__ . "/conexion.php";
+        $mesFactura = mesDeFactura($facturaBuscada, $conexion, require __DIR__ . "/conexion_plataforma.php");
+    } catch (Throwable $e) {
+        error_log("UBB mensualidades: buscar factura: " . $e->getMessage());
+    }
+
+    if ($mesFactura !== null && isset($opcionesMes[$mesFactura])) {
+        header("Location: mensualidades.php?" . http_build_query([
+            "mes" => $mesFactura, "vista" => "generadas", "buscar" => $facturaBuscada,
+        ]));
+        exit;
+    }
+
+    $avisoFactura = $mesFactura !== null
+        ? "La factura «{$facturaBuscada}» es de " . $mesFactura . ", antes de los meses que muestra esta página."
+        : "No se encontró la factura «{$facturaBuscada}» en ningún mes. Revisa el número (FAC-… de la plataforma o el número de UISP).";
+}
+
 $mesElegido = (string)($_GET["mes"] ?? "");
 if (!isset($opcionesMes[$mesElegido])) {
     $mesElegido = isset($opcionesMes[$hoy->format("Y-m")]) ? $hoy->format("Y-m") : array_key_first($opcionesMes);
@@ -468,6 +493,10 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
          FILTROS (se aplican al momento, sin recargar)
     ================================================== -->
 
+    <?php if ($avisoFactura !== null): ?>
+        <p class="mens-aviso-factura" role="status"><?= escMens($avisoFactura) ?></p>
+    <?php endif; ?>
+
     <div class="cc-panel hist-filtros">
 
         <div class="hist-buscador adeudos-buscador">
@@ -475,7 +504,8 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
             <input type="search" id="buscarMensualidad"
                    placeholder="Buscar cliente, teléfono, servicio, paquete, referencia o factura (FAC-… o de UISP)"
                    aria-label="Buscar mensualidad"
-                   autocomplete="off">
+                   autocomplete="off"
+                   value="<?= escMens((string)($_GET["buscar"] ?? "")) ?>">
         </div>
 
         <label class="hist-campo">
@@ -594,7 +624,8 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
                 <?php endif; ?>
                 </tbody>
             </table>
-            <p class="hist-vacio" id="mensualidadesSinResultados" hidden>Ninguna mensualidad coincide con los filtros.</p>
+            <p class="hist-vacio" id="mensualidadesSinResultados" hidden><span>Ninguna mensualidad coincide con los filtros.</span>
+                <a id="buscarFacturaTodos" href="#" hidden>Buscar esta factura en todos los meses →</a></p>
         </div>
 
         <div class="adeudos-pie">
@@ -721,6 +752,7 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
         const contador = document.getElementById("mensualidadesVisibles");
         const saldoVisible = document.getElementById("mensualidadesSaldoVisible");
         const sinResultados = document.getElementById("mensualidadesSinResultados");
+        const enlaceFactura = document.getElementById("buscarFacturaTodos");
 
         function aplicar() {
             const texto = (buscador.value || "").toLocaleLowerCase("es").trim();
@@ -741,6 +773,13 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
             contador.textContent = n;
             saldoVisible.textContent = formato.format(total);
             sinResultados.hidden = n > 0 || filas.length === 0;
+
+            // Si parece un número de factura (FAC-… o de UISP) y no está en este mes,
+            // se ofrece buscarla en todos los meses.
+            const textoOriginal = (buscador.value || "").trim();
+            const esFactura = /^(fac-?\d+|\d{4,})$/i.test(textoOriginal);
+            enlaceFactura.hidden = !(n === 0 && esFactura);
+            enlaceFactura.href = "mensualidades.php?factura=" + encodeURIComponent(textoOriginal);
         }
 
         buscador.addEventListener("input", aplicar);

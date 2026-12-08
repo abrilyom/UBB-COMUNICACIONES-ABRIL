@@ -72,6 +72,67 @@ function numerosDeFactura(array $filas, mysqli $conexion, ?mysqli $plataforma): 
 }
 
 /**
+ * Mes (AAAA-MM) de una factura buscada por su número, sin saber el mes:
+ *   - FAC-000006 (o fac-6): factura de la plataforma administrativa;
+ *   - 024691 (o 24691): factura de UISP.
+ * Toma el mes de la mensualidad que la cobra; si no tiene (p. ej. la factura de
+ * UISP duplicada de un mes que cobra la plataforma), el mes de su periodo.
+ * Devuelve null si no existe. Solo lectura.
+ */
+function mesDeFactura(string $texto, mysqli $conexion, ?mysqli $plataforma): ?string
+{
+    $texto = trim($texto);
+    $aMes = fn(?string $periodo) => ($periodo !== null && preg_match('/^(\d{4})-?(\d{2})/', $periodo, $m)) ? "{$m[1]}-{$m[2]}" : null;
+
+    if (preg_match('/^FAC-?0*([0-9]+)$/i', $texto, $m)) {
+        if ($plataforma === null) {
+            return null;
+        }
+        $numero = (int)$m[1];
+        $stmt = $plataforma->prepare("
+            SELECT id_factura, DATE_FORMAT(periodo_inicio, '%Y-%m') FROM facturas
+            WHERE folio LIKE 'FAC-%' AND CAST(SUBSTRING(folio, 5) AS UNSIGNED) = ?
+            ORDER BY id_factura DESC LIMIT 1
+        ");
+        $stmt->bind_param('i', $numero);
+        $stmt->execute();
+        $fila = $stmt->get_result()->fetch_row();
+        $stmt->close();
+        if (!$fila) {
+            return null;
+        }
+
+        $stmt = $conexion->prepare("SELECT periodo FROM obligaciones_pago WHERE id_factura = ? ORDER BY id_obligacion DESC LIMIT 1");
+        $idFactura = (int)$fila[0];
+        $stmt->bind_param('i', $idFactura);
+        $stmt->execute();
+        $periodo = $stmt->get_result()->fetch_row()[0] ?? null;
+        $stmt->close();
+
+        return $aMes($periodo) ?? $aMes($fila[1]);
+    }
+
+    if (preg_match('/^0*([0-9]{3,})$/', $texto, $m)) {
+        $numero = $m[1];
+        $stmt = $conexion->prepare("
+            SELECT o.periodo, DATE_FORMAT(f.periodo_inicio, '%Y-%m')
+            FROM uisp_facturas f
+            LEFT JOIN obligaciones_pago o ON o.uisp_invoice_id = f.uisp_invoice_id
+            WHERE TRIM(LEADING '0' FROM f.numero) = ?
+            ORDER BY f.uisp_invoice_id DESC LIMIT 1
+        ");
+        $stmt->bind_param('s', $numero);
+        $stmt->execute();
+        $fila = $stmt->get_result()->fetch_row();
+        $stmt->close();
+
+        return $fila ? ($aMes($fila[0]) ?? $aMes($fila[1])) : null;
+    }
+
+    return null;
+}
+
+/**
  * Para las filas de factura de la plataforma (id_factura), la factura de UISP
  * ABIERTA del mismo mes y servicio, con la misma regla que el envío a UISP:
  * por servicio (servicios.uisp_service_id) o, sin ese dato, la única abierta
