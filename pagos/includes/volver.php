@@ -33,6 +33,8 @@ const UBB_NOMBRES_PAGINAS = [
     'suspendidos.php' => 'Servicios suspendidos',
     'pagos_hoy.php' => 'Pagos de hoy',
     'proximos.php' => 'Próximos a vencer',
+    'calendario.php' => 'Calendario',
+    'ayuda.php' => 'Ayuda',
     'ver_cliente.php' => 'la ficha del cliente',
     'ver_servicio.php' => 'la ficha del servicio',
 ];

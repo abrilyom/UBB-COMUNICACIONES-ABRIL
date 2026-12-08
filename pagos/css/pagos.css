@@ -5384,6 +5384,9 @@ body {
     background:#bc90c5;color:white;font-size:9px;font-style:normal;
 }
 .ubb-icono i[hidden] {display:none}
+a.ubb-icono {text-decoration:none;border-radius:6px}
+a.ubb-icono:hover {color:#5e3d66}
+a.ubb-icono:focus-visible {outline:2px solid #bc90c5;outline-offset:3px}
 
 /* Campanita: avisos de la plataforma */
 .ubb-avisos {position:relative;display:flex}

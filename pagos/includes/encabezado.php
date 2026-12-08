@@ -43,15 +43,21 @@ $rolEncabezado = $usuarioEncabezado
                     <ul class="ubb-avisos-lista" id="ubbAvisosLista"></ul>
                 </div>
             </div>
-            <span class="ubb-icono" title="Configuración" aria-label="Configuración">
+<?php
+            // Configuración: el administrador va a Usuarios; los demás, a su cuenta.
+            [$urlConfig, $textoConfig] = function_exists('esAdministrador') && esAdministrador()
+                ? ['usuarios.php', 'Configuración: usuarios y permisos']
+                : ['cuenta.php', 'Configuración: mi cuenta y contraseña'];
+            ?>
+            <a class="ubb-icono" href="<?php echo $urlConfig; ?>" title="<?php echo $textoConfig; ?>" aria-label="<?php echo $textoConfig; ?>">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a7 7 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a7 7 0 0 1 0 2Z"/></svg>
-            </span>
-            <span class="ubb-icono" title="Ayuda" aria-label="Ayuda">
+            </a>
+            <a class="ubb-icono" href="ayuda.php" title="Ayuda: para qué sirve cada sección" aria-label="Ayuda">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.2 1.8c-1.1 1-1.8 1.4-1.8 3"/><path d="M12 17.5h.01"/></svg>
-            </span>
-            <span class="ubb-icono" title="Calendario" aria-label="Calendario">
+            </a>
+            <a class="ubb-icono" href="calendario.php" title="Calendario de vencimientos y cortes" aria-label="Calendario">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
-            </span>
+            </a>
         </div>
 
         <<?php echo $usuarioEncabezado ? 'a href="cuenta.php" title="Mi cuenta: cambiar contraseña"' : 'div'; ?> class="ubb-perfil" style="color:inherit;text-decoration:none">
