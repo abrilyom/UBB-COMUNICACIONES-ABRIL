@@ -129,8 +129,14 @@ if ($buscar !== "") {
         }
     }
 
+    // Folio del pago (PAG-001504, como sale en el ticket y en UISP).
+    $coincide_folio = preg_match('/^PAG-?0*([1-9][0-9]*)$/i', $buscar, $folio)
+        ? " OR id_pago = " . (int)$folio[1]
+        : "";
+
     $condiciones[] = "(
         id_cliente LIKE '%$buscar_seguro%'
+        $coincide_folio
         OR CAST(id_servicio AS CHAR) LIKE '%$buscar_seguro%'
         OR referencia LIKE '%$buscar_seguro%'
         $coincide_cliente
@@ -350,7 +356,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
                 type="text"
                 name="buscar"
                 value="<?php echo htmlspecialchars($buscar); ?>"
-                placeholder="Buscar cliente, número de servicio o referencia..."
+                placeholder="Buscar cliente, número de servicio, referencia o folio (PAG-…)"
                 aria-label="Buscar cliente, número de servicio o referencia"
             >
             <button type="submit">Buscar</button>
