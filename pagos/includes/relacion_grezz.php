@@ -52,12 +52,12 @@ const CASOS_REVISION_GREZZ = [
     ],
     'PAGO' => [
         'titulo' => 'Está al corriente y RADIUS no lo tiene',
-        'que_hacer' => 'Avisar a Grezz para que lo dé de alta o lo reactive en RADIUS desde su panel.',
+        'que_hacer' => 'Avisar al encargado de la API RADIUS para que lo dé de alta o lo reactive en RADIUS desde su panel.',
         'quien' => 'Atiende: RADIUS',
     ],
     'EQUIPO' => [
         'titulo' => 'No se sabe qué equipo tiene',
-        'que_hacer' => 'El ingeniero revisa el equipo y Jamileth lo asigna en la plataforma.',
+        'que_hacer' => 'El ingeniero revisa el equipo y se corrigen sus datos en la plataforma administrativa.',
         'quien' => 'Requiere atención',
     ],
 ];
@@ -149,7 +149,7 @@ function clasificarRelacionGrezz(mysqli $pagos, mysqli $plataforma, ?array $serv
             $motivo = 'COINCIDE';
         } elseif (tipoServicioGrezz($g) === 'PPPOE') {
             // En PPPoE solo cuenta el usuario: la MAC de la plataforma viene
-            // revuelta en muchos PPPoE (Grezz, 02/12/2026).
+            // revuelta en muchos PPPoE (acuerdo del 02/12/2026).
             $motivo = match (true) {
                 normalizarUsuarioPppoe($g['usuario'] ?? '') === '' => 'SIN_USUARIO_GREZZ',
                 !$usuariosP => 'SIN_USUARIO_PLATAFORMA',
