@@ -522,7 +522,16 @@ Cron (todos los días; el script decide si ese día se corta):
 
 ### Freno del grupo piloto
 
-En modo real, `UBB_SERVICIOS_PILOTO = null` **no** significa todos: ningún servicio se corta ni se reactiva solo hasta que la lista tenga servicios (o el proceso corra con `UBB_GREZZ_TODOS=1`, cuando se quiera abrir a todos). En simulación, `null` sigue siendo todos.
+En modo real, `UBB_SERVICIOS_PILOTO = null` **no** significa todos: ningún servicio se corta ni se reactiva solo hasta que la lista tenga servicios. En simulación, `null` sigue siendo todos.
+
+**Abrir a todos (08/12/2026):** el interruptor es el archivo `config_local/grezz_todos` en la carpeta del proyecto (no se sube a git). Si existe, la suspensión, la reactivación, la conciliación y la página tratan a **todos** los servicios como del piloto; cada uno sigue pasando todas las revisiones (factura, equipo, tipo, protegidos, días sin cortes, máximo por madrugada). Lo leen la página y los procesos, y no se pierde si se vuelve a crear el contenedor. `UBB_GREZZ_TODOS=1` en un proceso hace lo mismo solo para ese proceso.
+
+```bash
+mkdir -p ~/UBB-COMUNICACIONES-ABRIL/config_local && touch ~/UBB-COMUNICACIONES-ABRIL/config_local/grezz_todos   # abrir a todos
+rm ~/UBB-COMUNICACIONES-ABRIL/config_local/grezz_todos                                                          # regresar al piloto
+```
+
+`verificar_grezz.php` muestra si está abierto.
 
 ### Página Cortes y reactivaciones
 

@@ -46,10 +46,30 @@ const UBB_SERVICIOS_PILOTO = [
     500, 501, 34, 807, 872, 1297, 102, 114, 1107, 510,
 ];
 
+/** Archivo interruptor: si existe, el corte y la reactivación automáticos abarcan a todos. */
+const UBB_INTERRUPTOR_TODOS = __DIR__ . '/../../config_local/grezz_todos';
+
+/**
+ * ¿Se abrió la automatización a todos los servicios (no solo al piloto)?
+ * Se enciende creando el archivo config_local/grezz_todos en la carpeta del
+ * proyecto (lo leen la página y todos los procesos, y no se pierde si se vuelve
+ * a crear el contenedor), o con UBB_GREZZ_TODOS=1 en un proceso. Aun abierta,
+ * cada servicio sigue pasando todas las revisiones (factura, equipo, tipo,
+ * protegidos, días sin cortes, máximo por madrugada).
+ */
+function automatizacionParaTodos(): bool
+{
+    return getenv('UBB_GREZZ_TODOS') === '1' || is_file(UBB_INTERRUPTOR_TODOS);
+}
+
 function servicioEnPiloto(int $idServicio): bool
 {
+    if (automatizacionParaTodos()) {
+        return true;
+    }
+
     if (UBB_SERVICIOS_PILOTO === null) {
-        return GREZZ_SIMULAR || getenv('UBB_GREZZ_TODOS') === '1';
+        return GREZZ_SIMULAR;
     }
 
     return in_array($idServicio, UBB_SERVICIOS_PILOTO, true);

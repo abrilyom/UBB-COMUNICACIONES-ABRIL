@@ -39,3 +39,6 @@ pagos/respaldo*/
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Interruptores locales del servidor (p. ej. config_local/grezz_todos); no se suben.
+config_local/

@@ -43,6 +43,7 @@ echo '  API: ' . urlApiGrezz() . "\n";
 echo '  Grupo piloto: ' . (UBB_SERVICIOS_PILOTO === null
     ? 'TODOS los servicios (null)'
     : count(UBB_SERVICIOS_PILOTO) . ' servicio(s): ' . implode(', ', UBB_SERVICIOS_PILOTO)) . "\n";
+echo '  Abierto a todos (config_local/grezz_todos): ' . (automatizacionParaTodos() ? 'SÍ' : 'no, solo el piloto') . "\n";
 echo '  Tipos automáticos: ' . implode(', ', UBB_TIPOS_AUTOMATICOS) . "\n";
 echo '  Protegidos: ' . implode(', ', UBB_SERVICIOS_PROTEGIDOS) . "\n\n";
 
