@@ -179,6 +179,8 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["obtener_obligaciones"])
                 "saldo" => (float)$fila["saldo"],
                 "id_factura" => $fila["id_factura"] !== null ? (int)$fila["id_factura"] : null,
                 "uisp_invoice_id" => $fila["uisp_invoice_id"] !== null ? (int)$fila["uisp_invoice_id"] : null,
+                "id_servicio" => (int)$idServicio,
+                "id_cliente" => (int)$idCliente,
             ];
         }
 

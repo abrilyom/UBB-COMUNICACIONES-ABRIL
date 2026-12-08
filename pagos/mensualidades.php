@@ -197,6 +197,7 @@ try {
             "id_factura" => $f["id_factura"] !== null ? (int)$f["id_factura"] : null,
             "uisp_invoice_id" => $f["uisp_invoice_id"] !== null ? (int)$f["uisp_invoice_id"] : null,
             "factura" => "",
+            "periodo" => $periodo,
         ];
 
         $conteoEstado[$estado]++;
@@ -472,7 +473,7 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
         <div class="hist-buscador adeudos-buscador">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="buscarMensualidad"
-                   placeholder="Buscar cliente, teléfono, servicio, paquete, referencia o factura (024691, FAC-…)"
+                   placeholder="Buscar cliente, teléfono, servicio, paquete, referencia o factura (FAC-… o de UISP)"
                    aria-label="Buscar mensualidad"
                    autocomplete="off">
         </div>
