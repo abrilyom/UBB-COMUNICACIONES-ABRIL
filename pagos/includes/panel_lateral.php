@@ -46,7 +46,9 @@ if (function_exists('puedeModificar') && !puedeModificar()) {
 <aside class="menu-lateral-ubb" id="menu-lateral-ubb">
     <nav aria-label="Navegación principal de pagos">
         <?php foreach ($opcionesMenu as $opcion): ?>
-            <?php $activo = $paginaActual === $opcion["archivo"] || ($paginaActual === "cortes_detalle.php" && $opcion["archivo"] === "cortes_reactivaciones.php"); ?>
+            <?php $activo = $paginaActual === $opcion["archivo"]
+                || ($paginaActual === "cortes_detalle.php" && $opcion["archivo"] === "cortes_reactivaciones.php")
+                || ($paginaActual === "reporte_uisp.php" && $opcion["archivo"] === "historial.php"); ?>
             <a href="<?php echo htmlspecialchars($opcion["archivo"], ENT_QUOTES, "UTF-8"); ?>"
                class="<?php echo $activo ? "activo" : ""; ?>"
                <?php echo $activo ? 'aria-current="page"' : ""; ?>>

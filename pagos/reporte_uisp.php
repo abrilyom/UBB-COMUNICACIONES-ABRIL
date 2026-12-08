@@ -209,11 +209,16 @@ function urlPagina($numero) {
                 <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
             </span>
             <div>
-                <h1>Historial UISP</h1>
-                <p>Pagos importados desde UISP y si ya se aplicaron a las mensualidades. Esta consulta no cambia pagos ni servicios.</p>
+                <h1>Historial</h1>
+                <p>Pagos que llegaron desde UISP y si ya se aplicaron a las mensualidades</p>
             </div>
         </div>
     </header>
+
+    <nav class="hist-pestanas" aria-label="Origen de los pagos">
+        <a href="historial.php">Pagos en UBB</a>
+        <a href="reporte_uisp.php" aria-current="page">Pagos de UISP</a>
+    </nav>
 
 
     <!-- =================================================

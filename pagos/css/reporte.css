@@ -210,3 +210,17 @@
     .rep-panel-titulo { flex-direction: column; }
     .rep-total { align-items: flex-start; }
 }
+
+/* ---------- Pagos del periodo: lleva a Historial ---------- */
+
+.rep-ir-historial {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 18px;
+    padding: 18px 22px;
+}
+.rep-ir-historial h2 { margin: 0 0 4px; font-size: 16px; }
+.rep-ir-historial p { margin: 0; color: var(--cc-texto-suave); font-size: 13px; }

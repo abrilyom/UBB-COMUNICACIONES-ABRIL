@@ -341,6 +341,16 @@ foreach ($metodos as $fila) {
     $maxMetodo = max($maxMetodo, (float)$fila['ingresos']);
 }
 $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo' => $metodo, 'estado' => $estado, 'exportar' => 'csv']);
+// La lista de pagos vive en Historial: el reporte manda allá con el mismo periodo y filtros.
+$urlHistorial = static function (string $soloEstado = '') use ($desde, $hasta, $metodo, $estado): string {
+    return 'historial.php?' . http_build_query(array_filter([
+        'periodo' => 'rango',
+        'desde'   => $desde,
+        'hasta'   => $hasta,
+        'metodo'  => $metodo,
+        'estado'  => $soloEstado !== '' ? $soloEstado : $estado,
+    ], static fn($v) => $v !== ''));
+};
 ?>
 
 <main class="contenedor cc hist reporte">
@@ -441,7 +451,7 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
             <span class="cc-kpi-detalle">Solo pagos con estado PAGADO</span>
         </a>
 
-        <a class="cc-kpi cc-kpi--pagos rep-kpi" href="#rep-detalle" data-filtro="PAGADO" title="Ver solo los pagos confirmados">
+        <a class="cc-kpi cc-kpi--pagos rep-kpi" href="<?= h($urlHistorial('PAGADO')) ?>" title="Ver los pagos confirmados en Historial">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
                 <span class="cc-kpi-nombre">Pagos confirmados</span>
@@ -450,7 +460,7 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
             <span class="cc-kpi-detalle">Movimientos pagados en el periodo</span>
         </a>
 
-        <a class="cc-kpi cc-kpi--proximos rep-kpi" href="#rep-detalle" data-filtro="PENDIENTE" title="Ver solo los pagos pendientes">
+        <a class="cc-kpi cc-kpi--proximos rep-kpi" href="<?= h($urlHistorial('PENDIENTE')) ?>" title="Ver los pagos pendientes en Historial">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
                 <span class="cc-kpi-nombre">Pagos pendientes</span>
@@ -459,7 +469,7 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
             <span class="cc-kpi-detalle">Monto pendiente: <?= dinero($resumen['monto_pendiente']) ?></span>
         </a>
 
-        <a class="cc-kpi cc-kpi--suspendidos rep-kpi" href="#rep-detalle" data-filtro="CANCELADO" title="Ver solo los pagos cancelados">
+        <a class="cc-kpi cc-kpi--suspendidos rep-kpi" href="<?= h($urlHistorial('CANCELADO')) ?>" title="Ver los pagos cancelados en Historial">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15 9-6 6M9 9l6 6"/></svg></span>
                 <span class="cc-kpi-nombre">Pagos cancelados</span>
@@ -576,124 +586,26 @@ $urlCsv = '?' . http_build_query(['desde' => $desde, 'hasta' => $hasta, 'metodo'
 
 
     <!-- =================================================
-         DETALLE DE MOVIMIENTOS
+         PAGOS DEL PERIODO (la lista está en Historial)
     ================================================== -->
 
-    <section class="cc-panel hist-tabla" id="rep-detalle">
-        <div class="mens-faltantes-cabecera">
-            <div>
-                <h2>Detalle de movimientos</h2>
-                <p>
-                    <span id="repConteo"><?= number_format(count($movimientos)) ?> movimientos en el periodo.</span>
-                    <span class="rep-filtro-aviso" id="repFiltroAviso" hidden>
-                        Mostrando solo <strong id="repFiltroTexto"></strong>
-                        <button type="button" class="hist-limpiar" id="repQuitarFiltro">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-                            Quitar filtro
-                        </button>
-                    </span>
-                </p>
-            </div>
-            <a class="hist-boton adeudos-exportar" href="<?= h($urlCsv) ?>">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></svg>
-                Exportar CSV
-            </a>
+    <section class="cc-panel rep-ir-historial">
+        <div>
+            <h2>Pagos del periodo</h2>
+            <p>
+                <?= number_format(count($movimientos)) ?> movimientos del <?= h($fechaCorta($desde)) ?> al <?= h($fechaCorta($hasta)) ?>.
+                Los ingresos no cuentan pagos pendientes, cancelados ni de cortesía.
+            </p>
         </div>
-        <div class="hist-tabla-scroll">
-            <table>
-                <thead>
-                    <tr>
-                        <th>Folio</th>
-                        <th>Cliente</th>
-                        <th>Servicio</th>
-                        <th>Fecha</th>
-                        <th class="hist-num">Monto</th>
-                        <th>Método</th>
-                        <th>Estado</th>
-                        <th>Referencia</th>
-                        <th>Comprobante</th>
-                    </tr>
-                </thead>
-                <tbody>
-                <?php if (!$movimientos): ?>
-                    <tr><td colspan="9" class="hist-vacio">No hay movimientos en el periodo seleccionado.</td></tr>
-                <?php else: foreach ($movimientos as $m): ?>
-                    <tr data-estado="<?= h($m['estado_pago']) ?>">
-                        <td class="hist-fuerte">PAG-<?= str_pad((string)(int)$m['id_pago'], 6, '0', STR_PAD_LEFT) ?></td>
-                        <td>
-                            <a class="hist-boton" href="ver_cliente.php?id=<?= (int)$m['id_cliente'] ?>">#<?= h($m['id_cliente']) ?></a>
-                        </td>
-                        <td class="hist-servicio"><?= $m['id_servicio'] === null ? '<span class="hist-suave">—</span>' : '#' . h($m['id_servicio']) ?></td>
-                        <td class="hist-fecha">
-                            <?= h(date('d/m/Y', strtotime((string)$m['fecha_pago']))) ?>
-                            <span><?= h(date('H:i', strtotime((string)$m['fecha_pago']))) ?></span>
-                        </td>
-                        <td class="hist-num hist-fuerte"><?= dinero($m['monto']) ?></td>
-                        <td><span class="hist-pildora hist-pildora--metodo"><?= h($m['metodo_pago']) ?></span></td>
-                        <td><span class="hist-pildora hist-estado-<?= h(strtolower((string)$m['estado_pago'])) ?>"><?= h($m['estado_pago']) ?></span></td>
-                        <td class="hist-referencia"><?= h($m['referencia'] ?: '—') ?></td>
-                        <td>
-                            <a class="hist-boton hist-boton--principal" href="comprobante.php?id=<?= (int)$m['id_pago'] ?>" target="_blank" rel="noopener">
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
-                                Ver
-                            </a>
-                        </td>
-                    </tr>
-                <?php endforeach; endif; ?>
-                </tbody>
-            </table>
-        </div>
-        <div class="rep-pie">
-            Periodo: <?= h($fechaCorta($desde)) ?> al <?= h($fechaCorta($hasta)) ?>.
-            Los ingresos excluyen pagos pendientes, cancelados y créditos de cortesía.
-        </div>
+        <a class="hist-boton hist-boton--principal" href="<?= h($urlHistorial()) ?>">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>
+            Ver estos pagos en Historial
+        </a>
     </section>
 
     <?php endif; ?>
 
 </main>
 
-<script>
-/* Tarjetas: Pagos confirmados, Pendientes y Cancelados filtran el detalle
-   al momento; con otro clic (o "Quitar filtro") se ve todo otra vez. */
-(function () {
-    const filas = [...document.querySelectorAll("#rep-detalle tbody tr[data-estado]")];
-    const tarjetas = [...document.querySelectorAll(".rep-kpi[data-filtro]")];
-    const aviso = document.getElementById("repFiltroAviso");
-    const textoAviso = document.getElementById("repFiltroTexto");
-    const conteo = document.getElementById("repConteo");
-    const nombres = { PAGADO: "pagos confirmados", PENDIENTE: "pagos pendientes", CANCELADO: "pagos cancelados" };
-    const conteoOriginal = conteo ? conteo.textContent : "";
-    let activo = "";
-
-    function aplicar(estado) {
-        activo = estado;
-        let visibles = 0;
-        filas.forEach(function (fila) {
-            const mostrar = !estado || fila.dataset.estado === estado;
-            fila.hidden = !mostrar;
-            if (mostrar) visibles++;
-        });
-        tarjetas.forEach(function (t) {
-            t.classList.toggle("rep-kpi--activa", t.dataset.filtro === estado);
-        });
-        if (aviso) aviso.hidden = !estado;
-        if (textoAviso) textoAviso.textContent = estado ? nombres[estado] + " (" + visibles + ")" : "";
-        if (conteo) conteo.textContent = estado ? "" : conteoOriginal;
-    }
-
-    tarjetas.forEach(function (tarjeta) {
-        tarjeta.addEventListener("click", function (evento) {
-            evento.preventDefault();
-            aplicar(activo === tarjeta.dataset.filtro ? "" : tarjeta.dataset.filtro);
-            document.getElementById("rep-detalle").scrollIntoView({ behavior: "smooth" });
-        });
-    });
-
-    document.getElementById("repQuitarFiltro")?.addEventListener("click", function () {
-        aplicar("");
-    });
-})();
-</script>
 </body>
 </html>

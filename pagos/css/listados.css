@@ -1038,3 +1038,26 @@
     opacity: .6;
     cursor: wait;
 }
+
+/* ---------- Pestañas de Historial: pagos en UBB / pagos de UISP ---------- */
+
+.hist-pestanas {
+    display: inline-flex;
+    gap: 4px;
+    margin-bottom: 18px;
+    padding: 4px;
+    border: 1px solid var(--cc-borde);
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: var(--cc-sombra);
+}
+.hist-pestanas a {
+    padding: 9px 18px;
+    border-radius: 9px;
+    color: var(--cc-texto-suave);
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+}
+.hist-pestanas a:hover { background: var(--cc-morado-suave); color: var(--cc-morado); }
+.hist-pestanas a[aria-current="page"] { background: var(--cc-morado-medio); color: #fff; }

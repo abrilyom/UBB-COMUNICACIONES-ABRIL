@@ -12,6 +12,20 @@ $metodo = $_GET["metodo"] ?? "todos";
 $estado = $_GET["estado"] ?? "todos";
 $buscar = trim($_GET["buscar"] ?? "");
 
+/* Rango de fechas: llega desde Reportes ("Ver estos pagos en Historial"). */
+$desde = (string)($_GET["desde"] ?? "");
+$hasta = (string)($_GET["hasta"] ?? "");
+$fechaValida = static function (string $f): bool {
+    $d = DateTime::createFromFormat("!Y-m-d", $f);
+    return $d !== false && $d->format("Y-m-d") === $f;
+};
+if ($periodo === "rango" && !($fechaValida($desde) && $fechaValida($hasta))) {
+    $periodo = "todos";
+}
+$textoRango = $periodo === "rango"
+    ? "Del " . date("d/m/Y", strtotime($desde)) . " al " . date("d/m/Y", strtotime($hasta))
+    : "";
+
 
 /* =========================
    CONDICIONES
@@ -34,6 +48,11 @@ switch ($periodo) {
     case "mes":
         $condiciones[] = "YEAR(fecha_pago) = YEAR(CURDATE())
                           AND MONTH(fecha_pago) = MONTH(CURDATE())";
+        break;
+
+    case "rango":
+        // $desde y $hasta ya se validaron como fechas AAAA-MM-DD.
+        $condiciones[] = "DATE(fecha_pago) BETWEEN '$desde' AND '$hasta'";
         break;
 
     case "todos":
@@ -273,6 +292,11 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
         </div>
     </header>
 
+    <nav class="hist-pestanas" aria-label="Origen de los pagos">
+        <a href="historial.php" aria-current="page">Pagos en UBB</a>
+        <a href="reporte_uisp.php">Pagos de UISP</a>
+    </nav>
+
     <?php ventanaCancelarPago($conexion); ?>
 
 
@@ -289,8 +313,15 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
                 <option value="semana" <?php echo $periodo === "semana" ? "selected" : ""; ?>>Esta semana</option>
                 <option value="mes" <?php echo $periodo === "mes" ? "selected" : ""; ?>>Este mes</option>
                 <option value="todos" <?php echo $periodo === "todos" ? "selected" : ""; ?>>Todos</option>
+                <?php if ($periodo === "rango"): ?>
+                    <option value="rango" selected><?php echo htmlspecialchars($textoRango); ?></option>
+                <?php endif; ?>
             </select>
         </label>
+        <?php if ($periodo === "rango"): ?>
+            <input type="hidden" name="desde" value="<?php echo htmlspecialchars($desde); ?>">
+            <input type="hidden" name="hasta" value="<?php echo htmlspecialchars($hasta); ?>">
+        <?php endif; ?>
 
         <label class="hist-campo">
             <span>Método</span>
@@ -327,7 +358,7 @@ $cancelaciones = cancelacionesDePagos($conexion, array_column($pagos, "id_pago")
 
         <?php
         // Filtros activos: se muestran como etiquetas con opción de limpiarlos
-        $etiquetas_periodo = ["hoy" => "Hoy", "semana" => "Esta semana", "mes" => "Este mes"];
+        $etiquetas_periodo = ["hoy" => "Hoy", "semana" => "Esta semana", "mes" => "Este mes", "rango" => $textoRango];
         $etiquetas_metodo = ["EFECTIVO" => "Efectivo", "TRANSFERENCIA" => "Transferencia", "DEPOSITO" => "Depósito", "TARJETA" => "Tarjeta"];
         $etiquetas_estado = ["PAGADO" => "Pagado", "PENDIENTE" => "Pendiente", "CANCELADO" => "Cancelado"];
 
