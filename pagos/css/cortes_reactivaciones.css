@@ -139,16 +139,15 @@ a.cr-kpi { text-decoration: none; color: inherit; cursor: pointer; }
 
 /* Revisión manual: las tarjetas de arriba funcionan como pestañas */
 .cr-pestanas .cr-kpi {
-    opacity: .72;
-    transition: opacity .15s, box-shadow .15s, transform .15s;
+    color: inherit;
+    transition: box-shadow .15s, transform .15s;
 }
 
 .cr-pestanas .cr-kpi:hover {
-    opacity: 1;
+    transform: translateY(-2px);
 }
 
 .cr-pestanas .cr-kpi--activo {
-    opacity: 1;
     box-shadow: 0 0 0 2px #9b55a9, 0 8px 20px rgba(122, 63, 160, .18);
     transform: translateY(-2px);
 }
