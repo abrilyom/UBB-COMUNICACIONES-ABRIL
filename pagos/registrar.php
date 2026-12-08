@@ -6,6 +6,7 @@ require_once __DIR__ . "/../vendor/autoload.php";
 require_once __DIR__ . "/includes/ticket_pago.php";
 require_once __DIR__ . "/includes/notificaciones_cola.php";
 require_once __DIR__ . "/includes/saldo_favor.php";
+require_once __DIR__ . "/includes/numero_factura.php";
 
 /* Búsqueda de solo lectura de clientes y servicios remotos. */
 if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["buscar_clientes"])) {
@@ -120,6 +121,8 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["obtener_obligaciones"])
                 o.monto,
                 o.fecha_vencimiento,
                 o.referencia_cobro,
+                o.id_factura,
+                o.uisp_invoice_id,
                 COALESCE(SUM(
                     CASE WHEN p.id_pago IS NOT NULL
                     THEN a.monto_aplicado ELSE 0 END
@@ -139,7 +142,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["obtener_obligaciones"])
               AND o.estado = 'PENDIENTE'
             GROUP BY
                 o.id_obligacion, o.periodo, o.concepto, o.monto,
-                o.fecha_vencimiento, o.referencia_cobro
+                o.fecha_vencimiento, o.referencia_cobro, o.id_factura, o.uisp_invoice_id
             HAVING saldo > 0
             ORDER BY o.fecha_vencimiento, o.id_obligacion
         ";
@@ -173,12 +176,23 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["obtener_obligaciones"])
                 "fecha_vencimiento" => $fila["fecha_vencimiento"],
                 "referencia_cobro" => $fila["referencia_cobro"],
                 "aplicado" => (float)$fila["aplicado"],
-                "saldo" => (float)$fila["saldo"]
+                "saldo" => (float)$fila["saldo"],
+                "id_factura" => $fila["id_factura"] !== null ? (int)$fila["id_factura"] : null,
+                "uisp_invoice_id" => $fila["uisp_invoice_id"] !== null ? (int)$fila["uisp_invoice_id"] : null,
             ];
         }
 
         $stmt->close();
         $stmt = null;
+
+        // Número de la factura de cada mensualidad, para ver a cuál se aplica el pago.
+        $plataformaFacturas = null;
+        try {
+            $plataformaFacturas = require __DIR__ . "/conexion_plataforma.php";
+        } catch (Throwable $e) {
+            error_log("Registrar pago: sin plataforma para los folios: " . $e->getMessage());
+        }
+        $obligaciones = numerosDeFactura($obligaciones, $conexion, $plataformaFacturas instanceof mysqli ? $plataformaFacturas : null);
 
         echo json_encode([
             "ok" => true,
@@ -1609,7 +1623,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     </main>
 
-    <script src="buscar-clientes.js" defer></script>
+    <script src="buscar-clientes.js?v=20261208" defer></script>
     <script src="confirmacion-pago.js" defer></script>
 </body>
 

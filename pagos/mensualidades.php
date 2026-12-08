@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/includes/sesion.php";
+require_once __DIR__ . "/includes/numero_factura.php";
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 date_default_timezone_set("America/Mexico_City");
 
@@ -193,6 +194,9 @@ try {
             "estado" => $estado,
             "origen" => $origen,
             "nota" => $nota,
+            "id_factura" => $f["id_factura"] !== null ? (int)$f["id_factura"] : null,
+            "uisp_invoice_id" => $f["uisp_invoice_id"] !== null ? (int)$f["uisp_invoice_id"] : null,
+            "factura" => "",
         ];
 
         $conteoEstado[$estado]++;
@@ -207,6 +211,10 @@ try {
         }
     }
     $stmt->close();
+
+    // Número de cada factura, para verlo y buscarlo: folio FAC-… de la plataforma
+    // y número de UISP (p. ej. 024691). Solo lectura.
+    $mensualidades = numerosDeFactura($mensualidades, $conexion, $conexion_plataforma);
 
     // Cortes abiertos (o que tocan el mes), para explicar por qué falta una mensualidad.
     $cortados = [];
@@ -464,7 +472,7 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
         <div class="hist-buscador adeudos-buscador">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="buscarMensualidad"
-                   placeholder="Buscar cliente, teléfono, servicio, paquete o referencia..."
+                   placeholder="Buscar cliente, teléfono, servicio, paquete, referencia o factura (024691, FAC-…)"
                    aria-label="Buscar mensualidad"
                    autocomplete="off">
         </div>
@@ -523,7 +531,7 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
                 <?php else: ?>
                     <?php foreach ($mensualidadesVista as $m):
                         $vence = $m["vencimiento"] ? $m["vencimiento"]->format("d/m/Y") : "—";
-                        $busqueda = implode(" ", [$m["nombre"], $m["telefono"], $m["id_cliente"], $m["id_servicio"], $m["paquete"], $m["referencia"]]);
+                        $busqueda = implode(" ", [$m["nombre"], $m["telefono"], $m["id_cliente"], $m["id_servicio"], $m["paquete"], $m["referencia"], $m["factura"]]);
                         $claseEstado = [
                             "PAGADA" => "px-red-con_servicio",
                             "PARCIAL" => "px-estado-gracia",
@@ -561,7 +569,10 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
                         <td class="hist-num">$<?= number_format($m["monto"], 2) ?></td>
                         <td class="hist-num">$<?= number_format($m["pagado"], 2) ?></td>
                         <td class="hist-num"><strong class="<?= $m["saldo"] > 0 ? "px-importe-vencido" : "px-importe-por-vencer" ?>">$<?= number_format($m["saldo"], 2) ?></strong></td>
-                        <td><span class="hist-pildora hist-pildora--metodo"><?= escMens(MENS_ORIGENES[$m["origen"]]) ?></span></td>
+                        <td>
+                            <span class="hist-pildora hist-pildora--metodo"><?= escMens(MENS_ORIGENES[$m["origen"]]) ?></span>
+                            <?php if ($m["factura"] !== ""): ?><small class="px-subtexto"><?= escMens(preg_replace('/^Factura (plataforma|UISP) /', '', $m["factura"])) ?></small><?php endif; ?>
+                        </td>
                         <td>
                             <div class="hist-acciones">
                                 <?php if ($m["id_cliente"] > 0): ?>

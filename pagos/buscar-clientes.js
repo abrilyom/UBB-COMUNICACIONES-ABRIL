@@ -124,7 +124,8 @@
         opcion.textContent =
           obligacion.concepto + ' · ' +
           (obligacion.periodo || 'Sin periodo') + ' · Saldo: ' +
-          dinero(obligacion.saldo);
+          dinero(obligacion.saldo) +
+          (obligacion.factura ? ' · ' + obligacion.factura : '');
         opcion.dataset.saldo = String(obligacion.saldo);
         opcion.dataset.periodo = String(obligacion.periodo || '');
         opcion.dataset.concepto = String(obligacion.concepto || '');
