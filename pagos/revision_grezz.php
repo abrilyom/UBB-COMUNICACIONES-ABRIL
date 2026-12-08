@@ -68,6 +68,18 @@ foreach (array_keys(CASOS_REVISION_GREZZ) as $c) {
 // Los que deben, del mayor adeudo al menor.
 usort($porCaso["DEBE"], fn($a, $b) => (float)$b["adeudo_vencido"] <=> (float)$a["adeudo_vencido"]);
 
+// Se ve un caso a la vez (?caso=DEBE|PAGO|EQUIPO). Sin elegir: el primero que tenga servicios.
+$casoElegido = strtoupper((string)($_GET["caso"] ?? ""));
+if (!isset(CASOS_REVISION_GREZZ[$casoElegido])) {
+    $casoElegido = array_key_first(CASOS_REVISION_GREZZ);
+    foreach (array_keys(CASOS_REVISION_GREZZ) as $c) {
+        if ($porCaso[$c]) {
+            $casoElegido = $c;
+            break;
+        }
+    }
+}
+
 $puedeDescargar = usuarioSesion() !== null;
 $colores = ["DEBE" => "cc-kpi--pagos", "PAGO" => "cc-kpi--activos", "EQUIPO" => "cc-kpi--proximos"];
 $iconos = [
@@ -119,18 +131,22 @@ $iconos = [
 
     <?php else: ?>
 
-        <div class="cc-kpis hist-kpis">
+        <nav class="cc-kpis hist-kpis cr-pestanas" aria-label="Casos de revisión manual">
             <?php foreach (CASOS_REVISION_GREZZ as $clave => $c): ?>
-            <a class="cc-kpi <?= $colores[$clave] ?> cr-kpi" href="#caso-<?= strtolower($clave) ?>">
+            <?php $activo = $clave === $casoElegido; ?>
+            <a class="cc-kpi <?= $colores[$clave] ?> cr-kpi<?= $activo ? " cr-kpi--activo" : "" ?>"
+               href="revision_grezz.php?caso=<?= strtolower($clave) ?>"
+               <?= $activo ? 'aria-current="page"' : "" ?>>
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><?= $iconos[$clave] ?? "" ?></svg></span><span class="cc-kpi-nombre"><?= escRevision($c["titulo"]) ?></span></div>
                 <strong class="cc-kpi-numero"><?= number_format(count($porCaso[$clave])) ?></strong>
                 <span class="cc-kpi-detalle"><?= escRevision($c["quien"]) ?></span>
-                <span class="cr-kpi-ver">Ver lista →</span>
+                <span class="cr-kpi-ver"><?= $activo ? "Viendo esta lista" : "Ver lista →" ?></span>
             </a>
             <?php endforeach; ?>
-        </div>
+        </nav>
 
         <?php foreach (CASOS_REVISION_GREZZ as $clave => $c): ?>
+        <?php if ($clave !== $casoElegido) continue; ?>
         <section class="cc-panel hist-tabla" id="caso-<?= strtolower($clave) ?>">
             <h2 class="cr-titulo"><?= escRevision($c["titulo"]) ?> (<?= count($porCaso[$clave]) ?>)</h2>
             <p class="cr-ayuda">
@@ -200,6 +216,16 @@ $iconos = [
 
     <?php endif; ?>
 </main>
+
+<script>
+// Enlaces viejos con #caso-debe, #caso-pago o #caso-equipo: abren esa pestaña.
+(() => {
+    const m = location.hash.match(/^#caso-(debe|pago|equipo)$/);
+    if (m && !new URLSearchParams(location.search).has("caso")) {
+        location.replace("revision_grezz.php?caso=" + m[1]);
+    }
+})();
+</script>
 
 </body>
 </html>
