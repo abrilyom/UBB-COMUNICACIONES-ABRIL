@@ -64,7 +64,7 @@ function resumenAutomatizacion(mysqli $conexion, array $estadoPagos, ?array $ser
         SELECT
             SUM(estado = 'PENDIENTE') AS pendientes,
             SUM(estado = 'ENVIADA' AND DATE(fecha_envio) = CURDATE()) AS enviados_hoy,
-            SUM(estado IN ('ERROR', 'SIN_TELEFONO')) AS con_problema
+            SUM(estado IN ('ERROR', 'SIN_TELEFONO') AND fecha_creacion >= NOW() - INTERVAL 7 DAY) AS con_problema
         FROM notificaciones_cola
     ");
 

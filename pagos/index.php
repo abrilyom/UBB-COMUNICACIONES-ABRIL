@@ -454,15 +454,45 @@ $proc_avisos = estadoProcesoTablero(
     $auto_avisos === null
 );
 
+// 6. Respaldo de la base (servidor/respaldar_pagos.sh). Solo lo ven los administradores.
+$ver_respaldo = function_exists('esAdministrador') && esAdministrador();
+$resp_ejec = $ejec('RESPALDO');
+$respaldo_ok = null;
+$respaldo_datos = [];
+
+if ($ver_respaldo) {
+    try {
+        $respaldo_ok = $conexion->query("
+            SELECT fecha_fin, resumen_json, TIMESTAMPDIFF(HOUR, fecha_fin, NOW()) AS horas
+            FROM automatizacion_ejecuciones
+            WHERE proceso = 'RESPALDO' AND resultado = 'EXITOSA'
+            ORDER BY id_ejecucion DESC
+            LIMIT 1
+        ")->fetch_assoc() ?: null;
+        $respaldo_datos = $respaldo_ok ? (json_decode((string)$respaldo_ok['resumen_json'], true) ?: []) : [];
+    } catch (Throwable $e) {
+        error_log("Dashboard UBB: no se pudo leer el último respaldo: " . $e->getMessage());
+    }
+
+    if ($resp_ejec === null) {
+        $proc_respaldo = ['clase' => 'inactivo', 'texto' => 'Sin activar'];
+    } elseif ($resp_ejec['resultado'] === 'ERROR') {
+        $proc_respaldo = ['clase' => 'error', 'texto' => 'Con error'];
+    } elseif ($respaldo_ok === null || (int)$respaldo_ok['horas'] > 26) {
+        // Corre cada madrugada: más de un día sin respaldo es un problema.
+        $proc_respaldo = ['clase' => 'error', 'texto' => 'Sin respaldo reciente'];
+    } else {
+        $proc_respaldo = ['clase' => 'ok', 'texto' => 'Operando'];
+    }
+}
+
 // Errores y alertas de todos los procesos, para el aviso del encabezado.
-$procesos_con_error = count(array_filter(
-    [$proc_conc, $proc_venc, $proc_susp, $proc_grezz, $proc_avisos],
-    fn($p) => $p['clase'] === 'error'
-));
-$procesos_con_alerta = count(array_filter(
-    [$proc_conc, $proc_venc, $proc_susp, $proc_grezz, $proc_avisos],
-    fn($p) => $p['clase'] === 'atencion'
-));
+$procesos_tablero = [$proc_conc, $proc_venc, $proc_susp, $proc_grezz, $proc_avisos];
+if ($ver_respaldo) {
+    $procesos_tablero[] = $proc_respaldo;
+}
+$procesos_con_error = count(array_filter($procesos_tablero, fn($p) => $p['clase'] === 'error'));
+$procesos_con_alerta = count(array_filter($procesos_tablero, fn($p) => $p['clase'] === 'atencion'));
 
 function e_tablero($valor): string
 {
@@ -749,7 +779,7 @@ function e_tablero($valor): string
 
         <div class="cc-procesos">
 
-            <!-- Conciliación y pagos bancarios -->
+            <!-- Pagos de UISP y del banco -->
             <article class="cc-proceso cc-proceso--<?= $proc_conc['clase'] ?>">
                 <header class="cc-proceso-cabeza">
                     <span class="cc-proceso-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 10h18M5 10V20M19 10V20M9 10v10M15 10v10M3 20h18M12 3 3 8h18Z"/></svg></span>
@@ -757,19 +787,17 @@ function e_tablero($valor): string
                     <span class="cc-estado cc-estado--<?= $proc_conc['clase'] ?>"><?= e_tablero($proc_conc['texto']) ?></span>
                 </header>
                 <div class="cc-proceso-cifra">
-                    <strong><?= numeroAuto($auto_conc['total'] ?? null) ?></strong>
-                    <span>pagos del banco conciliados solos · 7 días</span>
+                    <strong><?= numeroAuto($auto_uisp === null ? null : (int)($auto_uisp['aplicados_7d'] ?? 0)) ?></strong>
+                    <span>pagos de UISP aplicados solos · 7 días</span>
                 </div>
                 <dl class="cc-filas">
-                    <div><dt>Importe aplicado (7 días)</dt><dd><?= $auto_conc === null ? '—' : '$' . number_format((float)($auto_conc['importe'] ?? 0), 2) ?></dd></div>
-                    <div><dt>Movimientos por conciliar</dt><dd><?= numeroAuto($auto_mov === null ? null : (int)($auto_mov['pendientes'] ?? 0)) ?></dd></div>
-                    <div class="<?= (int)($auto_mov['revision'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Movimientos en revisión manual</dt><dd><?= numeroAuto($auto_mov === null ? null : (int)($auto_mov['revision'] ?? 0)) ?></dd></div>
-                    <div><dt>Pagos de UISP aplicados (7 días)</dt><dd><?= numeroAuto($auto_uisp === null ? null : (int)($auto_uisp['aplicados_7d'] ?? 0)) ?></dd></div>
-                    <div class="<?= (int)($auto_uisp['revision'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Pagos de UISP en revisión</dt><dd><?= numeroAuto($auto_uisp === null ? null : (int)($auto_uisp['revision'] ?? 0)) ?></dd></div>
+                    <div class="<?= (int)($auto_uisp['revision'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="revision_uisp.php">Pagos de UISP en revisión</a></dt><dd><?= numeroAuto($auto_uisp === null ? null : (int)($auto_uisp['revision'] ?? 0)) ?></dd></div>
+                    <div><dt>Pagos del banco conciliados (7 días)</dt><dd><?= numeroAuto($auto_conc['total'] ?? null) ?></dd></div>
+                    <div class="<?= (int)($auto_mov['revision'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="conciliacion_bancaria.php">Movimientos del banco en revisión</a></dt><dd><?= numeroAuto($auto_mov === null ? null : (int)($auto_mov['revision'] ?? 0)) ?></dd></div>
                 </dl>
                 <footer class="cc-proceso-pie">
-                    <span>Banco: <?= e_tablero(fechaRelativaTablero($ejec('CONCILIACION')['fecha_fin'] ?? null)) ?> · UISP: <?= e_tablero(fechaRelativaTablero($ejec('PAGOS_UISP')['fecha_fin'] ?? null)) ?></span>
-                    <span class="cc-enlaces"><a href="conciliacion_bancaria.php">Banco</a><a href="revision_uisp.php">UISP</a></span>
+                    <span>UISP: <?= e_tablero(fechaRelativaTablero($ejec('PAGOS_UISP')['fecha_fin'] ?? null)) ?></span>
+                    <span class="cc-enlaces"><a href="revision_uisp.php">Ver</a></span>
                 </footer>
             </article>
 
@@ -782,16 +810,15 @@ function e_tablero($valor): string
                 </header>
                 <div class="cc-proceso-cifra">
                     <strong><?= numeroAuto($auto_venc['en_gracia']) ?></strong>
-                    <span>mensualidades vencidas dentro de la gracia (1 a <?= UBB_DIAS_GRACIA ?> días)</span>
+                    <span>vencidas dentro de la gracia (1 a <?= UBB_DIAS_GRACIA ?> días)</span>
                 </div>
                 <dl class="cc-filas">
                     <div><dt>Vencen hoy</dt><dd><?= numeroAuto($auto_venc['vencen_hoy']) ?></dd></div>
-                    <div><dt>Vencen en 1 a <?= UBB_DIAS_GRACIA ?> días</dt><dd><?= numeroAuto($auto_venc['proximos']) ?></dd></div>
-                    <div class="<?= (int)($auto_venc['fuera_gracia'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Fuera de gracia (pasan a corte)</dt><dd><?= numeroAuto($auto_venc['fuera_gracia']) ?></dd></div>
+                    <div class="<?= (int)($auto_venc['fuera_gracia'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="adeudos.php?situacion=vencido">Fuera de gracia (pasan a corte)</a></dt><dd><?= numeroAuto($auto_venc['fuera_gracia']) ?></dd></div>
                 </dl>
                 <footer class="cc-proceso-pie">
                     <span>Mensualidades: <?= e_tablero(fechaRelativaTablero($proc_venc_ejec['fecha_fin'] ?? null)) ?></span>
-                    <span class="cc-enlaces"><a href="adeudos.php?situacion=gracia">En gracia</a><a href="adeudos.php?situacion=vencido">Fuera de gracia</a></span>
+                    <span class="cc-enlaces"><a href="adeudos.php">Ver</a></span>
                 </footer>
             </article>
 
@@ -799,24 +826,21 @@ function e_tablero($valor): string
             <article class="cc-proceso cc-proceso--<?= $proc_susp['clase'] ?>">
                 <header class="cc-proceso-cabeza">
                     <span class="cc-proceso-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18.4 5.6a9 9 0 1 1-12.8 0"/><path d="M12 2v10"/></svg></span>
-                    <h3>Suspensiones y reactivaciones</h3>
+                    <h3>Cortes y reactivaciones</h3>
                     <span class="cc-estado cc-estado--<?= $proc_susp['clase'] ?>"><?= e_tablero($proc_susp['texto']) ?></span>
                 </header>
                 <div class="cc-proceso-cifra">
-                    <strong><?= numeroAuto($auto_cortes['gestionables']) ?></strong>
-                    <span>fuera de gracia y con servicio DHCP: corte automático (PPPoE aún manual)</span>
+                    <strong><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['suspensiones_hoy'] ?? 0)) ?> · <?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['reactivaciones_hoy'] ?? 0)) ?></strong>
+                    <span>cortes · reactivaciones hoy</span>
                 </div>
                 <dl class="cc-filas">
-                    <div><dt>Fuera de gracia ya cortados</dt><dd><?= numeroAuto($auto_cortes['cortados']) ?></dd></div>
-                    <div class="<?= (int)($auto_cortes['manuales'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Fuera de gracia con corte manual (PPPoE o sin relación en RADIUS)</dt><dd><?= numeroAuto($auto_cortes['manuales']) ?></dd></div>
-                    <div><dt><a href="cortes_detalle.php?ver=suspensiones_hoy">Suspensiones solicitadas hoy</a></dt><dd><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['suspensiones_hoy'] ?? 0)) ?></dd></div>
-                    <div><dt><a href="cortes_detalle.php?ver=reactivaciones_hoy">Reactivaciones solicitadas hoy</a></dt><dd><?= numeroAuto($auto_sol === null ? null : (int)($auto_sol['reactivaciones_hoy'] ?? 0)) ?></dd></div>
                     <div class="<?= $total_reactivar > 0 ? 'cc-fila--alerta' : '' ?>"><dt><?php if ($total_reactivar > 0): ?><a href="#cc-reactivar">Pagaron y siguen cortados</a><?php else: ?>Pagaron y siguen cortados<?php endif; ?></dt><dd><?= $total_reactivar === 0 && !$reactivar['completo'] ? '—' : number_format($total_reactivar) ?></dd></div>
-                    <div><dt><a href="suspendidos.php?adeudo=sin">Cortados sin adeudo (sin datos del cliente u otro motivo)</a></dt><dd><?= numeroAuto($auto_cortes['suspendidos_sin_adeudo'] ?? null) ?></dd></div>
+                    <div class="<?= (int)($auto_cortes['manuales'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Por cortar a mano (PPPoE o sin relación)</dt><dd><?= numeroAuto($auto_cortes['manuales']) ?></dd></div>
+                    <div><dt>Por cortar solos en la madrugada</dt><dd><?= numeroAuto($auto_cortes['gestionables']) ?></dd></div>
                 </dl>
                 <footer class="cc-proceso-pie">
                     <span><?= e_tablero(ultimaEjecucionTablero($proc_susp_ejec)) ?></span>
-                    <span class="cc-enlaces"><a href="adeudos.php?situacion=vencido">Adeudos</a><a href="suspendidos.php">Suspendidos</a></span>
+                    <span class="cc-enlaces"><a href="cortes_reactivaciones.php">Ver</a></span>
                 </footer>
             </article>
 
@@ -824,25 +848,22 @@ function e_tablero($valor): string
             <article class="cc-proceso cc-proceso--<?= $proc_grezz['clase'] ?>">
                 <header class="cc-proceso-cabeza">
                     <span class="cc-proceso-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/><path d="M7 7h.01M7 17h.01"/></svg></span>
-                    <h3>Integración con servicios (RADIUS)</h3>
+                    <h3>Conexión con RADIUS</h3>
                     <span class="cc-estado cc-estado--<?= $proc_grezz['clase'] ?>"><?= e_tablero($proc_grezz['texto']) ?></span>
                 </header>
                 <div class="cc-proceso-cifra">
                     <strong><?= numeroAuto($grezz_semana === null ? null
                         : (int)($grezz_semana['completadas'] ?? 0) + (int)($grezz_semana['simuladas'] ?? 0)
                           + (int)($grezz_semana['rechazadas'] ?? 0) + (int)($grezz_semana['pendientes'] ?? 0)) ?></strong>
-                    <span>solicitudes enviadas · 7 días</span>
+                    <span>solicitudes enviadas · 7 días<?= $grezz_simulacion ? ' (simulación)' : '' ?></span>
                 </div>
                 <dl class="cc-filas">
-                    <div><dt>Modo de operación</dt><dd><?= $grezz_simulacion ? 'Simulación (no corta)' : 'Real' ?></dd></div>
-                    <div><dt>Completadas · simuladas (7 días)</dt><dd><?= numeroAuto($grezz_semana === null ? null : (int)($grezz_semana['completadas'] ?? 0)) ?> · <?= numeroAuto($grezz_semana === null ? null : (int)($grezz_semana['simuladas'] ?? 0)) ?></dd></div>
-                    <div class="<?= $grezz_rechazadas > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_detalle.php?ver=rechazadas">Rechazadas por RADIUS (7 días)</a></dt><dd><?= numeroAuto($grezz_semana === null ? null : $grezz_rechazadas) ?></dd></div>
-                    <div class="<?= $grezz_pendientes > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_detalle.php?ver=pendientes">Sin confirmar por RADIUS</a></dt><dd><?= numeroAuto($auto_sol === null ? null : $grezz_pendientes) ?></dd></div>
-                    <div><dt>Servicios reportados (DHCP y PPPoE)</dt><dd><?= $error_servicios ? '—' : number_format($total_estados) ?></dd></div>
+                    <div class="<?= $grezz_rechazadas > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_detalle.php?ver=rechazadas">Rechazadas (7 días)</a></dt><dd><?= numeroAuto($grezz_semana === null ? null : $grezz_rechazadas) ?></dd></div>
+                    <div class="<?= $grezz_pendientes > 0 ? 'cc-fila--alerta' : '' ?>"><dt><a href="cortes_detalle.php?ver=pendientes">Sin confirmar</a></dt><dd><?= numeroAuto($auto_sol === null ? null : $grezz_pendientes) ?></dd></div>
                 </dl>
                 <footer class="cc-proceso-pie">
                     <span>Última solicitud: <?= e_tablero(fechaRelativaTablero($grezz_semana['ultima'] ?? null)) ?></span>
-                    <span class="cc-enlaces"><a href="cortes_reactivaciones.php#operaciones">Operaciones</a><a href="suspendidos.php">Ver servicios</a></span>
+                    <span class="cc-enlaces"><a href="cortes_reactivaciones.php#operaciones">Ver</a></span>
                 </footer>
             </article>
 
@@ -850,23 +871,46 @@ function e_tablero($valor): string
             <article class="cc-proceso cc-proceso--<?= $proc_avisos['clase'] ?>">
                 <header class="cc-proceso-cabeza">
                     <span class="cc-proceso-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-                    <h3>Notificaciones a clientes</h3>
+                    <h3>Avisos a clientes</h3>
                     <span class="cc-estado cc-estado--<?= $proc_avisos['clase'] ?>"><?= e_tablero($proc_avisos['texto']) ?></span>
                 </header>
                 <div class="cc-proceso-cifra">
-                    <strong><?= numeroAuto($auto_avisos === null ? null : (int)($auto_avisos['enviados_hoy'] ?? 0)) ?></strong>
-                    <span>avisos enviados hoy</span>
+                    <strong><?= numeroAuto($auto_avisos === null ? null : (int)($auto_avisos['pendientes'] ?? 0)) ?></strong>
+                    <span>avisos en espera de envío</span>
                 </div>
                 <dl class="cc-filas">
-                    <div><dt>Por enviar</dt><dd><?= numeroAuto($auto_avisos === null ? null : (int)($auto_avisos['pendientes'] ?? 0)) ?></dd></div>
-                    <div class="<?= (int)($auto_avisos['con_problema'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Sin teléfono o con error</dt><dd><?= numeroAuto($auto_avisos === null ? null : (int)($auto_avisos['con_problema'] ?? 0)) ?></dd></div>
-                    <div><dt>Recordatorios generados</dt><dd><?= e_tablero(fechaRelativaTablero($ejec('RECORDATORIOS')['fecha_fin'] ?? null)) ?></dd></div>
+                    <div><dt>Enviados hoy</dt><dd><?= numeroAuto($auto_avisos === null ? null : (int)($auto_avisos['enviados_hoy'] ?? 0)) ?></dd></div>
+                    <div class="<?= (int)($auto_avisos['con_problema'] ?? 0) > 0 ? 'cc-fila--alerta' : '' ?>"><dt>Sin teléfono o con error (7 días)</dt><dd><?= numeroAuto($auto_avisos === null ? null : (int)($auto_avisos['con_problema'] ?? 0)) ?></dd></div>
                 </dl>
                 <footer class="cc-proceso-pie">
-                    <span>Envío: <?= e_tablero(fechaRelativaTablero($ejec('NOTIFICACIONES')['fecha_fin'] ?? null)) ?></span>
-                    <span class="cc-enlaces"><a href="notificaciones.php">Ver avisos</a></span>
+                    <span>Recordatorios: <?= e_tablero(fechaRelativaTablero($ejec('RECORDATORIOS')['fecha_fin'] ?? null)) ?></span>
+                    <span class="cc-enlaces"><a href="notificaciones.php">Ver</a></span>
                 </footer>
             </article>
+
+            <?php if ($ver_respaldo): ?>
+            <!-- Respaldo de la base (solo administradores) -->
+            <article class="cc-proceso cc-proceso--<?= $proc_respaldo['clase'] ?>">
+                <header class="cc-proceso-cabeza">
+                    <span class="cc-proceso-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span>
+                    <h3>Respaldo de la base</h3>
+                    <span class="cc-estado cc-estado--<?= $proc_respaldo['clase'] ?>"><?= e_tablero($proc_respaldo['texto']) ?></span>
+                </header>
+                <div class="cc-proceso-cifra">
+                    <strong><?= e_tablero($respaldo_ok ? fechaRelativaTablero($respaldo_ok['fecha_fin']) : '—') ?></strong>
+                    <span>último respaldo completo</span>
+                </div>
+                <dl class="cc-filas">
+                    <div><dt>Tamaño</dt><dd><?= e_tablero($respaldo_datos['tamano'] ?? '—') ?></dd></div>
+                    <div><dt>Espacio libre en el disco</dt><dd><?= e_tablero($respaldo_datos['espacio_libre'] ?? '—') ?></dd></div>
+                </dl>
+                <footer class="cc-proceso-pie">
+                    <span><?= $resp_ejec && $resp_ejec['resultado'] === 'ERROR'
+                        ? e_tablero('Falló: ' . mb_strimwidth((string)($resp_ejec['mensaje'] ?? ''), 0, 60, '…', 'UTF-8'))
+                        : 'Se guardan 7 días y 12 meses' ?></span>
+                </footer>
+            </article>
+            <?php endif; ?>
 
         </div>
     </section>
