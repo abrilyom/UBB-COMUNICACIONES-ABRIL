@@ -319,7 +319,15 @@ Seguridad:
 - Si UISP lo rechaza queda `ERROR` con el mensaje y se reintenta hasta 5 veces.
 - Clientes sin ID de UISP o métodos que UISP no tiene: `OMITIDO`, con el motivo.
 
-Por defecto UISP deja el pago como **crédito del cliente**, sin aplicarlo a sus facturas (muchos meses se cobran con la factura de la plataforma y la de UISP se cancela). Con `UBB_UISP_ENVIO_APLICAR_FACTURAS=1`, UISP lo aplica solo a las facturas abiertas del cliente. Lo decide la empresa.
+**A qué factura de UISP va el pago (08/12/2026):** a la misma que se eligió en Pagos; UISP nunca la escoge (`applyToInvoicesAutomatically` siempre en `false`).
+
+| La mensualidad pagada en Pagos viene de… | En UISP |
+|---|---|
+| Factura de UISP | Se aplica solo a esa factura (`invoiceIds`) |
+| Factura de la plataforma administrativa | Crédito del cliente (la que vale es la de la plataforma) |
+| Sin factura, o pago sin mensualidad | Crédito del cliente |
+
+Así el pago nunca cae en una factura vieja de UISP que se perdonó por estar sin servicio: `meses_sin_servicio.php` la cancela en Pagos, pero no en UISP. `UBB_UISP_ENVIO_APLICAR_FACTURAS` ya no se usa (antes dejaba que UISP aplicara el pago a su factura abierta más antigua).
 
 **Prueba con un cliente (ingeniero, 08/12/2026):** `UBB_UISP_ENVIO_SOLO_CLIENTES=<id de cliente de UBB>` (varios separados por comas) manda solo los pagos de ese cliente; los demás no se tocan ni se marcan. Así se prueba "aplicar a las dos" (Pagos y facturas de UISP) con un cliente de prueba antes de abrirlo a todos.
 

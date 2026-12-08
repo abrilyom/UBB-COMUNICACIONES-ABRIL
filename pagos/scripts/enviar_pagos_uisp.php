@@ -23,9 +23,14 @@ declare(strict_types=1);
  *   - El método se busca por nombre en los métodos de pago de UISP.
  *   - En UISP el pago lleva la nota "UBB PAG-000123 …": así
  *     sincronizar_pagos_uisp.php lo reconoce y no lo trae de regreso.
- *   - Por defecto UISP lo deja como crédito del cliente (no lo aplica a sus
- *     facturas). Con UBB_UISP_ENVIO_APLICAR_FACTURAS=1, UISP lo aplica solo a las
- *     facturas abiertas del cliente. Lo decide la empresa.
+ *   - A qué factura de UISP se aplica (acordado el 08/12/2026): a la MISMA que
+ *     se eligió en Pagos, nunca la escoge UISP. Si la mensualidad pagada viene
+ *     de una factura de UISP, el pago se manda con esa factura (invoiceIds).
+ *     Si viene de la factura de la plataforma administrativa, o no tiene
+ *     factura, en UISP queda como crédito del cliente. Así un pago nunca cae en
+ *     una factura vieja de UISP que se perdonó por estar sin servicio
+ *     (meses_sin_servicio.php no las cancela en UISP).
+ *     UBB_UISP_ENVIO_APLICAR_FACTURAS ya no se usa.
  *   - Cada pago se registra en uisp_pagos_enviados: nunca se manda dos veces.
  *     Si UISP no responde, queda ENVIANDO y NO se reintenta solo (podría haberse
  *     creado): hay que revisarlo en UISP.
@@ -67,7 +72,9 @@ foreach (array_slice($argv, 1) as $opcion) {
 
 $encendido = getenv('UBB_UISP_ENVIO') === '1';
 $desde = getenv('UBB_UISP_ENVIO_DESDE') ?: null;
-$aplicarFacturas = getenv('UBB_UISP_ENVIO_APLICAR_FACTURAS') === '1';
+if (getenv('UBB_UISP_ENVIO_APLICAR_FACTURAS') !== false) {
+    echo "Aviso: UBB_UISP_ENVIO_APLICAR_FACTURAS ya no se usa: el pago va a la factura elegida en Pagos.\n";
+}
 $soloClientes = str_replace(' ', '', (string)getenv('UBB_UISP_ENVIO_SOLO_CLIENTES'));
 
 if ($soloClientes !== '' && !preg_match('/^[1-9][0-9]*(,[1-9][0-9]*)*$/', $soloClientes)) {
@@ -101,6 +108,37 @@ $contadores = [
 function folioPago(int $idPago): string
 {
     return 'PAG-' . str_pad((string)$idPago, 6, '0', STR_PAD_LEFT);
+}
+
+/**
+ * Facturas de UISP a las que se aplicó el pago en Pagos: las de las
+ * mensualidades que cubre y que vienen de UISP (no de la plataforma
+ * administrativa, que es la que vale si las dos existen).
+ *
+ * @return array<int, string> uisp_invoice_id => número de factura
+ */
+function facturasUispDelPago(mysqli $conexion, int $idPago): array
+{
+    $stmt = $conexion->prepare("
+        SELECT DISTINCT o.uisp_invoice_id, COALESCE(NULLIF(TRIM(f.numero), ''), CONCAT('id ', o.uisp_invoice_id)) AS numero
+        FROM pagos_obligaciones po
+        INNER JOIN obligaciones_pago o ON o.id_obligacion = po.id_obligacion
+        LEFT JOIN uisp_facturas f ON f.uisp_invoice_id = o.uisp_invoice_id
+        WHERE po.id_pago = ?
+          AND po.monto_aplicado > 0
+          AND o.id_factura IS NULL
+          AND o.uisp_invoice_id IS NOT NULL
+        ORDER BY o.uisp_invoice_id
+    ");
+    $stmt->bind_param('i', $idPago);
+    $stmt->execute();
+    $facturas = [];
+    foreach ($stmt->get_result()->fetch_all(MYSQLI_NUM) as [$id, $numero]) {
+        $facturas[(int)$id] = (string)$numero;
+    }
+    $stmt->close();
+
+    return $facturas;
 }
 
 /** Guarda (o actualiza) el estado de un pago en uisp_pagos_enviados. */
@@ -140,7 +178,7 @@ try {
         }
     }
     echo "Pagos desde: $desde · "
-        . ($aplicarFacturas ? 'UISP los aplica a sus facturas abiertas' : 'UISP los deja como crédito del cliente')
+        . 'cada pago va a la factura de UISP elegida en Pagos (o queda como crédito)'
         . "\n";
     echo ($soloClientes !== '' ? "Solo los clientes de UBB: $soloClientes (prueba)" : 'Todos los clientes') . "\n\n";
 
@@ -226,10 +264,19 @@ try {
             'amount' => (float)$p['monto'],
             'createdDate' => $fecha->format('Y-m-d\TH:i:sO'),
             'note' => $nota,
-            'applyToInvoicesAutomatically' => $aplicarFacturas,
+            // UISP no escoge la factura: solo la que se eligió en Pagos (o ninguna = crédito).
+            'applyToInvoicesAutomatically' => false,
         ];
 
-        echo "  → $folio | cliente UISP $clienteUisp | \${$p['monto']} | $nombreMetodo | {$fecha->format('Y-m-d')}";
+        $facturas = facturasUispDelPago($conexion, $idPago);
+        if ($facturas !== []) {
+            $datos['invoiceIds'] = array_keys($facturas);
+        }
+        $destino = $facturas !== []
+            ? 'factura UISP ' . implode(', ', $facturas)
+            : 'crédito (la mensualidad no es de una factura de UISP)';
+
+        echo "  → $folio | cliente UISP $clienteUisp | \${$p['monto']} | $nombreMetodo | {$fecha->format('Y-m-d')} | $destino";
 
         if (!$escribir) {
             echo " (simulación)\n";
