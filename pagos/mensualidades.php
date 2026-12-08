@@ -294,37 +294,47 @@ try {
 
 $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
 
-/* Pestañas: se ve una lista a la vez (?vista=). */
-const MENS_VISTAS = [
-    "por_cobrar" => ["titulo" => "Por cobrar", "estados" => ["PENDIENTE", "PARCIAL"]],
-    "pagadas"    => ["titulo" => "Pagadas", "estados" => ["PAGADA"]],
-    "canceladas" => ["titulo" => "Canceladas", "estados" => ["CANCELADA"]],
-    "sin"        => ["titulo" => "Sin mensualidad", "estados" => []],
+/* Las tarjetas de arriba funcionan como pestañas: al dar clic en una, abajo
+   se ve solo su lista (?vista=). "Generadas" e "Importe del mes" abren la
+   misma lista, porque el importe es la suma de esas mensualidades. */
+$mesMinusculas = mb_strtolower($nombreMes, "UTF-8");
+$vistas = [
+    "generadas" => [
+        "titulo" => "Mensualidades generadas",
+        "filtro" => fn($m) => true,
+        "leyenda" => "Todas las mensualidades de $mesMinusculas, pagadas o no. Las canceladas aparecen al final.",
+    ],
+    "cobrado" => [
+        "titulo" => "Cobrado",
+        "filtro" => fn($m) => $m["pagado"] > 0.004,
+        "leyenda" => "Mensualidades que ya recibieron pagos, completos o en parte.",
+    ],
+    "por_cobrar" => [
+        "titulo" => "Por cobrar",
+        "filtro" => fn($m) => $m["estado"] !== "CANCELADA" && $m["saldo"] > 0.004,
+        "leyenda" => "Mensualidades que todavía tienen saldo. Las de <strong>pago parcial</strong> ya recibieron una parte.",
+    ],
+    "sin" => [
+        "titulo" => "Sin mensualidad",
+        "filtro" => null,
+        "leyenda" => "Servicios que no están dados de baja y no tienen mensualidad. No salen en Adeudos y no se les puede cortar.",
+    ],
 ];
-$vista = (string)($_GET["vista"] ?? "por_cobrar");
-if (!isset(MENS_VISTAS[$vista])) {
-    $vista = "por_cobrar";
-}
-$conteoVista = [];
-foreach (MENS_VISTAS as $clave => $v) {
-    $conteoVista[$clave] = $clave === "sin"
-        ? count($faltantes)
-        : count(array_filter($mensualidades, fn($m) => in_array($m["estado"], $v["estados"], true)));
+$vista = (string)($_GET["vista"] ?? "generadas");
+if (!isset($vistas[$vista])) {
+    $vista = "generadas";
 }
 $mensualidadesVista = $vista === "sin"
     ? []
-    : array_values(array_filter($mensualidades, fn($m) => in_array($m["estado"], MENS_VISTAS[$vista]["estados"], true)));
+    : array_values(array_filter($mensualidades, $vistas[$vista]["filtro"]));
 $conteoOrigenVista = array_fill_keys(array_keys(MENS_ORIGENES), 0);
 foreach ($mensualidadesVista as $m) {
     $conteoOrigenVista[$m["origen"]]++;
 }
-$mesMinusculas = mb_strtolower($nombreMes, "UTF-8");
-$leyendasVista = [
-    "por_cobrar" => "Mensualidades de $mesMinusculas que todavía tienen saldo. Las de <strong>pago parcial</strong> ya recibieron una parte; las pendientes, nada.",
-    "pagadas"    => "Mensualidades de $mesMinusculas que ya están cubiertas por completo, con pagos en la oficina, en UISP o con saldo a favor.",
-    "canceladas" => "Mensualidades que no se cobran, por ejemplo porque el servicio estuvo cortado todo el mes. Debajo del estado se ve el motivo.",
-];
 $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $mesElegido, "vista" => $v]);
+// Clase y texto de cada tarjeta según si es la lista que se está viendo.
+$tarjeta = fn(string $v) => $vista === $v ? " mens-kpi--activa" : "";
+$verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista →";
 ?>
 <!DOCTYPE html>
 <html lang="es">
@@ -377,9 +387,9 @@ $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $
          RESUMEN
     ================================================== -->
 
-    <div class="cc-kpis hist-kpis mens-kpis">
+    <nav class="cc-kpis hist-kpis mens-kpis" aria-label="Listas de mensualidades">
 
-        <div class="cc-kpi cc-kpi--pagos">
+        <a class="cc-kpi cc-kpi--pagos mens-kpi<?= $tarjeta("generadas") ?>" href="<?= escMens($urlVista("generadas")) ?>"<?= $vista === "generadas" ? ' aria-current="page"' : "" ?>>
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
                 <span class="cc-kpi-nombre">Generadas</span>
@@ -392,36 +402,40 @@ $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $
                     Mensualidades del mes
                 <?php endif; ?>
             </span>
-        </div>
+            <span class="mens-kpi-ver"><?= $verTarjeta("generadas") ?></span>
+        </a>
 
-        <div class="cc-kpi hist-kpi--confirmados">
+        <a class="cc-kpi hist-kpi--confirmados mens-kpi<?= $tarjeta("generadas") ?>" href="<?= escMens($urlVista("generadas")) ?>">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
                 <span class="cc-kpi-nombre">Importe del mes</span>
             </div>
             <strong class="cc-kpi-numero"><?= $errorCarga ? "—" : "$" . number_format($totales["importe"], 2) ?></strong>
             <span class="cc-kpi-detalle">Total de las mensualidades</span>
-        </div>
+            <span class="mens-kpi-ver"><?= $verTarjeta("generadas") ?></span>
+        </a>
 
-        <div class="cc-kpi cc-kpi--activos">
+        <a class="cc-kpi cc-kpi--activos mens-kpi<?= $tarjeta("cobrado") ?>" href="<?= escMens($urlVista("cobrado")) ?>"<?= $vista === "cobrado" ? ' aria-current="page"' : "" ?>>
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span>
                 <span class="cc-kpi-nombre">Cobrado</span>
             </div>
             <strong class="cc-kpi-numero"><?= $errorCarga ? "—" : "$" . number_format($totales["cobrado"], 2) ?></strong>
             <span class="cc-kpi-detalle">Pagos aplicados a este mes</span>
-        </div>
+            <span class="mens-kpi-ver"><?= $verTarjeta("cobrado") ?></span>
+        </a>
 
-        <div class="cc-kpi cc-kpi--suspendidos">
+        <a class="cc-kpi cc-kpi--suspendidos mens-kpi<?= $tarjeta("por_cobrar") ?>" href="<?= escMens($urlVista("por_cobrar")) ?>"<?= $vista === "por_cobrar" ? ' aria-current="page"' : "" ?>>
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></span>
                 <span class="cc-kpi-nombre">Por cobrar</span>
             </div>
             <strong class="cc-kpi-numero"><?= $errorCarga ? "—" : "$" . number_format($totales["por_cobrar"], 2) ?></strong>
             <span class="cc-kpi-detalle">Saldo pendiente del mes</span>
-        </div>
+            <span class="mens-kpi-ver"><?= $verTarjeta("por_cobrar") ?></span>
+        </a>
 
-        <a class="cc-kpi mens-kpi-enlace <?= $faltantesSinCorte ? "cc-kpi--proximos" : "cc-kpi--activos" ?>" href="<?= escMens($urlVista("sin")) ?>">
+        <a class="cc-kpi <?= $faltantesSinCorte ? "cc-kpi--proximos" : "cc-kpi--activos" ?> mens-kpi<?= $tarjeta("sin") ?>" href="<?= escMens($urlVista("sin")) ?>"<?= $vista === "sin" ? ' aria-current="page"' : "" ?>>
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10.3 3.9 2.5 17.4A2 2 0 0 0 4.2 20h15.6a2 2 0 0 0 1.7-2.6L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg></span>
                 <span class="cc-kpi-nombre">Sin mensualidad</span>
@@ -429,26 +443,14 @@ $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $
             <strong class="cc-kpi-numero"><?= $errorCarga ? "—" : number_format(count($faltantes)) ?></strong>
             <span class="cc-kpi-detalle">
                 <?php if (!$errorCarga && count($faltantes) > $faltantesSinCorte): ?>
-                    <?= number_format(count($faltantes) - $faltantesSinCorte) ?> están cortados · Ver lista
+                    <?= number_format(count($faltantes) - $faltantesSinCorte) ?> están cortados
                 <?php else: ?>
-                    Servicios sin mensualidad · Ver lista
+                    Servicios sin mensualidad
                 <?php endif; ?>
             </span>
+            <span class="mens-kpi-ver"><?= $verTarjeta("sin") ?></span>
         </a>
 
-    </div>
-
-
-    <!-- =================================================
-         PESTAÑAS: una lista a la vez
-    ================================================== -->
-
-    <nav class="hist-pestanas mens-pestanas" aria-label="Listas de mensualidades">
-        <?php foreach (MENS_VISTAS as $clave => $v): ?>
-            <a href="<?= escMens($urlVista($clave)) ?>"<?= $clave === $vista ? ' aria-current="page"' : "" ?>>
-                <?= escMens($v["titulo"]) ?> <span class="mens-pestana-conteo"><?= number_format($conteoVista[$clave]) ?></span>
-            </a>
-        <?php endforeach; ?>
     </nav>
 
     <?php if ($vista !== "sin"): ?>
@@ -493,8 +495,8 @@ $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $
 
         <div class="mens-faltantes-cabecera">
             <div>
-                <h2><?= escMens(MENS_VISTAS[$vista]["titulo"]) ?> (<?= number_format(count($mensualidadesVista)) ?>)</h2>
-                <p><?= $leyendasVista[$vista] ?></p>
+                <h2><?= escMens($vistas[$vista]["titulo"]) ?> (<?= number_format(count($mensualidadesVista)) ?>)</h2>
+                <p><?= $vistas[$vista]["leyenda"] ?></p>
             </div>
         </div>
 
@@ -585,7 +587,7 @@ $urlVista = fn(string $v) => "mensualidades.php?" . http_build_query(["mes" => $
 
         <div class="adeudos-pie">
             Mostrando <strong id="mensualidadesVisibles"><?= count($mensualidadesVista) ?></strong> de <?= count($mensualidadesVista) ?> mensualidades
-            <span<?= $vista === "por_cobrar" ? "" : " hidden" ?>>· Falta cobrar de lo mostrado: <strong id="mensualidadesSaldoVisible">—</strong></span>
+            <span<?= $vista === "cobrado" ? " hidden" : "" ?>>· Falta cobrar de lo mostrado: <strong id="mensualidadesSaldoVisible">—</strong></span>
         </div>
 
     </section>

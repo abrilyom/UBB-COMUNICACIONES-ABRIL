@@ -1062,16 +1062,25 @@
 .hist-pestanas a:hover { background: var(--cc-morado-suave); color: var(--cc-morado); }
 .hist-pestanas a[aria-current="page"] { background: var(--cc-morado-medio); color: #fff; }
 
-/* Mensualidades: número de cada pestaña */
-.mens-pestana-conteo {
-    display: inline-block;
-    min-width: 22px;
-    margin-left: 6px;
-    padding: 1px 7px;
-    border-radius: 999px;
-    background: var(--cc-morado-suave);
-    color: var(--cc-morado);
-    font-size: 11px;
-    text-align: center;
+/* Mensualidades: las tarjetas de arriba funcionan como pestañas */
+.hist a.cc-kpi.mens-kpi {
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    opacity: .72;
+    transition: opacity .15s, box-shadow .15s, transform .15s;
 }
-.hist-pestanas a[aria-current="page"] .mens-pestana-conteo { background: rgba(255, 255, 255, .25); color: #fff; }
+.hist a.cc-kpi.mens-kpi:hover { opacity: 1; }
+.hist a.cc-kpi.mens-kpi--activa {
+    opacity: 1;
+    box-shadow: 0 0 0 2px #9b55a9, 0 8px 20px rgba(122, 63, 160, .18);
+    transform: translateY(-2px);
+}
+.mens-kpi-ver {
+    display: block;
+    margin-top: 6px;
+    font-size: .82rem;
+    font-weight: 600;
+    color: #7b3fa0;
+}
+.mens-kpi--activa .mens-kpi-ver { color: #2b2433; }
