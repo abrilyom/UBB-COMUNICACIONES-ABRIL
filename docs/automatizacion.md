@@ -321,6 +321,8 @@ Seguridad:
 
 Por defecto UISP deja el pago como **crédito del cliente**, sin aplicarlo a sus facturas (muchos meses se cobran con la factura de la plataforma y la de UISP se cancela). Con `UBB_UISP_ENVIO_APLICAR_FACTURAS=1`, UISP lo aplica solo a las facturas abiertas del cliente. Lo decide la empresa.
 
+**Prueba con un cliente (ingeniero, 08/12/2026):** `UBB_UISP_ENVIO_SOLO_CLIENTES=<id de cliente de UBB>` (varios separados por comas) manda solo los pagos de ese cliente; los demás no se tocan ni se marcan. Así se prueba "aplicar a las dos" (Pagos y facturas de UISP) con un cliente de prueba antes de abrirlo a todos.
+
 Para encenderlo:
 
 ```bash

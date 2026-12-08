@@ -30,6 +30,10 @@ declare(strict_types=1);
  *     Si UISP no responde, queda ENVIANDO y NO se reintenta solo (podría haberse
  *     creado): hay que revisarlo en UISP.
  *   - Si un pago enviado se cancela en UBB, se borra en UISP.
+ *   - Prueba con un solo cliente (idea del ingeniero, 08/12/2026):
+ *     UBB_UISP_ENVIO_SOLO_CLIENTES=123 (ID de cliente de UBB; varios separados
+ *     por comas) manda solo los pagos de esos clientes. Los demás no se tocan
+ *     ni se marcan: siguen pendientes para cuando se abra a todos.
  *
  * Uso:
  *   php enviar_pagos_uisp.php                (simulación: muestra qué mandaría)
@@ -64,6 +68,12 @@ foreach (array_slice($argv, 1) as $opcion) {
 $encendido = getenv('UBB_UISP_ENVIO') === '1';
 $desde = getenv('UBB_UISP_ENVIO_DESDE') ?: null;
 $aplicarFacturas = getenv('UBB_UISP_ENVIO_APLICAR_FACTURAS') === '1';
+$soloClientes = str_replace(' ', '', (string)getenv('UBB_UISP_ENVIO_SOLO_CLIENTES'));
+
+if ($soloClientes !== '' && !preg_match('/^[1-9][0-9]*(,[1-9][0-9]*)*$/', $soloClientes)) {
+    fwrite(STDERR, "UBB_UISP_ENVIO_SOLO_CLIENTES debe ser uno o varios ID de cliente separados por comas.\n");
+    exit(1);
+}
 
 if ($desde !== null && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $desde)) {
     fwrite(STDERR, "UBB_UISP_ENVIO_DESDE debe ser AAAA-MM-DD.\n");
@@ -131,7 +141,8 @@ try {
     }
     echo "Pagos desde: $desde · "
         . ($aplicarFacturas ? 'UISP los aplica a sus facturas abiertas' : 'UISP los deja como crédito del cliente')
-        . "\n\n";
+        . "\n";
+    echo ($soloClientes !== '' ? "Solo los clientes de UBB: $soloClientes (prueba)" : 'Todos los clientes') . "\n\n";
 
     if (!$tieneTabla) {
         if ($escribir) {
@@ -173,6 +184,7 @@ try {
           AND COALESCE(p.referencia, '') NOT LIKE 'UISP-%'
           AND p.metodo_pago IN ('EFECTIVO', 'TRANSFERENCIA', 'DEPOSITO', 'TARJETA')
           AND p.fecha_pago >= '$desdeSql'
+          " . ($soloClientes !== '' ? "AND p.id_cliente IN ($soloClientes)" : '') . "
           " . ($tieneTabla
             ? "AND (e.id_pago IS NULL OR (e.estado = 'ERROR' AND e.intentos < " . ENVIO_UISP_MAX_INTENTOS . "))"
             : '') . "
