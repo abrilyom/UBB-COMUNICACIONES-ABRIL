@@ -329,8 +329,8 @@ try {
 $faltantesSinCorte = count(array_filter($faltantes, fn($f) => !$f["cortado"]));
 
 /* Las tarjetas de arriba funcionan como pestañas: al dar clic en una, abajo
-   se ve solo su lista (?vista=). "Generadas" e "Importe del mes" abren la
-   misma lista, porque el importe es la suma de esas mensualidades. */
+   se ve solo su lista (?vista=). "Importe del mes" es solo un dato (la suma
+   de las generadas), no una lista: así nunca se ven dos tarjetas marcadas. */
 $mesMinusculas = mb_strtolower($nombreMes, "UTF-8");
 $vistas = [
     "generadas" => [
@@ -439,15 +439,14 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
             <span class="mens-kpi-ver"><?= $verTarjeta("generadas") ?></span>
         </a>
 
-        <a class="cc-kpi hist-kpi--confirmados mens-kpi<?= $tarjeta("generadas") ?>" href="<?= escMens($urlVista("generadas")) ?>">
+        <div class="cc-kpi hist-kpi--confirmados mens-kpi mens-kpi--dato">
             <div class="cc-kpi-cabeza">
                 <span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg></span>
                 <span class="cc-kpi-nombre">Importe del mes</span>
             </div>
             <strong class="cc-kpi-numero"><?= $errorCarga ? "—" : "$" . number_format($totales["importe"], 2) ?></strong>
-            <span class="cc-kpi-detalle">Total de las mensualidades</span>
-            <span class="mens-kpi-ver"><?= $verTarjeta("generadas") ?></span>
-        </a>
+            <span class="cc-kpi-detalle">Total de las mensualidades generadas</span>
+        </div>
 
         <a class="cc-kpi cc-kpi--activos mens-kpi<?= $tarjeta("cobrado") ?>" href="<?= escMens($urlVista("cobrado")) ?>"<?= $vista === "cobrado" ? ' aria-current="page"' : "" ?>>
             <div class="cc-kpi-cabeza">
