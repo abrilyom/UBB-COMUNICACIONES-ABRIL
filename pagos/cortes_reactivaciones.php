@@ -286,7 +286,6 @@ try {
     $errorCarga = "No fue posible consultar las operaciones. Intenta nuevamente más tarde.";
 }
 
-$modoSimulacion = defined("GREZZ_SIMULAR") && GREZZ_SIMULAR;
 $nombreCliente = fn(int $id) => $nombres[$id] ?? ($id ? "Cliente $id" : "Sin cliente");
 $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)) : "—";
 ?>
@@ -328,13 +327,6 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
 
     <?php else: ?>
 
-        <?php if ($modoSimulacion): ?>
-            <div class="cc-panel cr-aviso">
-                Esta página está en <strong>modo de prueba</strong>: lo que se haga aquí no corta a nadie.
-                Los cortes reales aparecen como <strong>Confirmada por RADIUS</strong>.
-            </div>
-        <?php endif; ?>
-
         <div class="cc-kpis hist-kpis adeudos-kpis">
             <a class="cc-kpi cc-kpi--suspendidos cr-kpi" href="cortes_detalle.php?ver=suspendidos">
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-nombre">Suspendidos automáticamente</span></div>
@@ -372,9 +364,12 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         ?>
         <?php if (!$mostrarAprobacion): ?>
         <div class="cc-panel cr-aviso">
-            <strong>Los cortes son automáticos.</strong> De lunes a viernes a las 2:00 a. m. (sin festivos) se cortan
-            hasta <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> servicios que deben su mensualidad.
-            Los que no se pueden cortar solos van a <a href="revision_grezz.php">Revisión → Revisión manual</a>.
+            <strong>Cómo funcionan los cortes:</strong> si una mensualidad sigue sin pagarse
+            <?= UBB_DIAS_GRACIA ?> días después de su vencimiento, el servicio se corta solo a las 2:00 a. m.,
+            de lunes a viernes y sin días festivos (máximo <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por noche).
+            Antes de cortar se confirma el adeudo con la factura. En cuanto el cliente paga, el servicio se reactiva
+            solo en unos minutos. Los que no se pueden cortar solos van a
+            <a href="revision_grezz.php">Revisión → Revisión manual</a>.
         </div>
         <?php else: ?>
         <section class="cc-panel hist-tabla" id="por-aprobar">
