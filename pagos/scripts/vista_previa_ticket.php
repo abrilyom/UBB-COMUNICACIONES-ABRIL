@@ -42,7 +42,7 @@ $html = construirHtmlTicket([
     'metodo_pago' => $pendiente ? 'TRANSFERENCIA' : 'EFECTIVO',
     'fecha_pago' => '2026-11-26 12:00:00',
     'atendio' => 'Ana López · Operador',
-    'ruta_logo' => __DIR__ . '/../../assets/img/globo-ubb-transparente.png',
+    'ruta_logo' => __DIR__ . '/../../assets/img/logo-ubb-ticket.png',
 ]);
 
 $destino = __DIR__ . '/../vista_previa_ticket_temporal.pdf';

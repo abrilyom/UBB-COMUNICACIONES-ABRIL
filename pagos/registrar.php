@@ -1349,7 +1349,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         "referencia_ubb" => $datosTicket["referencia_ubb"],
                         "metodo_pago" => $metodo_pago,
                         "fecha_pago" => $fecha_pago,
-                        "ruta_logo" => __DIR__ . "/../assets/img/globo-ubb-transparente.png",
+                        "ruta_logo" => __DIR__ . "/../assets/img/logo-ubb-ticket.png",
                         "atendio" => textoUsuarioSesion(),
                     ]);
 

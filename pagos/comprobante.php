@@ -105,7 +105,7 @@ $ticket = [
     "referencia_ubb" => $datos["referencia_ubb"],
     "metodo_pago" => strtoupper((string)$pago["metodo_pago"]),
     "fecha_pago" => (string)$pago["fecha_pago"],
-    "ruta_logo" => __DIR__ . "/../assets/img/globo-ubb-transparente.png",
+    "ruta_logo" => __DIR__ . "/../assets/img/logo-ubb-ticket.png",
     "atendio" => (string)($pago["registrado_por"] ?? ""),
     "origen" => str_starts_with(strtoupper($referencia), "UISP-") ? "Pago registrado en UISP" : "",
 ];

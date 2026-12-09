@@ -297,12 +297,14 @@ function construirHtmlTicket(array $t): string
     td { padding: 0; border: 0; vertical-align: top; }
     .der { text-align: right; }
 
-    /* Encabezado centrado, como recibo */
-    .encabezado { text-align: center; padding-bottom: 7px; }
-    .logo-ticket { width: 50px; height: auto; }
-    .marca { font-size: 15px; font-weight: bold; letter-spacing: 1px; margin-top: 3px; }
-    .lema { font-size: 8.5px; color: #555555; letter-spacing: 1.6px; margin-top: 1px; }
-    .servicios-ubb { font-size: 8.5px; color: #777777; margin-top: 1px; }
+    /* Encabezado: logo a la izquierda y el nombre de la empresa a su lado */
+    .encabezado { padding-bottom: 8px; }
+    .celda-logo { width: 64px; padding-right: 7px; vertical-align: middle; }
+    .celda-marca { vertical-align: middle; }
+    .marca { font-size: 12.5px; font-weight: bold; letter-spacing: 0.2px; white-space: nowrap; }
+    .lema { font-size: 8.5px; color: #555555; letter-spacing: 1.4px; margin-top: 1px; }
+    .logo-ticket { display: block; width: 58px; height: auto; }
+    .servicios-ubb { font-size: 8.5px; color: #777777; margin-top: 2px; }
 
     /* Título entre doble línea */
     .titulo {
@@ -383,10 +385,18 @@ function construirHtmlTicket(array $t): string
 </head>
 <body>
     <div class="encabezado">
-        <img class="logo-ticket" src="' . $logo . '" alt="Logo UBB">
-        <div class="marca">UBB COMUNICACIONES</div>
-        <div class="lema">UNIENDO TU MUNDO</div>
-        <div class="servicios-ubb">Internet · Telefonía · Conectividad</div>
+        <table>
+            <tr>
+                <td class="celda-logo">
+                    <img class="logo-ticket" src="' . $logo . '" alt="Logo UBB">
+                </td>
+                <td class="celda-marca">
+                    <div class="marca">UBB COMUNICACIONES</div>
+                    <div class="lema">UNIENDO TU MUNDO</div>
+                    <div class="servicios-ubb">Internet · Telefonía · Conectividad</div>
+                </td>
+            </tr>
+        </table>
     </div>
 
     <div class="titulo">COMPROBANTE DE PAGO</div>
