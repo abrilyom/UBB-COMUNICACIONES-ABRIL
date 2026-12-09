@@ -284,7 +284,7 @@ En el cron, después de sincronizar:
 */15 * * * *  (docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/sincronizar_pagos_uisp.php --confirmar && docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/aplicar_pagos_uisp.php --confirmar) >> /var/log/ubb/pagos_uisp.log 2>&1
 ```
 
-**Saldo a favor: por ahora se confirma a mano.** Hasta que el equipo confirme qué son los sobrantes (los +$12 con tarjeta podrían ser comisión), `UBB_UISP_SALDO_FAVOR` está apagado: todo sobrante va a revisión con el motivo *"Sobrante de $X … falta confirmar"*. Para volverlo automático: `docker exec -e UBB_UISP_SALDO_FAVOR=1 …` en la línea del cron.
+**Saldo a favor: automático desde el 09/12/2026.** El ingeniero confirmó que UISP abona solo el saldo a favor a la siguiente factura (las genera a las 3:00 a. m.; si el cliente paga antes, el pago completo es saldo a favor). Por eso el cron corre `aplicar_pagos_uisp.php` con `docker exec -e UBB_UISP_SALDO_FAVOR=1 …`: el sobrante se abona solo, pero nunca más de lo que UISP registró como saldo a favor; si UISP registró menos (diferencia de precio o cargo extra), el pago sigue yendo a revisión. Para volver a confirmarlo a mano, quitar `-e UBB_UISP_SALDO_FAVOR=1` de esa línea del cron (respaldo del cron anterior: `~/crontab_root_respaldo_2026-12-09.txt` de dns-root).
 
 **Módulo Revisión UISP** (`pagos/revision_uisp.php`, en el menú): lista los pagos en revisión agrupados por motivo (sobrante por confirmar, diferencia con UISP, cliente sin mensualidades, método no reconocido, cliente no ligado, varios servicios, pago muy adelantado, posible duplicado). El personal registra una decisión por pago:
 
