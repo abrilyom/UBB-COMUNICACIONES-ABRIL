@@ -16,3 +16,6 @@ services:
       - ./:/var/www/html
       # Hora de México para PHP (si se recrea el contenedor ya queda aplicada).
       - ./docker/php/zona-horaria.ini:/usr/local/etc/php/conf.d/zz-zona-horaria.ini:ro
+      # Caché del navegador para estilos e imágenes. Si se recrea el
+      # contenedor hay que volver a correr "a2enmod expires" (docs/automatizacion.md).
+      - ./docker/apache/cache.conf:/etc/apache2/conf-enabled/zz-ubb-cache.conf:ro

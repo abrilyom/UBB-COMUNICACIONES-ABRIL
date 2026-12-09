@@ -743,6 +743,18 @@ sudo docker exec servidor-aviso-yomyom apachectl -k graceful
 
 Si algún día se recrea el contenedor, `docker-compose.yml` ya monta ese archivo y pone `TZ=America/Mexico_City`.
 
+## Caché del navegador
+
+Desde la otra oficina (enlace de ~10 Mbps reales al servidor, medido el 09/12/2026) cada página tardaba porque el navegador volvía a pedir estilos, scripts e imágenes en cada clic: Apache no decía cuánto tiempo guardarlos. OPcache ya estaba activo.
+
+`docker/apache/cache.conf` (módulo `expires`) guarda estilos y scripts 1 día e imágenes 7 días. Los estilos y scripts de Pagos llevan `?v=<fecha del archivo>`, así que un cambio se ve en seguida. Las páginas PHP no se guardan. Para activarlo sin recrear el contenedor:
+
+```bash
+sudo docker exec servidor-aviso-yomyom sh -c 'a2enmod expires && ln -sf /var/www/html/docker/apache/cache.conf /etc/apache2/conf-enabled/zz-ubb-cache.conf && apache2ctl configtest && apache2ctl -k graceful'
+```
+
+Para quitarlo: `sudo docker exec servidor-aviso-yomyom sh -c 'rm /etc/apache2/conf-enabled/zz-ubb-cache.conf && apache2ctl -k graceful'`. Si se recrea el contenedor, `docker-compose.yml` ya monta el archivo, pero hay que volver a correr `a2enmod expires` (sin el módulo, Apache ignora el archivo).
+
 ## Servicios sin cobro (clientes especiales)
 
 La plataforma marca los servicios que tienen internet pero no pagan (empleados, familiares, cortesías; en UISP están en "SERVICIOS-ESPECIALES") con `ubb_plataforma.servicios.sin_cobro = 1` y `motivo_sin_cobro`. El 30/11/2026 eran 4 servicios activos.
