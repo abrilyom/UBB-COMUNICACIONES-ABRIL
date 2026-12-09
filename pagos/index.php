@@ -433,7 +433,17 @@ $proc_susp = estadoProcesoTablero(
 );
 
 // 4. Integración con Grezz.
-$grezz_simulacion = defined('GREZZ_SIMULAR') && GREZZ_SIMULAR;
+// La página web siempre simula; los cortes y reactivaciones
+// reales los envían los procesos del cron. Por eso el modo se toma de la última
+// solicitud registrada: si fue real, la integración está en modo real.
+try {
+    $ultimaSolicitud = $conexion->query(
+        "SELECT estado FROM solicitudes_estado_servicio ORDER BY fecha_solicitud DESC LIMIT 1"
+    )->fetch_row();
+    $grezz_simulacion = !$ultimaSolicitud || $ultimaSolicitud[0] === 'SIMULADA';
+} catch (Throwable $e) {
+    $grezz_simulacion = defined('GREZZ_SIMULAR') && GREZZ_SIMULAR;
+}
 $grezz_pendientes = (int)($auto_sol['pendientes'] ?? 0);
 $grezz_rechazadas = (int)($grezz_semana['rechazadas'] ?? 0);
 if ($error_servicios) {
@@ -443,7 +453,7 @@ if ($error_servicios) {
 } elseif ($grezz_simulacion) {
     $proc_grezz = ['clase' => 'simulacion', 'texto' => 'Conectado · simulación'];
 } else {
-    $proc_grezz = ['clase' => 'ok', 'texto' => 'Conectado'];
+    $proc_grezz = ['clase' => 'ok', 'texto' => 'Conectado · modo real'];
 }
 
 // 5. Notificaciones a clientes.
