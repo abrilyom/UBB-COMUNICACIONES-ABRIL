@@ -111,8 +111,6 @@ $iconos = [
 
 <main class="contenedor cc hist notificaciones">
 
-    <a class="cr-volver" href="cortes_reactivaciones.php">← Cortes y reactivaciones</a>
-
     <header class="cc-cabecera">
         <div class="cc-cabecera-texto">
             <span class="cc-cabecera-icono" aria-hidden="true">
