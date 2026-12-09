@@ -70,7 +70,20 @@ function construirHtmlTicket(array $t): string
         $tecnologia = "";
     }
 
+    // "INALAMBRICO" → "Inalámbrico", "FIBRA_OPTICA" → "Fibra óptica"; lo demás, solo con mayúscula inicial.
+    $tecnologiasLegibles = [
+        "INALAMBRICO" => "Inalámbrico",
+        "INALÁMBRICO" => "Inalámbrico",
+        "FIBRA" => "Fibra óptica",
+        "FIBRA OPTICA" => "Fibra óptica",
+        "FIBRA ÓPTICA" => "Fibra óptica",
+        "ANTENA" => "Antena",
+    ];
     $tecnologia = str_replace("_", " ", $tecnologia);
+    $tecnologia = $tecnologiasLegibles[mb_strtoupper($tecnologia, "UTF-8")]
+        ?? ($tecnologia === mb_strtoupper($tecnologia, "UTF-8")
+            ? mb_convert_case(mb_strtolower($tecnologia, "UTF-8"), MB_CASE_TITLE, "UTF-8")
+            : $tecnologia);
     $periodo = trim((string)($t["periodo"] ?? ""));
     $concepto = trim((string)($t["concepto"] ?? ""));
     $referencia = trim((string)($t["referencia"] ?? ""));
@@ -83,12 +96,12 @@ function construirHtmlTicket(array $t): string
     /* Quién registró el pago (nombre y rol de la sesión); si no viene, no se imprime. */
     $atendio = trim((string)($t["atendio"] ?? ""));
     $filaAtendio = $atendio !== ""
-        ? '<tr><td>Atendió</td><td class="der">' . $h($atendio) . '</td></tr>'
+        ? '<div class="atendio">Atendió: ' . $h($atendio) . '</div>'
         : "";
 
     /* Cliente: nombre completo y número; si no hay nombre, solo el número. */
     $clienteNombre = $nombre !== "" ? $h($nombre) : "Cliente #" . $idCliente;
-    $clienteNumero = "No. " . $idCliente
+    $clienteNumero = "Cliente No. " . $idCliente
         . ($codigoCliente !== "" ? " · " . $h($codigoCliente) : "");
 
     /*
@@ -252,7 +265,7 @@ function construirHtmlTicket(array $t): string
         : "";
 
     $contacto = UBB_TELEFONO_ATENCION_TICKET !== ""
-        ? '<div class="contacto">Atención y reportes: <strong>' . $h(UBB_TELEFONO_ATENCION_TICKET) . '</strong></div>'
+        ? '<div class="contacto">Atención y reportes</div><div class="telefono">' . $h(UBB_TELEFONO_ATENCION_TICKET) . '</div>'
         : "";
 
     $rutaLogo = (string)($t["ruta_logo"] ?? "");
@@ -275,136 +288,146 @@ function construirHtmlTicket(array $t): string
     body {
         margin: 0;
         font-family: DejaVu Sans, sans-serif;
-        color: #20202a;
+        color: #1d1d24;
         font-size: 10.5px;
-        line-height: 1.35;
+        line-height: 1.4;
     }
 
     table { width: 100%; border-collapse: collapse; }
     td { padding: 0; border: 0; vertical-align: top; }
-
-    .encabezado { padding-bottom: 6px; border-bottom: 1.5px solid #20202a; }
-    .celda-logo { width: 52px; padding-right: 6px; vertical-align: middle; }
-    .logo-ticket { display: block; width: 48px; height: auto; }
-    .celda-marca { vertical-align: middle; }
-    .marca { font-size: 13.5px; font-weight: bold; }
-    .lema { font-size: 8.5px; color: #666666; letter-spacing: 0.6px; }
-
-    .titulo {
-        text-align: center;
-        font-size: 12px;
-        font-weight: bold;
-        letter-spacing: 0.8px;
-        margin: 7px 0 5px;
-    }
-
-    .folio td { padding: 1.5px 0; }
-    .folio td:first-child { color: #555555; }
     .der { text-align: right; }
 
-    .seccion {
-        font-size: 9px;
+    /* Encabezado centrado, como recibo */
+    .encabezado { text-align: center; padding-bottom: 7px; }
+    .logo-ticket { width: 50px; height: auto; }
+    .marca { font-size: 15px; font-weight: bold; letter-spacing: 1px; margin-top: 3px; }
+    .lema { font-size: 8.5px; color: #555555; letter-spacing: 1.6px; margin-top: 1px; }
+    .servicios-ubb { font-size: 8.5px; color: #777777; margin-top: 1px; }
+
+    /* Título entre doble línea */
+    .titulo {
+        text-align: center;
+        font-size: 11.5px;
         font-weight: bold;
-        color: #555555;
-        letter-spacing: 0.6px;
-        margin: 8px 0 3px;
-        padding-bottom: 2px;
-        border-bottom: 1px dashed #999999;
+        letter-spacing: 2px;
+        padding: 5px 0;
+        border-top: 3px double #1d1d24;
+        border-bottom: 3px double #1d1d24;
     }
 
-    .dato-principal { font-size: 12px; font-weight: bold; }
-    .dato-sec { color: #555555; margin-top: 1px; }
+    /* Folio y fecha lado a lado */
+    .datos-folio { margin-top: 7px; }
+    .datos-folio td { width: 50%; }
+    .etiqueta { font-size: 8px; font-weight: bold; color: #666666; letter-spacing: 1px; }
+    .valor-folio { font-size: 12px; font-weight: bold; }
+    .valor-fecha { font-size: 10.5px; }
+    .atendio { font-size: 9px; color: #555555; margin-top: 4px; }
 
-    .concepto td { padding: 2px 0; }
+    /* Bloques separados por línea punteada */
+    .bloque { margin-top: 8px; padding-top: 7px; border-top: 1px dashed #9a9aa3; }
+    .nombre-cliente { font-size: 12.5px; font-weight: bold; margin-top: 2px; }
+    .direccion { font-size: 10.5px; margin-top: 2px; }
+    .dato-sec { font-size: 9px; color: #555555; margin-top: 2px; }
 
+    .concepto { margin-top: 3px; }
+    .concepto td { padding: 3px 0; border-bottom: 1px dotted #c4c4cc; }
+    .concepto td.der { white-space: nowrap; padding-left: 6px; }
+
+    /* Importe */
     .resumen {
         text-align: center;
-        margin: 9px 0 6px;
-        padding: 7px 3px 8px;
-        border: 1.5px solid #20202a;
+        margin: 10px 0 8px;
+        padding: 8px 4px 9px;
+        border: 1.5px solid #1d1d24;
+        border-radius: 6px;
     }
 
-    .etiqueta-monto { font-size: 8.5px; font-weight: bold; color: #555555; letter-spacing: 0.6px; }
-    .monto { font-size: 21px; font-weight: bold; margin: 2px 0 4px; }
+    .etiqueta-monto { font-size: 8.5px; font-weight: bold; color: #555555; letter-spacing: 1.2px; }
+    .monto { font-size: 22px; font-weight: bold; margin: 3px 0 5px; }
+    .monto small { font-size: 10px; font-weight: bold; }
 
     .estado {
         display: inline-block;
-        padding: 2px 7px;
-        font-size: 9px;
+        padding: 3px 9px;
+        font-size: 8.5px;
         font-weight: bold;
+        letter-spacing: 1px;
         color: #ffffff;
-        background: #20202a;
+        background: #1d1d24;
+        border-radius: 3px;
     }
 
-    .estado-pendiente { color: #20202a; background: #ffffff; border: 1px solid #20202a; }
+    .estado-pendiente { color: #1d1d24; background: #ffffff; border: 1px solid #1d1d24; }
 
-    .nota { font-size: 8.5px; color: #555555; margin-top: 5px; }
+    .nota { font-size: 8.5px; color: #555555; margin-top: 6px; }
 
-    .detalle td { padding: 1.5px 0; }
-    .detalle td:first-child { color: #555555; }
+    .detalle td { padding: 3px 0; border-bottom: 1px dotted #c4c4cc; }
+    .detalle td:first-child { color: #555555; padding-right: 6px; }
 
+    /* Pie */
     .pie {
-        margin-top: 9px;
-        padding-top: 6px;
-        border-top: 1px dashed #999999;
+        margin-top: 10px;
+        padding-top: 8px;
+        border-top: 1px dashed #9a9aa3;
         text-align: center;
         color: #444444;
         font-size: 9px;
         line-height: 1.5;
     }
 
-    .pie strong { font-size: 10.5px; color: #20202a; }
-    .contacto { margin-top: 3px; }
-    .emitido { margin-top: 4px; font-size: 8px; color: #888888; }
+    .gracias { font-size: 11.5px; font-weight: bold; color: #1d1d24; }
+    .contacto { margin-top: 6px; font-size: 8.5px; color: #666666; letter-spacing: 0.5px; }
+    .telefono { font-size: 13px; font-weight: bold; color: #1d1d24; letter-spacing: 0.5px; }
+    .emitido { margin-top: 7px; font-size: 7.5px; color: #888888; }
     </style>
 </head>
 <body>
     <div class="encabezado">
-        <table>
-            <tr>
-                <td class="celda-logo">
-                    <img class="logo-ticket" src="' . $logo . '" alt="Logo UBB">
-                </td>
-                <td class="celda-marca">
-                    <div class="marca">UBB COMUNICACIONES</div>
-                    <div class="lema">UNIENDO TU MUNDO</div>
-                    <div class="lema">Internet · Telefonía · Conectividad</div>
-                </td>
-            </tr>
-        </table>
+        <img class="logo-ticket" src="' . $logo . '" alt="Logo UBB">
+        <div class="marca">UBB COMUNICACIONES</div>
+        <div class="lema">UNIENDO TU MUNDO</div>
+        <div class="servicios-ubb">Internet · Telefonía · Conectividad</div>
     </div>
 
     <div class="titulo">COMPROBANTE DE PAGO</div>
 
-    <table class="folio">
+    <table class="datos-folio">
         <tr>
-            <td>Folio</td>
-            <td class="der"><strong>' . $folio . '</strong></td>
+            <td>
+                <div class="etiqueta">FOLIO</div>
+                <div class="valor-folio">' . $folio . '</div>
+            </td>
+            <td class="der">
+                <div class="etiqueta">FECHA DE PAGO</div>
+                <div class="valor-fecha">' . $fechaPago . '</div>
+            </td>
         </tr>
-        <tr>
-            <td>Fecha de pago</td>
-            <td class="der">' . $fechaPago . '</td>
-        </tr>
-        ' . $filaAtendio . '
     </table>
+    ' . $filaAtendio . '
 
-    <div class="seccion">CLIENTE</div>
-    <div class="dato-principal">' . $clienteNombre . '</div>
-    <div class="dato-sec">' . $clienteNumero . '</div>
+    <div class="bloque">
+        <div class="etiqueta">CLIENTE</div>
+        <div class="nombre-cliente">' . $clienteNombre . '</div>
+        <div class="dato-sec">' . $clienteNumero . '</div>
+    </div>
 
-    <div class="seccion">DIRECCIÓN DEL SERVICIO</div>
-    <div class="dato-principal">' . $servicio . '</div>
-    ' . $filaPaquete . '
+    <div class="bloque">
+        <div class="etiqueta">DIRECCIÓN DEL SERVICIO</div>
+        <div class="direccion">' . $servicio . '</div>
+        ' . $filaPaquete . '
+    </div>
 
-    <div class="seccion">CONCEPTO</div>
-    <table class="concepto">
-        ' . $filasConcepto . '
-        ' . $filaSaldo . '
-    </table>
+    <div class="bloque">
+        <div class="etiqueta">CONCEPTO</div>
+        <table class="concepto">
+            ' . $filasConcepto . '
+            ' . $filaSaldo . '
+        </table>
+    </div>
 
     <div class="resumen">
         <div class="etiqueta-monto">' . $etiquetaMonto . '</div>
-        <div class="monto">$' . $monto . ' MXN</div>
+        <div class="monto">$' . $monto . ' <small>MXN</small></div>
         <span class="estado' . ($esPendiente || $esCancelado ? " estado-pendiente" : "") . '">' . $estado . '</span>
         ' . $notaEstado . '
     </div>
@@ -423,8 +446,7 @@ function construirHtmlTicket(array $t): string
     </table>
 
     <div class="pie">
-        <strong>' . ($esCancelado ? "Comprobante sin validez de pago" : "¡Gracias por tu pago!") . '</strong><br>
-        UBB Comunicaciones · Tu mejor conexión, siempre.
+        <div class="gracias">' . ($esCancelado ? "Comprobante sin validez de pago" : "¡Gracias por tu pago!") . '</div>
         ' . $contacto . '
         <div class="emitido">Emitido el ' . $emitido . ' · Conserva este comprobante</div>
     </div>
