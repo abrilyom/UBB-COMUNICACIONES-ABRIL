@@ -204,12 +204,34 @@ function consultarServicioGrezz(int $idServicio): array
 }
 
 
+/** Segundos que dura la lista de servicios guardada (la renueva el cron cada 4 min). */
+const UBB_GREZZ_CACHE_SEGUNDOS = 300;
+
+/** Si Grezz falló, segundos en que no se le vuelve a preguntar (para no esperar en cada página). */
+const UBB_GREZZ_CACHE_FALLO_SEGUNDOS = 60;
+
+/** Guarda el resultado en la caché (también los fallos) y lo devuelve. */
+function guardarCacheGrezz(?string $archivoCache, array $resultado): array
+{
+    if ($archivoCache !== null) {
+        @file_put_contents(
+            $archivoCache,
+            json_encode($resultado, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            LOCK_EX
+        );
+    }
+
+    return $resultado;
+}
+
 /**
  * Consulta general de servicios en Grezz.
- * Comparte una caché de 5 minutos entre los módulos Activos y Suspendidos.
+ * Comparte una caché de 5 minutos entre el tablero, Activos, Suspendidos y
+ * Adeudos. scripts/refrescar_cache_grezz.php la renueva desde el cron con
+ * $refrescar = true, para que ninguna página tenga que esperar a Grezz.
  * Exclusivamente lectura.
  */
-function listarServiciosGrezz(): array
+function listarServiciosGrezz(bool $refrescar = false): array
 {
     $archivoToken = '/etc/ubb-grezz-consulta.token';
     // Una caché por usuario del sistema: los procesos del cron corren como root y
@@ -232,18 +254,22 @@ function listarServiciosGrezz(): array
     }
 
     try {
-        if (
-            $archivoCache !== null &&
-            is_file($archivoCache) &&
-            (time() - filemtime($archivoCache)) < 300
-        ) {
+        if (!$refrescar && $archivoCache !== null && is_file($archivoCache)) {
+            clearstatcache(true, $archivoCache);
+            $edad = time() - (int)filemtime($archivoCache);
             $cache = json_decode(
                 (string)file_get_contents($archivoCache),
                 true
             );
 
             if (is_array($cache)) {
-                return $cache;
+                $duracion = ($cache['error'] ?? null) === null
+                    ? UBB_GREZZ_CACHE_SEGUNDOS
+                    : UBB_GREZZ_CACHE_FALLO_SEGUNDOS;
+
+                if ($edad < $duracion) {
+                    return $cache;
+                }
             }
         }
 
@@ -280,49 +306,39 @@ function listarServiciosGrezz(): array
         $errorCurl = curl_error($ch);
 
         if ($respuesta === false) {
-            return [
+            return guardarCacheGrezz($archivoCache, [
                 'transporte_ok' => false,
                 'codigo_http' => $codigoHttp,
-                'error' => $errorCurl,
+                'error' => $errorCurl !== '' ? $errorCurl : 'Grezz no respondió.',
                 'respuesta' => null
-            ];
+            ]);
         }
 
         $datos = json_decode($respuesta, true);
 
         if ($codigoHttp !== 200 || !is_array($datos)) {
-            return [
+            return guardarCacheGrezz($archivoCache, [
                 'transporte_ok' => true,
                 'codigo_http' => $codigoHttp,
                 'error' => 'Grezz no devolvió una respuesta válida.',
                 'respuesta' => is_array($datos) ? $datos : null
-            ];
+            ]);
         }
 
-        $resultado = [
+        return guardarCacheGrezz($archivoCache, [
             'transporte_ok' => true,
             'codigo_http' => $codigoHttp,
             'error' => null,
             'respuesta' => $datos
-        ];
-
-        if ($archivoCache !== null) {
-            @file_put_contents(
-                $archivoCache,
-                json_encode($resultado, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-                LOCK_EX
-            );
-        }
-
-        return $resultado;
+        ]);
 
     } catch (Throwable $e) {
-        return [
+        return guardarCacheGrezz($archivoCache, [
             'transporte_ok' => false,
             'codigo_http' => 0,
-            'error' => $e->getMessage(),
+            'error' => $e->getMessage() !== '' ? $e->getMessage() : 'Error al consultar Grezz.',
             'respuesta' => null
-        ];
+        ]);
     } finally {
         if ($bloqueo !== null) {
             flock($bloqueo, LOCK_UN);

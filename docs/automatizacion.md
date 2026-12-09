@@ -792,3 +792,13 @@ Para activar el envío cuando haya proveedor, en el crontab de root de dns-serve
 0 9 * * * docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/generar_recordatorios.php --confirmar >> /var/log/ubb/notificaciones.log 2>&1
 5 9 * * * docker exec servidor-aviso-yomyom php /var/www/html/pagos/scripts/enviar_notificaciones.php --enviar >> /var/log/ubb/notificaciones.log 2>&1
 ```
+
+## Lista de RADIUS siempre lista (velocidad de las páginas)
+
+El tablero, Activos, Suspendidos y Adeudos usan la lista de servicios de Grezz guardada por 5 minutos. Para que ninguna página tenga que esperar a Grezz cuando esa copia vence, el cron la renueva cada 4 minutos. Corre como `www-data` porque la copia es la misma que usa la web:
+
+```cron
+*/4 * * * * docker exec -u www-data servidor-aviso-yomyom php /var/www/html/pagos/scripts/refrescar_cache_grezz.php >> /var/log/ubb/cache_grezz.log 2>&1
+```
+
+Si Grezz falla, las páginas muestran "RADIUS no respondió" durante 1 minuto sin volver a esperarlo en cada carga.
