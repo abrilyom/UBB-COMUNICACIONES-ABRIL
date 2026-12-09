@@ -265,7 +265,7 @@ require __DIR__ . "/includes/panel_lateral.php";
                     <span class="cc-kpi-nombre">Clientes activos</span>
                 </div>
                 <strong class="cc-kpi-numero"><?= number_format($conteos['ACTIVO']) ?></strong>
-                <span class="cc-kpi-detalle"><?= $estado === 'ACTIVO' ? 'Mostrando solo activos · clic para quitar' : 'Clic para ver solo activos' ?></span>
+                <span class="cc-kpi-detalle">Clientes con estado activo</span>
             </a>
 
             <a class="cc-kpi cc-kpi--proximos <?= $estado === 'POR_REVISAR' ? 'clientes-kpi--activa' : '' ?>"
@@ -275,7 +275,7 @@ require __DIR__ . "/includes/panel_lateral.php";
                     <span class="cc-kpi-nombre">Clientes por revisar</span>
                 </div>
                 <strong class="cc-kpi-numero"><?= number_format($conteos['POR_REVISAR']) ?></strong>
-                <span class="cc-kpi-detalle"><?= $estado === 'POR_REVISAR' ? 'Mostrando solo por revisar · clic para quitar' : 'Clic para ver solo por revisar' ?></span>
+                <span class="cc-kpi-detalle">Marcados por revisar en la plataforma</span>
             </a>
 
             <a class="cc-kpi clientes-kpi--inactivos <?= $estado === 'INACTIVO' ? 'clientes-kpi--activa' : '' ?>"
@@ -285,7 +285,7 @@ require __DIR__ . "/includes/panel_lateral.php";
                     <span class="cc-kpi-nombre">Clientes inactivos</span>
                 </div>
                 <strong class="cc-kpi-numero"><?= number_format($conteos['INACTIVO']) ?></strong>
-                <span class="cc-kpi-detalle"><?= $estado === 'INACTIVO' ? 'Mostrando solo inactivos · clic para quitar' : 'Clic para ver solo inactivos' ?></span>
+                <span class="cc-kpi-detalle">Clientes dados de baja</span>
             </a>
 
         </div>
