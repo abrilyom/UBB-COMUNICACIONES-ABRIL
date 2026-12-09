@@ -153,8 +153,14 @@ function construirHtmlTicket(array $t): string
                 . number_format($saldoFavorConceptos / 100, 2) . '</strong></td></tr>';
         }
     } else {
-        /* Saldo a favor: lo que pagó de más; se abona a su siguiente mensualidad. */
-        $saldoFavorCentavos = max(0, (int)($t["saldo_favor_centavos"] ?? 0));
+        /*
+         * Saldo a favor: lo que pagó de más; se abona a su siguiente mensualidad.
+         * Sin periodo (todavía no había mensualidad: UISP factura a las 3:00 a. m.)
+         * el ticket sale como un pago normal, sin renglón de saldo a favor.
+         */
+        $saldoFavorCentavos = $periodo !== ""
+            ? max(0, (int)($t["saldo_favor_centavos"] ?? 0))
+            : 0;
         $montoConcepto = $saldoFavorCentavos > 0
             ? number_format(max(0, (float)($t["monto"] ?? 0) - $saldoFavorCentavos / 100), 2)
             : $monto;
@@ -168,11 +174,7 @@ function construirHtmlTicket(array $t): string
             : "";
 
         if ($saldoFavorCentavos > 0) {
-            // Sin periodo: todavía no había mensualidad (UISP factura a las 3:00 a. m.); es un pago adelantado.
-            $textoSaldoFavor = $periodo === ""
-                ? "Pago adelantado (se aplica a su próxima mensualidad)"
-                : "Saldo a favor (se abona a su siguiente mensualidad)";
-            $filasConcepto .= '<tr><td>' . $textoSaldoFavor . '</td><td class="der"><strong>$'
+            $filasConcepto .= '<tr><td>Saldo a favor (se abona a su siguiente mensualidad)</td><td class="der"><strong>$'
                 . number_format($saldoFavorCentavos / 100, 2) . '</strong></td></tr>';
         }
     }
