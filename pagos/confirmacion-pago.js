@@ -179,6 +179,18 @@
 
         grupo.querySelector('h3').lastChild.textContent = ' Mensualidad y aplicación del pago';
 
+        // Sin mensualidad generada todavía: el pago entra como adelantado.
+        const avisoAdelantado = formulario.querySelector('#avisoAdelantado');
+        if (avisoAdelantado && !avisoAdelantado.hidden) {
+            grupo.querySelector('h3').lastChild.textContent = ' Pago adelantado';
+            crearFila(contenedor, 'Mensualidad', () => 'Todavía no generada');
+            crearFila(contenedor, 'Qué pasará', () =>
+                'Se guarda como saldo a favor y se aplica solo cuando se genere la factura (alrededor de las 3:00 a. m.)');
+            botonAceptar.disabled = !(Number(montoRecibido) > 0);
+            grupo.hidden = false;
+            return;
+        }
+
         if (!selector?.value || !opcion?.dataset.monto) {
             grupo.hidden = true;
             botonAceptar.disabled = false;

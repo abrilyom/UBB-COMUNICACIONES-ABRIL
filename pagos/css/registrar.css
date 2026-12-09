@@ -421,3 +421,44 @@ main.reg .registro-ui__resultado-direccion::before {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__estado-servicio:empty {
     display: none !important;
 }
+
+/* Pago adelantado: el servicio aún no tiene mensualidad (UISP factura a las 3:00 a. m.). */
+main.reg .tarjeta-formulario.registro-ui #id_obligacion[hidden],
+main.reg .registro-ui__aviso-adelantado[hidden] {
+    display: none !important;
+}
+
+main.reg .registro-ui__aviso-adelantado {
+    margin-top: 8px;
+    padding: 12px 14px 12px 44px;
+    position: relative;
+    border: 1px solid #cfe6d8;
+    border-radius: 12px;
+    background: #f1f9f4;
+    color: #2d4a3a;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+main.reg .registro-ui__aviso-adelantado::before {
+    content: "";
+    position: absolute;
+    left: 14px;
+    top: 13px;
+    width: 18px;
+    height: 18px;
+    background-color: #2f7a4a;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+main.reg .registro-ui__aviso-adelantado strong {
+    display: block;
+    margin-bottom: 3px;
+    color: #1f5a35;
+    font-size: 13.5px;
+}
+
+main.reg .registro-ui__aviso-adelantado p {
+    margin: 0;
+}

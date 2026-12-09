@@ -1722,6 +1722,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </select>
                 <small id="estadoObligaciones">Selecciona un servicio para consultar sus mensualidades.</small>
 
+                <?php // Sin mensualidad todavía (UISP genera las facturas a las 3:00 a. m.): el pago entra como adelantado. ?>
+                <div class="registro-ui__aviso-adelantado" id="avisoAdelantado" role="status" hidden>
+                    <strong>Este servicio todavía no tiene mensualidad generada</strong>
+                    <p>
+                        Puedes registrar el pago sin seleccionar nada: se guarda como <b>pago adelantado</b>.
+                        Se manda a UISP como saldo a favor y, cuando se genere la factura (alrededor de las 3:00 a.&nbsp;m.),
+                        se aplica solo a su mensualidad, aquí y en UISP. No hace falta registrarlo en UISP.
+                    </p>
+                </div>
+
                 <?php // Abonar adeudos: reparte el monto en todas las mensualidades, de la más antigua a la más nueva. ?>
                 <input type="hidden" id="abonar_adeudos" name="abonar_adeudos" value="">
                 <div class="registro-ui__abonar" id="bloqueAbonar" hidden>

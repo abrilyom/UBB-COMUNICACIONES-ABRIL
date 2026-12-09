@@ -168,7 +168,11 @@ function construirHtmlTicket(array $t): string
             : "";
 
         if ($saldoFavorCentavos > 0) {
-            $filasConcepto .= '<tr><td>Saldo a favor (se abona a su siguiente mensualidad)</td><td class="der"><strong>$'
+            // Sin periodo: todavía no había mensualidad (UISP factura a las 3:00 a. m.); es un pago adelantado.
+            $textoSaldoFavor = $periodo === ""
+                ? "Pago adelantado (se aplica a su próxima mensualidad)"
+                : "Saldo a favor (se abona a su siguiente mensualidad)";
+            $filasConcepto .= '<tr><td>' . $textoSaldoFavor . '</td><td class="der"><strong>$'
                 . number_format($saldoFavorCentavos / 100, 2) . '</strong></td></tr>';
         }
     }

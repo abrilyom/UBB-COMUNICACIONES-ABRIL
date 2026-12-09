@@ -36,6 +36,7 @@
   const botonAbonar = document.getElementById('botonAbonarAdeudos');
   const avisoAbonar = document.getElementById('avisoAbonar');
   const repartoAbono = document.getElementById('repartoAbono');
+  const avisoAdelantado = document.getElementById('avisoAdelantado');
   const textoAvisoAbonar = avisoAbonar ? avisoAbonar.textContent : '';
   // Si se llegó desde Adeudos con ?abonar=1, se activa al cargar las mensualidades.
   let abonarAlCargar = false;
@@ -199,6 +200,8 @@
     solicitudObligaciones++;
     desactivarAbono();
     if (bloqueAbonar) bloqueAbonar.hidden = true;
+    if (avisoAdelantado) avisoAdelantado.hidden = true;
+    if (campoObligacion) campoObligacion.hidden = false;
     if (campoObligacion) {
       campoObligacion.replaceChildren();
       const opcion = document.createElement('option');
@@ -304,7 +307,16 @@
 
       estadoObligaciones.textContent = datos.obligaciones.length
         ? datos.obligaciones.length + ' obligación(es) pendiente(s).'
-        : 'Este servicio no tiene mensualidades pendientes.';
+        : '';
+
+      /*
+       * Sin mensualidad (p. ej. UISP aún no genera la factura, lo hace a las 3:00 a. m.):
+       * el pago se registra igual como pago adelantado. Va a UISP como crédito y, cuando
+       * aparece la mensualidad, se le aplica solo. No hay nada que seleccionar.
+       */
+      const sinMensualidad = datos.obligaciones.length === 0;
+      campoObligacion.hidden = sinMensualidad;
+      if (avisoAdelantado) avisoAdelantado.hidden = !sinMensualidad;
 
       if (bloqueAbonar) bloqueAbonar.hidden = datos.obligaciones.length === 0;
       revisarMetodoAbono();

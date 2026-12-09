@@ -123,6 +123,12 @@ if (count($aplicaciones) === 1) {
         "concepto" => (string)$a["concepto"],
         "monto" => (string)$a["monto_aplicado"],
     ], $aplicaciones);
+} elseif (
+    in_array($pago["estado_pago"], ["PAGADO", "PENDIENTE"], true)
+    && !str_starts_with(strtoupper($referencia), "UISP-")
+) {
+    // Registrado cuando todavía no había mensualidad: es un pago adelantado.
+    $ticket["saldo_favor_centavos"] = (int)round((float)$pago["monto"] * 100);
 }
 
 // Si se canceló desde Pagos: cuándo, quién y por qué.
