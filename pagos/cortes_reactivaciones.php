@@ -364,12 +364,9 @@ $fechaTexto = fn($fecha) => $fecha ? date("d/m/Y H:i", strtotime((string)$fecha)
         ?>
         <?php if (!$mostrarAprobacion): ?>
         <div class="cc-panel cr-aviso">
-            <strong>Cómo funcionan los cortes:</strong> si una mensualidad sigue sin pagarse
-            <?= UBB_DIAS_GRACIA ?> días después de su vencimiento, el servicio se corta solo a las 2:00 a. m.,
-            de lunes a viernes y sin días festivos (máximo <?= (int)(getenv("UBB_MAX_SUSPENSIONES") ?: 20) ?> por noche).
-            Antes de cortar se confirma el adeudo con la factura. En cuanto el cliente paga, el servicio se reactiva
-            solo en unos minutos. Los que no se pueden cortar solos van a
-            <a href="revision_grezz.php">Revisión → Revisión manual</a>.
+            <strong>Cortes automáticos:</strong> si un cliente no paga en los <?= UBB_DIAS_GRACIA ?> días de gracia,
+            se corta a las 2:00 a. m. (lunes a viernes). Al pagar, se reactiva solo.
+            Los que no se pueden cortar solos van a <a href="revision_grezz.php">Revisión manual</a>.
         </div>
         <?php else: ?>
         <section class="cc-panel hist-tabla" id="por-aprobar">
