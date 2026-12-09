@@ -140,7 +140,6 @@ $iconos = [
                 <div class="cc-kpi-cabeza"><span class="cc-kpi-icono" aria-hidden="true"><svg viewBox="0 0 24 24"><?= $iconos[$clave] ?? "" ?></svg></span><span class="cc-kpi-nombre"><?= escRevision($c["titulo"]) ?></span></div>
                 <strong class="cc-kpi-numero"><?= number_format(count($porCaso[$clave])) ?></strong>
                 <span class="cc-kpi-detalle"><?= escRevision($c["quien"]) ?></span>
-                <span class="cr-kpi-ver"><?= $activo ? "Viendo esta lista" : "Ver lista →" ?></span>
             </a>
             <?php endforeach; ?>
         </nav>
