@@ -32,6 +32,7 @@ $html = construirHtmlTicket([
     'codigo_servicio' => 'SRV-1342',
     'paquete' => 'Plan 20 Mbps',
     'tecnologia' => 'Fibra óptica',
+    'direccion' => 'Av. Reforma, No. 215, Int. B, Centro, Tehuacán, C.P. 75700',
     'periodo' => '202611',
     'concepto' => 'MENSUALIDAD',
     'saldo_restante_centavos' => $pendiente ? 8900 : 0,

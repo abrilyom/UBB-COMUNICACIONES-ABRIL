@@ -154,6 +154,31 @@
 
         contenedor.replaceChildren();
 
+        // Abonar adeudos: un renglón por mensualidad con lo que se le abona.
+        const reparto = window.ubbRepartoAbono?.();
+        if (reparto) {
+            const abono = Number(montoRecibido);
+            botonAceptar.disabled = !(abono > 0 && reparto.meses.length > 0);
+
+            reparto.meses
+                .filter(m => m.abono > 0)
+                .forEach(m => crearFila(contenedor, m.concepto + ' ' + m.periodo, () =>
+                    dinero(m.abono) + (m.liquida ? ' · queda pagada' : ' de ' + dinero(m.saldo))
+                ));
+
+            if (reparto.saldoFavor > 0) {
+                crearFila(contenedor, 'Saldo a favor', () =>
+                    dinero(reparto.saldoFavor) + ' (se abona solo a su siguiente mensualidad)');
+            }
+            crearFila(contenedor, 'Seguirá debiendo', () => dinero(reparto.adeudoRestante));
+
+            grupo.querySelector('h3').lastChild.textContent = ' Abono a adeudos';
+            grupo.hidden = false;
+            return;
+        }
+
+        grupo.querySelector('h3').lastChild.textContent = ' Mensualidad y aplicación del pago';
+
         if (!selector?.value || !opcion?.dataset.monto) {
             grupo.hidden = true;
             botonAceptar.disabled = false;

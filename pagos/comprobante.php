@@ -96,6 +96,7 @@ $ticket = [
     "codigo_servicio" => $datos["codigo_servicio"],
     "paquete" => $datos["paquete"],
     "tecnologia" => $datos["tecnologia"],
+    "direccion" => $datos["direccion"],
     "periodo" => "",
     "concepto" => "",
     "saldo_restante_centavos" => 0,

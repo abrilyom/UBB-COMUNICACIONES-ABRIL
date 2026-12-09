@@ -30,8 +30,175 @@
   const estadoObligaciones = document.getElementById('estadoObligaciones');
   let solicitudObligaciones = 0;
 
+  /* ---------- Abonar adeudos ---------- */
+  const campoAbonar = document.getElementById('abonar_adeudos');
+  const bloqueAbonar = document.getElementById('bloqueAbonar');
+  const botonAbonar = document.getElementById('botonAbonarAdeudos');
+  const avisoAbonar = document.getElementById('avisoAbonar');
+  const repartoAbono = document.getElementById('repartoAbono');
+  const textoAvisoAbonar = avisoAbonar ? avisoAbonar.textContent : '';
+  // Si se llegó desde Adeudos con ?abonar=1, se activa al cargar las mensualidades.
+  let abonarAlCargar = false;
+
+  const dineroMx = valor => Number(valor).toLocaleString('es-MX', {
+    style: 'currency',
+    currency: 'MXN'
+  });
+
+  const metodoActual = () =>
+    document.querySelector('input[name="metodo_pago"]:checked')?.value || 'EFECTIVO';
+
+  // Igual que el servidor: solo efectivo y tarjeta (las transferencias se confirman mes por mes).
+  const metodoPermiteAbono = () => ['EFECTIVO', 'TARJETA'].includes(metodoActual());
+
+  const abonoActivo = () => campoAbonar?.value === '1';
+
+  /*
+   * Reparto del monto en las mensualidades pendientes, en el orden de la lista
+   * (de la más antigua a la más nueva). Lo usa también la ventana de confirmación.
+   */
+  function repartirAbono(monto) {
+    let centavos = Math.round(Number(monto) * 100);
+    if (!Number.isFinite(centavos) || centavos < 0) centavos = 0;
+
+    const meses = [];
+    let restante = 0;
+
+    [...(campoObligacion?.options || [])].forEach(opcion => {
+      if (!opcion.value) return;
+      const saldo = Math.round(Number(opcion.dataset.saldo) * 100);
+      if (!Number.isFinite(saldo) || saldo <= 0) return;
+
+      const abono = Math.min(centavos, saldo);
+      centavos -= abono;
+      restante += saldo - abono;
+
+      meses.push({
+        concepto: opcion.dataset.concepto || 'Mensualidad',
+        periodo: opcion.dataset.periodo || 'Sin periodo',
+        saldo: saldo / 100,
+        abono: abono / 100,
+        liquida: abono === saldo
+      });
+    });
+
+    return {
+      meses,
+      saldoFavor: centavos / 100,
+      adeudoRestante: restante / 100,
+      adeudoTotal: meses.reduce((suma, m) => suma + m.saldo, 0)
+    };
+  }
+
+  window.ubbRepartoAbono = () =>
+    abonoActivo() ? repartirAbono(campoMonto?.value || 0) : null;
+
+  function pintarReparto() {
+    if (!repartoAbono) return;
+    repartoAbono.replaceChildren();
+
+    if (!abonoActivo()) {
+      repartoAbono.hidden = true;
+      return;
+    }
+
+    const reparto = repartirAbono(campoMonto?.value || 0);
+    const lista = document.createElement('ul');
+
+    reparto.meses.forEach(m => {
+      const renglon = document.createElement('li');
+      renglon.className = m.abono <= 0 ? 'sin-abono' : (m.liquida ? 'liquida' : 'parcial');
+      renglon.append(
+        elemento('span', '', m.concepto + ' · ' + m.periodo),
+        elemento('strong', '', m.abono <= 0
+          ? 'Sin abono (debe ' + dineroMx(m.saldo) + ')'
+          : dineroMx(m.abono) + (m.liquida ? ' · queda pagada' : ' de ' + dineroMx(m.saldo)))
+      );
+      lista.appendChild(renglon);
+    });
+
+    repartoAbono.append(
+      elemento('strong', 'registro-ui__reparto-titulo',
+        'Así se repartirá el pago (adeudo total ' + dineroMx(reparto.adeudoTotal) + ')'),
+      lista
+    );
+
+    if (reparto.saldoFavor > 0) {
+      repartoAbono.appendChild(elemento('p', 'registro-ui__reparto-favor',
+        'Saldo a favor: ' + dineroMx(reparto.saldoFavor) + ' (se abona solo a su siguiente mensualidad)'));
+    }
+    if (reparto.adeudoRestante > 0) {
+      repartoAbono.appendChild(elemento('p', 'registro-ui__reparto-restante',
+        'Seguirá debiendo: ' + dineroMx(reparto.adeudoRestante)));
+    }
+
+    repartoAbono.hidden = false;
+  }
+
+  function desactivarAbono() {
+    if (!campoAbonar) return;
+    campoAbonar.value = '';
+    if (campoObligacion) campoObligacion.disabled = false;
+    if (botonAbonar) {
+      botonAbonar.textContent = 'Abonar adeudos';
+      botonAbonar.classList.remove('activo');
+    }
+    pintarReparto();
+  }
+
+  function activarAbono() {
+    if (!campoAbonar || !campoObligacion || !metodoPermiteAbono()) return;
+
+    campoAbonar.value = '1';
+    campoObligacion.value = '';
+    campoObligacion.disabled = true;
+    campoReferenciaUbb.value = referenciaBaseActual;
+
+    // Por omisión, el total que debe; se puede cambiar por lo que el cliente entregue.
+    const total = repartirAbono(0).adeudoTotal;
+    if (campoMonto) campoMonto.value = total > 0 ? total.toFixed(2) : '';
+
+    if (botonAbonar) {
+      botonAbonar.textContent = 'Quitar abono y elegir una sola mensualidad';
+      botonAbonar.classList.add('activo');
+    }
+    pintarReparto();
+    campoMonto?.focus();
+  }
+
+  function revisarMetodoAbono() {
+    if (!botonAbonar) return;
+    const permite = metodoPermiteAbono();
+    botonAbonar.disabled = !permite;
+    if (avisoAbonar) {
+      avisoAbonar.textContent = permite
+        ? textoAvisoAbonar
+        : 'Con transferencia o depósito se registra mes por mes: el banco confirma una referencia por mensualidad.';
+    }
+    if (!permite && abonoActivo()) desactivarAbono();
+  }
+
+  botonAbonar?.addEventListener('click', () => {
+    if (abonoActivo()) {
+      desactivarAbono();
+      if (campoMonto) campoMonto.value = '';
+    } else {
+      activarAbono();
+    }
+  });
+
+  campoMonto?.addEventListener('input', () => {
+    if (abonoActivo()) pintarReparto();
+  });
+
+  document.querySelectorAll('input[name="metodo_pago"]').forEach(radio =>
+    radio.addEventListener('change', revisarMetodoAbono)
+  );
+
   function limpiarObligaciones() {
     solicitudObligaciones++;
+    desactivarAbono();
+    if (bloqueAbonar) bloqueAbonar.hidden = true;
     if (campoObligacion) {
       campoObligacion.replaceChildren();
       const opcion = document.createElement('option');
@@ -138,6 +305,14 @@
       estadoObligaciones.textContent = datos.obligaciones.length
         ? datos.obligaciones.length + ' obligación(es) pendiente(s).'
         : 'Este servicio no tiene mensualidades pendientes.';
+
+      if (bloqueAbonar) bloqueAbonar.hidden = datos.obligaciones.length === 0;
+      revisarMetodoAbono();
+
+      if (abonarAlCargar) {
+        abonarAlCargar = false;
+        if (datos.obligaciones.length) activarAbono();
+      }
     } catch (error) {
       if (consulta !== solicitudObligaciones) return;
       estadoObligaciones.textContent = error.message || 'No se pudieron consultar las mensualidades.';
@@ -225,7 +400,9 @@
           grupo.servicios.push({
             id_servicio: item.id_servicio,
             codigo_servicio: item.codigo_servicio,
-            estado_servicio: item.estado_servicio
+            estado_servicio: item.estado_servicio,
+            paquete: item.paquete_referencia,
+            direccion: item.direccion
           });
         }
       }
@@ -305,6 +482,12 @@
 
     document.getElementById('clienteSeleccionadoEstado').textContent = '';
 
+    const direccionAnterior = document.getElementById('clienteSeleccionadoDireccion');
+    if (direccionAnterior) {
+      direccionAnterior.textContent = '';
+      direccionAnterior.hidden = true;
+    }
+
     clienteVacio.hidden = true;
     clienteSeleccionado.hidden = false;
     buscador.value = nombre;
@@ -346,6 +529,7 @@
       const boton = document.createElement('button');
       boton.type = 'button';
       boton.className = 'registro-ui__resultado';
+      boton.dataset.idServicio = String(servicio.id_servicio);
 
       const codigo = texto(
         servicio.codigo_servicio,
@@ -358,10 +542,19 @@
         codigo
       ));
 
+      // La dirección es lo que distingue los servicios de un mismo cliente.
+      const direccion = texto(servicio.direccion, 'Sin dirección registrada');
+      boton.appendChild(elemento(
+        'span',
+        'registro-ui__resultado-direccion',
+        '📍 ' + direccion
+      ));
+
       boton.appendChild(elemento(
         'span',
         'registro-ui__resultado-meta',
-        'ID del servicio: ' + servicio.id_servicio
+        'ID del servicio: ' + servicio.id_servicio +
+          (texto(servicio.paquete) ? ' · ' + texto(servicio.paquete) : '')
       ));
 
       boton.appendChild(elemento(
@@ -377,6 +570,12 @@
 
         document.getElementById('clienteSeleccionadoServicio').textContent =
           codigo + ' · ID ' + servicio.id_servicio;
+
+        const campoDireccion = document.getElementById('clienteSeleccionadoDireccion');
+        if (campoDireccion) {
+          campoDireccion.textContent = '📍 ' + direccion;
+          campoDireccion.hidden = false;
+        }
 
         document.getElementById('clienteSeleccionadoEstado').textContent =
           'Estado: ' + texto(servicio.estado_servicio, 'No disponible');
@@ -475,4 +674,51 @@
   });
 
   cambiarCliente?.addEventListener('click', limpiarSeleccion);
+
+  /*
+   * Desde Adeudos: registrar.php?cliente=12&servicio=34&abonar=1 abre el
+   * formulario con ese cliente y servicio ya elegidos y el abono activado.
+   */
+  async function precargarDesdeUrl() {
+    const parametros = new URLSearchParams(window.location.search);
+    const idCliente = parametros.get('cliente');
+    const idServicio = parametros.get('servicio');
+
+    if (!/^\d+$/.test(idCliente || '')) return;
+
+    estado.textContent = 'Cargando cliente...';
+
+    try {
+      const respuesta = await fetch(
+        'registrar.php?buscar_clientes=1&q=' + encodeURIComponent(idCliente),
+        { headers: { Accept: 'application/json' } }
+      );
+      const datos = await respuesta.json();
+      if (!respuesta.ok || !datos.ok) throw new Error();
+
+      const cliente = agruparClientes(datos.resultados || [])
+        .find(c => String(c.id_cliente) === idCliente);
+
+      if (!cliente) {
+        estado.textContent = 'No se encontró el cliente ' + idCliente + '. Búscalo a mano.';
+        return;
+      }
+
+      abonarAlCargar = parametros.get('abonar') === '1';
+      seleccionarCliente(cliente, nombreCompleto(cliente));
+
+      // Con un solo servicio ya se eligió solo; con varios, se elige el que viene en la liga.
+      if (/^\d+$/.test(idServicio || '') && String(campoServicio.value) !== idServicio) {
+        serviciosCliente
+          ?.querySelector('button[data-id-servicio="' + idServicio + '"]')
+          ?.click();
+      }
+
+      if (!campoServicio.value) abonarAlCargar = false;
+    } catch (error) {
+      estado.textContent = 'No se pudo cargar el cliente. Búscalo a mano.';
+    }
+  }
+
+  precargarDesdeUrl();
 })();

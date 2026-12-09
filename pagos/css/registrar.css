@@ -247,3 +247,100 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
     background: var(--cc-morado-suave) !important;
 }
+
+/* Dirección de cada servicio: distingue los servicios de un cliente que tiene varios. */
+.registro-ui__resultado-direccion {
+    display: block;
+    color: #513756 !important;
+    font-size: 12.5px !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+}
+
+.tarjeta-formulario.registro-ui .registro-ui__direccion-servicio {
+    color: #513756 !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1.4 !important;
+}
+
+/* Abonar adeudos: botón junto a la lista de mensualidades y vista previa del reparto. */
+.registro-ui__abonar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-top: 12px;
+}
+
+.registro-ui__abonar small {
+    color: #81758c;
+    font-size: 12px;
+}
+
+.registro-ui__abonar-boton {
+    padding: 9px 16px;
+    border: 1.5px solid #805788;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #805788;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.registro-ui__abonar-boton:hover,
+.registro-ui__abonar-boton.activo {
+    background: #805788;
+    color: #ffffff;
+}
+
+.registro-ui__abonar-boton:disabled {
+    border-color: #cfc6d6;
+    background: #f5f2f7;
+    color: #a99db3;
+    cursor: not-allowed;
+}
+
+.registro-ui__reparto {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: 1px solid #e4dbe9;
+    border-radius: 10px;
+    background: #faf7fc;
+    font-size: 13px;
+}
+
+.registro-ui__reparto-titulo {
+    display: block;
+    margin-bottom: 6px;
+    color: #513756;
+}
+
+.registro-ui__reparto ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.registro-ui__reparto li {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0;
+    border-bottom: 1px dashed #e4dbe9;
+}
+
+.registro-ui__reparto li.liquida strong { color: #2f7a4a; }
+.registro-ui__reparto li.parcial strong { color: #a86a12; }
+.registro-ui__reparto li.sin-abono { color: #a99db3; }
+
+.registro-ui__reparto-favor,
+.registro-ui__reparto-restante {
+    margin: 8px 0 0;
+    font-weight: 600;
+}
+
+.registro-ui__reparto-favor { color: #2f7a4a; }
+.registro-ui__reparto-restante { color: #a33a3a; }

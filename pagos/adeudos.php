@@ -20,6 +20,18 @@ function escAdeudo($valor) {
     return htmlspecialchars((string)($valor ?? ""), ENT_QUOTES, "UTF-8");
 }
 
+// "Abonar adeudos" abre Registrar pago con el cliente y servicio ya elegidos y el
+// monto repartido en sus mensualidades. Usuarios de solo consulta no lo ven.
+$puedeAbonar = !function_exists("puedeModificar") || puedeModificar();
+
+function enlaceAbonarAdeudo(int $idCliente, int $idServicio): string {
+    return "registrar.php?" . http_build_query([
+        "cliente" => $idCliente,
+        "servicio" => $idServicio,
+        "abonar" => 1,
+    ]);
+}
+
 const ADEUDOS_SITUACIONES = [
     "por_vencer" => "Por vencer (incluye hoy)",
     "hoy" => "Vence hoy",
@@ -544,6 +556,12 @@ if (!isset(ADEUDOS_SITUACIONES[$situacionInicial])) {
                                         Servicio
                                     </a>
                                 <?php endif; ?>
+                                <?php if ($puedeAbonar && $a["id_cliente"] > 0): ?>
+                                    <a class="hist-boton adeudos-abonar" href="<?= escAdeudo(enlaceAbonarAdeudo($a["id_cliente"], $a["id_servicio"])) ?>">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v.01M18 15v.01"/></svg>
+                                        Abonar adeudos
+                                    </a>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr>
@@ -622,6 +640,12 @@ if (!isset(ADEUDOS_SITUACIONES[$situacionInicial])) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><path d="M12 19.5h.01"/></svg>
             Ver servicio
         </a>
+        <?php if ($puedeAbonar): ?>
+            <a class="hist-boton adeudos-abonar" id="adDetAbonar" href="#">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v.01M18 15v.01"/></svg>
+                Abonar adeudos
+            </a>
+        <?php endif; ?>
         <button type="button" class="hist-boton hist-boton--principal" data-cerrar>Cerrar</button>
     </footer>
 </dialog>
@@ -693,6 +717,14 @@ if (!isset(ADEUDOS_SITUACIONES[$situacionInicial])) {
         cliente.hidden = !(d.id_cliente > 0);
         cliente.href = "ver_cliente.php?id=" + encodeURIComponent(d.id_cliente);
         $("adDetServicio").href = "ver_servicio.php?id=" + encodeURIComponent(d.id_servicio);
+
+        const abonar = $("adDetAbonar");
+        if (abonar) {
+            abonar.hidden = !(d.id_cliente > 0);
+            abonar.href = "registrar.php?" + new URLSearchParams({
+                cliente: d.id_cliente, servicio: d.id_servicio, abonar: 1
+            });
+        }
 
         ventana.showModal();
     }

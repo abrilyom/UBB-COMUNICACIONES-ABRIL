@@ -40,11 +40,13 @@ function textoPeriodoTicket(string $periodo): string
  * Arma el HTML del ticket. Claves de $t:
  *   folio, estado_pago (PAGADO|PENDIENTE), id_cliente, id_servicio (int|null),
  *   nombre, codigo_cliente, codigo_servicio, paquete, tecnologia,
+ *   direccion (dirección del servicio; se imprime en lugar del número de servicio),
  *   periodo, concepto, saldo_restante_centavos, saldo_favor_centavos (opcional), monto (texto "289.00"),
  *   referencia, referencia_ubb (opcional, referencia permanente del servicio),
  *   metodo_pago, fecha_pago ("Y-m-d H:i:s"), ruta_logo,
  *   atendio (opcional, p. ej. "Ana López · Operador"),
  *   conceptos (opcional, lista de [periodo, concepto, monto] si cubre varios meses),
+ *   adeudo_restante_centavos (opcional, lo que sigue debiendo después de "Abonar adeudos"),
  *   origen (opcional, p. ej. "UISP" o "Conciliación bancaria")
  *   cancelacion (opcional, texto de quién, cuándo y por qué se canceló)
  * estado_pago también acepta CANCELADO.
@@ -89,13 +91,21 @@ function construirHtmlTicket(array $t): string
     $clienteNumero = "No. " . $idCliente
         . ($codigoCliente !== "" ? " · " . $h($codigoCliente) : "");
 
-    /* Servicio: número, código y paquete contratado. */
+    /*
+     * Dirección del servicio en lugar del número: así el cliente con varios
+     * servicios sabe de qué domicilio es el pago. Si no hay dirección
+     * registrada, se imprime el número de servicio como antes.
+     */
+    $direccion = trim((string)($t["direccion"] ?? ""));
+
     if ($idServicio === null) {
-        $servicio = "No especificado";
+        $servicio = $direccion !== "" ? $h($direccion) : "No especificada";
         $filaPaquete = "";
     } else {
-        $servicio = "Servicio #" . (int)$idServicio
-            . ($codigoServicio !== "" ? " · " . $h($codigoServicio) : "");
+        $servicio = $direccion !== ""
+            ? $h($direccion)
+            : "Servicio #" . (int)$idServicio
+                . ($codigoServicio !== "" ? " · " . $h($codigoServicio) : "");
 
         $textoPaquete = trim(
             $paquete
@@ -135,6 +145,13 @@ function construirHtmlTicket(array $t): string
                 )) . '</td><td class="der"><strong>$'
                 . number_format((float)($c["monto"] ?? 0), 2) . '</strong></td></tr>';
         }
+
+        // Abonar adeudos: lo que sobró después de cubrir todos los meses.
+        $saldoFavorConceptos = max(0, (int)($t["saldo_favor_centavos"] ?? 0));
+        if ($saldoFavorConceptos > 0) {
+            $filasConcepto .= '<tr><td>Saldo a favor (se abona a su siguiente mensualidad)</td><td class="der"><strong>$'
+                . number_format($saldoFavorConceptos / 100, 2) . '</strong></td></tr>';
+        }
     } else {
         /* Saldo a favor: lo que pagó de más; se abona a su siguiente mensualidad. */
         $saldoFavorCentavos = max(0, (int)($t["saldo_favor_centavos"] ?? 0));
@@ -160,6 +177,13 @@ function construirHtmlTicket(array $t): string
         ? '<tr><td>Saldo pendiente del periodo</td><td class="der"><strong>$'
             . number_format($saldoRestanteCentavos / 100, 2) . '</strong></td></tr>'
         : "";
+
+    // Abonar adeudos: lo que el cliente sigue debiendo de este servicio después del abono.
+    $adeudoRestanteCentavos = max(0, (int)($t["adeudo_restante_centavos"] ?? 0));
+    if ($adeudoRestanteCentavos > 0) {
+        $filaSaldo .= '<tr><td>Adeudo pendiente después de este pago</td><td class="der"><strong>$'
+            . number_format($adeudoRestanteCentavos / 100, 2) . '</strong></td></tr>';
+    }
 
     $nombresMetodos = [
         "EFECTIVO" => "Efectivo",
@@ -246,7 +270,7 @@ function construirHtmlTicket(array $t): string
         margin: 0;
         font-family: DejaVu Sans, sans-serif;
         color: #20202a;
-        font-size: 8.5px;
+        font-size: 10.5px;
         line-height: 1.35;
     }
 
@@ -254,15 +278,15 @@ function construirHtmlTicket(array $t): string
     td { padding: 0; border: 0; vertical-align: top; }
 
     .encabezado { padding-bottom: 6px; border-bottom: 1.5px solid #20202a; }
-    .celda-logo { width: 46px; padding-right: 6px; vertical-align: middle; }
-    .logo-ticket { display: block; width: 42px; height: auto; }
+    .celda-logo { width: 52px; padding-right: 6px; vertical-align: middle; }
+    .logo-ticket { display: block; width: 48px; height: auto; }
     .celda-marca { vertical-align: middle; }
-    .marca { font-size: 11.5px; font-weight: bold; }
-    .lema { font-size: 7px; color: #666666; letter-spacing: 0.6px; }
+    .marca { font-size: 13.5px; font-weight: bold; }
+    .lema { font-size: 8.5px; color: #666666; letter-spacing: 0.6px; }
 
     .titulo {
         text-align: center;
-        font-size: 9.5px;
+        font-size: 12px;
         font-weight: bold;
         letter-spacing: 0.8px;
         margin: 7px 0 5px;
@@ -273,7 +297,7 @@ function construirHtmlTicket(array $t): string
     .der { text-align: right; }
 
     .seccion {
-        font-size: 7.5px;
+        font-size: 9px;
         font-weight: bold;
         color: #555555;
         letter-spacing: 0.6px;
@@ -282,7 +306,7 @@ function construirHtmlTicket(array $t): string
         border-bottom: 1px dashed #999999;
     }
 
-    .dato-principal { font-size: 9.5px; font-weight: bold; }
+    .dato-principal { font-size: 12px; font-weight: bold; }
     .dato-sec { color: #555555; margin-top: 1px; }
 
     .concepto td { padding: 2px 0; }
@@ -294,13 +318,13 @@ function construirHtmlTicket(array $t): string
         border: 1.5px solid #20202a;
     }
 
-    .etiqueta-monto { font-size: 7px; font-weight: bold; color: #555555; letter-spacing: 0.6px; }
-    .monto { font-size: 18px; font-weight: bold; margin: 2px 0 4px; }
+    .etiqueta-monto { font-size: 8.5px; font-weight: bold; color: #555555; letter-spacing: 0.6px; }
+    .monto { font-size: 21px; font-weight: bold; margin: 2px 0 4px; }
 
     .estado {
         display: inline-block;
         padding: 2px 7px;
-        font-size: 7.5px;
+        font-size: 9px;
         font-weight: bold;
         color: #ffffff;
         background: #20202a;
@@ -308,7 +332,7 @@ function construirHtmlTicket(array $t): string
 
     .estado-pendiente { color: #20202a; background: #ffffff; border: 1px solid #20202a; }
 
-    .nota { font-size: 7px; color: #555555; margin-top: 5px; }
+    .nota { font-size: 8.5px; color: #555555; margin-top: 5px; }
 
     .detalle td { padding: 1.5px 0; }
     .detalle td:first-child { color: #555555; }
@@ -319,13 +343,13 @@ function construirHtmlTicket(array $t): string
         border-top: 1px dashed #999999;
         text-align: center;
         color: #444444;
-        font-size: 7.5px;
+        font-size: 9px;
         line-height: 1.5;
     }
 
-    .pie strong { font-size: 8.5px; color: #20202a; }
+    .pie strong { font-size: 10.5px; color: #20202a; }
     .contacto { margin-top: 3px; }
-    .emitido { margin-top: 4px; font-size: 6.5px; color: #888888; }
+    .emitido { margin-top: 4px; font-size: 8px; color: #888888; }
     </style>
 </head>
 <body>
@@ -362,7 +386,7 @@ function construirHtmlTicket(array $t): string
     <div class="dato-principal">' . $clienteNombre . '</div>
     <div class="dato-sec">' . $clienteNumero . '</div>
 
-    <div class="seccion">SERVICIO</div>
+    <div class="seccion">DIRECCIÓN DEL SERVICIO</div>
     <div class="dato-principal">' . $servicio . '</div>
     ' . $filaPaquete . '
 
@@ -455,6 +479,25 @@ function generarPdfTicket(string $html): string
 }
 
 /*
+ * Une las partes de direcciones_servicio en una línea:
+ * "Calle, No. 12, Int. B, Colonia, Municipio, C.P. 75700" (igual que en Adeudos).
+ * También la usa registrar.php para mostrar la dirección de cada servicio.
+ */
+function textoDireccionServicio(array $fila): string
+{
+    $parte = static fn(string $clave): string => trim((string)($fila[$clave] ?? ""));
+
+    return implode(", ", array_filter([
+        $parte("calle"),
+        $parte("numero_exterior") !== "" ? "No. " . $parte("numero_exterior") : "",
+        $parte("numero_interior") !== "" ? "Int. " . $parte("numero_interior") : "",
+        $parte("colonia"),
+        $parte("municipio"),
+        $parte("codigo_postal") !== "" ? "C.P. " . $parte("codigo_postal") : "",
+    ], static fn(string $v): bool => $v !== ""));
+}
+
+/*
  * Datos legibles del cliente y servicio para el ticket (nombre, códigos, paquete) y,
  * con la conexión de UBB Pagos, la referencia UBB permanente del servicio.
  * Si la base remota no responde, devuelve lo que tenga y el ticket usa los números.
@@ -467,6 +510,7 @@ function obtenerDatosTicket(int $idCliente, ?int $idServicio, ?mysqli $conexionP
         "codigo_servicio" => "",
         "paquete" => "",
         "tecnologia" => "",
+        "direccion" => "",
         "referencia_ubb" => "",
     ];
 
@@ -530,9 +574,14 @@ function obtenerDatosTicket(int $idCliente, ?int $idServicio, ?mysqli $conexionP
 
         if ($idServicio !== null) {
             $stmt = $remota->prepare(
-                "SELECT codigo_servicio, paquete_referencia, tecnologia
-                 FROM servicios
-                 WHERE id_servicio = ? AND id_cliente = ?
+                "SELECT s.codigo_servicio, s.paquete_referencia, s.tecnologia,
+                        d.calle, d.numero_exterior, d.numero_interior,
+                        d.colonia, d.municipio, d.codigo_postal
+                 FROM servicios s
+                 LEFT JOIN direcciones_servicio d
+                     ON d.id_direccion = s.id_direccion
+                    AND d.id_cliente = s.id_cliente
+                 WHERE s.id_servicio = ? AND s.id_cliente = ?
                  LIMIT 1"
             );
 
@@ -546,6 +595,7 @@ function obtenerDatosTicket(int $idCliente, ?int $idServicio, ?mysqli $conexionP
                         $datos["codigo_servicio"] = trim((string)$fila["codigo_servicio"]);
                         $datos["paquete"] = trim((string)$fila["paquete_referencia"]);
                         $datos["tecnologia"] = trim((string)$fila["tecnologia"]);
+                        $datos["direccion"] = textoDireccionServicio($fila);
                     }
                 }
 

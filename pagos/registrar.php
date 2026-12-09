@@ -32,9 +32,19 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["buscar_clientes"])) {
                 c.telefono,
                 s.id_servicio,
                 s.codigo_servicio,
-                s.estado AS estado_servicio
+                s.estado AS estado_servicio,
+                s.paquete_referencia,
+                d.calle,
+                d.numero_exterior,
+                d.numero_interior,
+                d.colonia,
+                d.municipio,
+                d.codigo_postal
             FROM clientes c
             LEFT JOIN servicios s ON s.id_cliente = c.id_cliente
+            LEFT JOIN direcciones_servicio d
+                ON d.id_direccion = s.id_direccion
+               AND d.id_cliente = s.id_cliente
             WHERE CONCAT_WS(' ', c.nombre, c.apellido_paterno, c.apellido_materno) LIKE ?
                OR c.telefono LIKE ?
                OR CAST(c.id_cliente AS CHAR) LIKE ?
@@ -70,6 +80,11 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["buscar_clientes"])) {
         $resultados = [];
 
         while ($fila = $resultadoBusqueda->fetch_assoc()) {
+            // Dirección del servicio en una línea: distingue los servicios de un mismo cliente.
+            $fila["direccion"] = textoDireccionServicio($fila);
+            foreach (["calle", "numero_exterior", "numero_interior", "colonia", "municipio", "codigo_postal"] as $parte) {
+                unset($fila[$parte]);
+            }
             $resultados[] = $fila;
         }
 
@@ -144,7 +159,7 @@ if ($_SERVER["REQUEST_METHOD"] === "GET" && isset($_GET["obtener_obligaciones"])
                 o.id_obligacion, o.periodo, o.concepto, o.monto,
                 o.fecha_vencimiento, o.referencia_cobro, o.id_factura, o.uisp_invoice_id
             HAVING saldo > 0
-            ORDER BY o.fecha_vencimiento, o.id_obligacion
+            ORDER BY o.fecha_vencimiento IS NULL, o.fecha_vencimiento, o.id_obligacion
         ";
 
         $stmt = $conexion->prepare($sql);
@@ -616,6 +631,19 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $id_servicio = ($id_servicio === "") ? null : (int)$id_servicio;
         $id_obligacion = trim((string)($_POST["id_obligacion"] ?? ""));
 
+        /*
+         * Abonar adeudos: en lugar de una sola mensualidad, el monto se reparte en
+         * las mensualidades pendientes del servicio, de la más antigua a la más
+         * nueva. Lo que sobre queda como saldo a favor (igual que en el pago normal).
+         */
+        $abonar_adeudos = ($_POST["abonar_adeudos"] ?? "") === "1";
+        $abonos = [];
+        $adeudo_restante_centavos = 0;
+
+        if ($abonar_adeudos) {
+            $id_obligacion = "";
+        }
+
         $partesMonto = explode(".", $montoTexto, 2);
         $parteEntera = (int)$partesMonto[0];
         $parteDecimal = isset($partesMonto[1])
@@ -696,10 +724,117 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
              */
             $id_factura = null;
 
-            /*
-             * Validar y bloquear la mensualidad seleccionada.
-             */
-            if ($id_obligacion !== "") {
+            if ($abonar_adeudos) {
+
+                /*
+                 * Solo efectivo y tarjeta: las transferencias y depósitos quedan
+                 * pendientes y la conciliación bancaria confirma cada referencia
+                 * contra UNA mensualidad, así que esos se registran mes por mes.
+                 */
+                if (!in_array($metodo_pago, UBB_METODOS_SALDO_FAVOR, true)) {
+                    throw new DomainException(
+                        "Abonar adeudos solo se puede con efectivo o tarjeta. Con transferencia o depósito"
+                        . " registra cada mensualidad por separado (el banco confirma una referencia por mes)."
+                    );
+                }
+
+                // Mensualidades con saldo, de la más antigua a la más nueva, bloqueadas
+                // hasta terminar para que otro registro no las cobre al mismo tiempo.
+                $stmtAbonos = $conexion->prepare("
+                    SELECT
+                        o.id_obligacion,
+                        o.periodo,
+                        o.concepto,
+                        o.monto,
+                        o.referencia_cobro,
+                        COALESCE((
+                            SELECT SUM(a.monto_aplicado)
+                            FROM pagos_obligaciones a
+                            INNER JOIN pagos p ON p.id_pago = a.id_pago
+                            WHERE a.id_obligacion = o.id_obligacion
+                              AND p.estado_pago = 'PAGADO'
+                        ), 0) AS aplicado
+                    FROM obligaciones_pago o
+                    WHERE o.id_cliente = ?
+                      AND o.id_servicio = ?
+                      AND o.estado = 'PENDIENTE'
+                    -- Mismo orden que la lista de mensualidades de la pantalla (vista previa del reparto).
+                    ORDER BY o.fecha_vencimiento IS NULL, o.fecha_vencimiento, o.id_obligacion
+                    FOR UPDATE
+                ");
+
+                if (!$stmtAbonos) {
+                    throw new RuntimeException("No se pudieron consultar los adeudos.");
+                }
+
+                $stmtAbonos->bind_param("ii", $id_cliente, $id_servicio);
+
+                if (!$stmtAbonos->execute()) {
+                    $stmtAbonos->close();
+                    throw new RuntimeException("No se pudieron consultar los adeudos.");
+                }
+
+                $pendientesAbono = $stmtAbonos->get_result()->fetch_all(MYSQLI_ASSOC);
+                $stmtAbonos->close();
+
+                // DECIMAL → centavos sin punto flotante.
+                $centavosDecimal = static function ($importe): int {
+                    $partes = explode(".", (string)$importe, 2);
+                    $entero = (int)$partes[0];
+                    $decimal = isset($partes[1])
+                        ? (int)str_pad(substr($partes[1], 0, 2), 2, "0")
+                        : 0;
+
+                    return ($entero * 100) + $decimal;
+                };
+
+                $porRepartir = $monto_centavos;
+
+                foreach ($pendientesAbono as $pendiente) {
+                    $saldoMes = $centavosDecimal($pendiente["monto"]) - $centavosDecimal($pendiente["aplicado"]);
+
+                    if ($saldoMes <= 0) {
+                        continue;
+                    }
+
+                    $abono = min($porRepartir, $saldoMes);
+
+                    if ($abono > 0) {
+                        $abonos[] = [
+                            "id_obligacion" => (int)$pendiente["id_obligacion"],
+                            "periodo" => (string)$pendiente["periodo"],
+                            "concepto" => (string)$pendiente["concepto"],
+                            "referencia" => trim((string)($pendiente["referencia_cobro"] ?? "")),
+                            "centavos" => $abono,
+                            "liquida" => $abono === $saldoMes,
+                        ];
+                        $porRepartir -= $abono;
+                    }
+
+                    // Lo que seguirá debiendo después de este pago.
+                    $adeudo_restante_centavos += $saldoMes - $abono;
+                }
+
+                if (count($abonos) === 0) {
+                    throw new DomainException(
+                        "Este servicio no tiene mensualidades pendientes. Registra el pago sin abonar adeudos"
+                        . " y quedará como saldo a favor."
+                    );
+                }
+
+                $aplicar_centavos = $monto_centavos - $porRepartir;
+                $saldo_favor_centavos = $porRepartir;
+
+                // Sin referencia capturada (p. ej. efectivo) y un solo mes: se usa la de ese mes,
+                // igual que en el pago normal. Con varios meses el ticket las muestra todas.
+                if ($referencia === "" && count($abonos) === 1) {
+                    $referencia = $abonos[0]["referencia"];
+                }
+
+            } elseif ($id_obligacion !== "") {
+                /*
+                 * Validar y bloquear la mensualidad seleccionada.
+                 */
 
                 if (
                     $id_servicio === null
@@ -1045,6 +1180,47 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmtEstado->close();
             }
 
+            /*
+             * Abonar adeudos: una aplicación por mensualidad. Las que quedan
+             * cubiertas pasan a PAGADA (el pago ya está confirmado: efectivo o tarjeta).
+             */
+            if ($abonar_adeudos) {
+                $stmtAbono = $conexion->prepare(
+                    "INSERT INTO pagos_obligaciones (id_pago, id_obligacion, monto_aplicado)
+                     VALUES (?, ?, ?)"
+                );
+                $stmtLiquida = $conexion->prepare(
+                    "UPDATE obligaciones_pago
+                     SET estado = 'PAGADA'
+                     WHERE id_obligacion = ?
+                       AND estado = 'PENDIENTE'"
+                );
+
+                if (!$stmtAbono || !$stmtLiquida) {
+                    throw new RuntimeException("No se pudo preparar el abono a los adeudos.");
+                }
+
+                foreach ($abonos as $abono) {
+                    $idObligacionAbono = $abono["id_obligacion"];
+                    $montoAbono = sprintf("%d.%02d", intdiv($abono["centavos"], 100), $abono["centavos"] % 100);
+
+                    $stmtAbono->bind_param("iis", $id_pago, $idObligacionAbono, $montoAbono);
+                    if (!$stmtAbono->execute()) {
+                        throw new RuntimeException("No se pudo aplicar el abono a la mensualidad " . $abono["periodo"] . ".");
+                    }
+
+                    if ($abono["liquida"] && $estadoPago === "PAGADO") {
+                        $stmtLiquida->bind_param("i", $idObligacionAbono);
+                        if (!$stmtLiquida->execute()) {
+                            throw new RuntimeException("No se pudo marcar como pagada la mensualidad " . $abono["periodo"] . ".");
+                        }
+                    }
+                }
+
+                $stmtAbono->close();
+                $stmtLiquida->close();
+            }
+
             if (!$conexion->commit()) {
                 throw new RuntimeException("No se pudo confirmar el registro del pago.");
             }
@@ -1130,7 +1306,26 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                     $datosTicket = obtenerDatosTicket($id_cliente, $id_servicio, $conexion);
 
-                    $html = construirHtmlTicket([
+                    // Abonar adeudos: un renglón por mensualidad y lo que sigue debiendo.
+                    $extrasTicket = [];
+                    $referenciaTicket = $referencia;
+
+                    if ($abonar_adeudos) {
+                        $extrasTicket["conceptos"] = array_map(static fn(array $a): array => [
+                            "periodo" => $a["periodo"],
+                            "concepto" => $a["concepto"],
+                            "monto" => sprintf("%d.%02d", intdiv($a["centavos"], 100), $a["centavos"] % 100),
+                        ], $abonos);
+                        $extrasTicket["adeudo_restante_centavos"] = $adeudo_restante_centavos;
+
+                        if ($referenciaTicket === "") {
+                            $referenciaTicket = implode(", ", array_values(array_unique(array_filter(
+                                array_column($abonos, "referencia"), "strlen"
+                            ))));
+                        }
+                    }
+
+                    $html = construirHtmlTicket($extrasTicket + [
                         "folio" => $folio_pago,
                         "estado_pago" => $estadoPago,
                         "id_cliente" => $id_cliente,
@@ -1140,6 +1335,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         "codigo_servicio" => $datosTicket["codigo_servicio"],
                         "paquete" => $datosTicket["paquete"],
                         "tecnologia" => $datosTicket["tecnologia"],
+                        "direccion" => $datosTicket["direccion"],
                         "periodo" => $periodo_obligacion,
                         "concepto" => $concepto_obligacion,
                         // Lo que queda por pagar de la mensualidad después de este pago.
@@ -1149,7 +1345,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         // Lo que sobró y se abonará a sus siguientes mensualidades.
                         "saldo_favor_centavos" => $saldo_favor_centavos,
                         "monto" => $monto,
-                        "referencia" => $referencia,
+                        "referencia" => $referenciaTicket,
                         "referencia_ubb" => $datosTicket["referencia_ubb"],
                         "metodo_pago" => $metodo_pago,
                         "fecha_pago" => $fecha_pago,
@@ -1366,7 +1562,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         <?php if ($pagoParecido !== null): ?>
             <?php // Confirmar que es otro pago: reenvía los mismos datos con una ficha nueva. ?>
             <form method="POST" action="registrar.php" class="mensaje-error" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-                <?php foreach (["id_cliente", "id_servicio", "id_obligacion", "monto", "fecha", "referencia", "observaciones", "metodo_pago"] as $campo): ?>
+                <?php foreach (["id_cliente", "id_servicio", "id_obligacion", "abonar_adeudos", "monto", "fecha", "referencia", "observaciones", "metodo_pago"] as $campo): ?>
                     <input type="hidden" name="<?php echo $campo; ?>"
                            value="<?php echo htmlspecialchars((string)($_POST[$campo] ?? ""), ENT_QUOTES, "UTF-8"); ?>">
                 <?php endforeach; ?>
@@ -1475,6 +1671,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <div class="registro-ui__seleccionado-servicio">
                         <strong>Servicio asociado</strong>
                         <span id="clienteSeleccionadoServicio"></span>
+                        <span id="clienteSeleccionadoDireccion" class="registro-ui__direccion-servicio" hidden></span>
                         <span id="clienteSeleccionadoEstado" class="registro-ui__estado-servicio"></span>
                     </div>
                 </div>
@@ -1524,6 +1721,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     <option value="">Selecciona una mensualidad</option>
                 </select>
                 <small id="estadoObligaciones">Selecciona un servicio para consultar sus mensualidades.</small>
+
+                <?php // Abonar adeudos: reparte el monto en todas las mensualidades, de la más antigua a la más nueva. ?>
+                <input type="hidden" id="abonar_adeudos" name="abonar_adeudos" value="">
+                <div class="registro-ui__abonar" id="bloqueAbonar" hidden>
+                    <button type="button" id="botonAbonarAdeudos" class="registro-ui__abonar-boton">
+                        Abonar adeudos
+                    </button>
+                    <small id="avisoAbonar">Reparte el monto en las mensualidades pendientes, de la más antigua a la más nueva.</small>
+                </div>
+                <div class="registro-ui__reparto" id="repartoAbono" hidden></div>
             </div>
 
         </div>
@@ -1625,8 +1832,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     </main>
 
-    <script src="buscar-clientes.js?v=20261208" defer></script>
-    <script src="confirmacion-pago.js" defer></script>
+    <script src="buscar-clientes.js?v=<?php echo filemtime(__DIR__ . "/buscar-clientes.js"); ?>" defer></script>
+    <script src="confirmacion-pago.js?v=<?php echo filemtime(__DIR__ . "/confirmacion-pago.js"); ?>" defer></script>
 </body>
 
 </html>
