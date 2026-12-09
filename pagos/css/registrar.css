@@ -98,7 +98,7 @@ main.reg .registro-ui__metodo-opcion:has(input[value="TARJETA"]) > span {
     --reg-icono: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='19' height='14' rx='2'/%3E%3Cpath d='M2.5 10h19M6 15h4'/%3E%3C/svg%3E");
 }
 
-/* Avatares del cliente (♙): ícono de persona */
+/* Avatares del cliente: silueta de persona; con cliente elegido se ven sus iniciales */
 main.reg .registro-ui__avatar,
 main.reg .registro-ui__seleccionado-avatar,
 main.reg .registro-ui__resultado-avatar {
@@ -117,8 +117,8 @@ main.reg .registro-ui__resultado-avatar::after {
     width: 55%;
     height: 55%;
     background-color: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20a7 7 0 0 1 14 0'/%3E%3C/svg%3E") center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='3.5'/%3E%3Cpath d='M5 20a7 7 0 0 1 14 0'/%3E%3C/svg%3E") center / contain no-repeat;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='7.5' r='4'/%3E%3Cpath d='M4 20.5a8 8 0 0 1 16 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Ccircle cx='12' cy='7.5' r='4'/%3E%3Cpath d='M4 20.5a8 8 0 0 1 16 0Z'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
 /* ---------- Secciones (01 y 02): tarjetas blancas ---------- */
@@ -248,23 +248,12 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
     background: var(--cc-morado-suave) !important;
 }
 
-/* Dirección de cada servicio: distingue los servicios de un cliente que tiene varios. */
-.registro-ui__resultado-direccion {
-    display: block;
-    color: #513756 !important;
-    font-size: 12.5px !important;
-    font-weight: 600 !important;
-    line-height: 1.4 !important;
-}
-
-.tarjeta-formulario.registro-ui .registro-ui__direccion-servicio {
-    color: #513756 !important;
-    font-size: 12px !important;
-    font-weight: 600 !important;
-    line-height: 1.4 !important;
-}
-
 /* Abonar adeudos: botón junto a la lista de mensualidades y vista previa del reparto. */
+.registro-ui__abonar[hidden],
+.registro-ui__reparto[hidden] {
+    display: none !important;
+}
+
 .registro-ui__abonar {
     display: flex;
     flex-wrap: wrap;
@@ -344,3 +333,91 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
 
 .registro-ui__reparto-favor { color: #2f7a4a; }
 .registro-ui__reparto-restante { color: #a33a3a; }
+
+/* ---------- Cliente: avatar con iniciales ---------- */
+main.reg .tarjeta-formulario.registro-ui .registro-ui__avatar-iniciales {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+    color: #ffffff !important;
+    font-size: 17px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.04em !important;
+    box-shadow: 0 6px 14px rgba(138, 74, 152, 0.25) !important;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__resultado-avatar.registro-ui__avatar-iniciales {
+    font-size: 14px !important;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__avatar-iniciales::after {
+    display: none !important;
+}
+
+/* ---------- Dirección del servicio ---------- */
+/* Ícono de ubicación (línea), con el color del texto. */
+main.reg .registro-ui__direccion-servicio:not([hidden])::before,
+main.reg .registro-ui__resultado-direccion::before {
+    content: "";
+    width: 15px;
+    height: 15px;
+    flex: none;
+    background-color: #9a6aa6;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+/* En la ficha del cliente: recuadro suave con etiqueta "Dirección". */
+main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-servicio:not([hidden]) {
+    display: grid !important;
+    grid-template-columns: 15px minmax(0, 1fr);
+    column-gap: 8px;
+    row-gap: 2px;
+    align-items: start;
+    margin: 2px 0;
+    padding: 8px 11px;
+    border: 1px solid #ece2f0;
+    border-radius: 10px;
+    background: #f8f3fa;
+}
+
+main.reg .registro-ui__direccion-servicio:not([hidden])::before {
+    grid-row: 1 / span 2;
+    margin-top: 2px;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-etiqueta {
+    color: #9a8aa6 !important;
+    font-size: 10px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.06em !important;
+    text-transform: uppercase !important;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-texto {
+    color: #4a3a55 !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    line-height: 1.45 !important;
+}
+
+/* En la lista de servicios del cliente: una línea con el ícono. */
+main.reg .tarjeta-formulario.registro-ui .registro-ui__resultado-direccion {
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+    color: #4a3a55 !important;
+    font-size: 12.5px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+}
+
+main.reg .registro-ui__resultado-direccion::before {
+    margin-top: 1px;
+}
+
+/* Sin servicio elegido todavía, el estado va vacío: no se muestra la pastilla. */
+main.reg .tarjeta-formulario.registro-ui .registro-ui__estado-servicio:empty {
+    display: none !important;
+}

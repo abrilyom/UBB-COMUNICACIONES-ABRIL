@@ -411,6 +411,28 @@
     return Array.from(grupos.values());
   }
 
+  // Iniciales del cliente para el avatar: nombre + apellido paterno ("Jesus Hidalgo" → "JH").
+  function iniciales(item) {
+    const letras = [item.nombre, item.apellido_paterno]
+      .map(parte => String(parte || '').trim().charAt(0))
+      .filter(Boolean)
+      .join('');
+    return (letras || '?').toLocaleUpperCase('es');
+  }
+
+  function avatarIniciales(nodo, item) {
+    nodo.textContent = iniciales(item);
+    nodo.classList.add('registro-ui__avatar-iniciales');
+  }
+
+  // Dirección con su etiqueta; el ícono de ubicación lo pone el CSS.
+  function pintarDireccion(nodo, textoDireccion) {
+    nodo.replaceChildren(
+      elemento('span', 'registro-ui__direccion-etiqueta', 'Dirección'),
+      elemento('span', 'registro-ui__direccion-texto', textoDireccion)
+    );
+  }
+
   function mostrarResultados(lista) {
     resultados.replaceChildren();
 
@@ -453,8 +475,11 @@
         item.servicios.length + ' servicio(s) asociado(s)'
       ));
 
+      const avatar = elemento('span', 'registro-ui__resultado-avatar', '');
+      avatarIniciales(avatar, item);
+
       boton.append(
-        elemento('span', 'registro-ui__resultado-avatar', '♙'),
+        avatar,
         info,
         elemento('span', 'registro-ui__resultado-flecha', '›')
       );
@@ -471,6 +496,9 @@
     limpiarObligaciones();
 
     document.getElementById('clienteSeleccionadoNombre').textContent = nombre;
+
+    const avatarSeleccionado = clienteSeleccionado.querySelector('.registro-ui__seleccionado-avatar');
+    if (avatarSeleccionado) avatarIniciales(avatarSeleccionado, item);
     document.getElementById('clienteSeleccionadoId').textContent =
       'ID del cliente: ' + texto(item.id_cliente);
 
@@ -547,7 +575,7 @@
       boton.appendChild(elemento(
         'span',
         'registro-ui__resultado-direccion',
-        '📍 ' + direccion
+        direccion
       ));
 
       boton.appendChild(elemento(
@@ -573,7 +601,7 @@
 
         const campoDireccion = document.getElementById('clienteSeleccionadoDireccion');
         if (campoDireccion) {
-          campoDireccion.textContent = '📍 ' + direccion;
+          pintarDireccion(campoDireccion, direccion);
           campoDireccion.hidden = false;
         }
 
