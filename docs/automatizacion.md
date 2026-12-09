@@ -755,6 +755,24 @@ sudo docker exec servidor-aviso-yomyom sh -c 'a2enmod expires && ln -sf /var/www
 
 Para quitarlo: `sudo docker exec servidor-aviso-yomyom sh -c 'rm /etc/apache2/conf-enabled/zz-ubb-cache.conf && apache2ctl -k graceful'`. Si se recrea el contenedor, `docker-compose.yml` ya monta el archivo, pero hay que volver a correr `a2enmod expires` (sin el módulo, Apache ignora el archivo).
 
+## Paquetes más chicos hacia las otras oficinas
+
+El 09/12/2026, desde la oficina 192.168.3.x, las páginas se quedaban cargando: un logo de 6 KB tardaba 0.04 s unas veces y se atoraba 20 s otras. Causa: entre 192.168.3.1 y 10.2.0.1 hay un túnel que solo deja pasar paquetes de ~1476 bytes (ping con `-f -l 1448` pasa, con `-l 1454` no) y el servidor manda de 1500. En los routers no se puede cambiar.
+
+`servidor/ajustar_mss.sh` pone una regla de iptables (tabla mangle, cadena FORWARD) que baja a 1360 el MSS de las conexiones que llegan de fuera de 192.168.102.0/24, así el servidor manda paquetes que sí caben. La red del servidor no se toca.
+
+```bash
+sudo bash ~/UBB-COMUNICACIONES-ABRIL/servidor/ajustar_mss.sh          # poner
+sudo bash ~/UBB-COMUNICACIONES-ABRIL/servidor/ajustar_mss.sh --ver    # revisar (la columna pkts sube con cada conexión)
+sudo bash ~/UBB-COMUNICACIONES-ABRIL/servidor/ajustar_mss.sh --quitar # quitar
+```
+
+La regla se pierde al reiniciar; en el crontab de root va la línea:
+
+```
+@reboot sleep 60 && bash /home/dns-root/UBB-COMUNICACIONES-ABRIL/servidor/ajustar_mss.sh >> /var/log/ubb/ajustar_mss.log 2>&1
+```
+
 ## Servicios sin cobro (clientes especiales)
 
 La plataforma marca los servicios que tienen internet pero no pagan (empleados, familiares, cortesías; en UISP están en "SERVICIOS-ESPECIALES") con `ubb_plataforma.servicios.sin_cobro = 1` y `motivo_sin_cobro`. El 30/11/2026 eran 4 servicios activos.
