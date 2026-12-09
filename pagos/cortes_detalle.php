@@ -84,6 +84,10 @@ if (!isset($vistas[$ver])) {
 }
 $vista = $vistas[$ver];
 
+// Las demás listas ya tienen su tarjeta en Cortes y reactivaciones; como pestañas
+// solo quedan las de las solicitudes de hoy.
+$pestanas = array_intersect_key($vistas, array_flip(["suspensiones_hoy", "reactivaciones_hoy"]));
+
 $operaciones = [];
 $conteos = [];
 $nombres = [];
@@ -104,7 +108,7 @@ try {
 
     // Cuántas operaciones hay en cada lista, para mostrarlo en las pestañas.
     $sumas = [];
-    foreach ($vistas as $clave => $v) {
+    foreach ($pestanas as $clave => $v) {
         $sumas[] = "COALESCE(SUM(CASE WHEN {$v["where"]} THEN 1 ELSE 0 END), 0) AS `$clave`";
     }
     $conteos = array_map("intval", $conexion->query(
@@ -174,7 +178,7 @@ $serviciosDistintos = count(array_unique(array_map(fn($o) => (string)$o["id_serv
     </header>
 
     <nav class="cc-panel cr-vistas cr-vistas--panel" aria-label="Otras listas">
-        <?php foreach ($vistas as $clave => $v): ?>
+        <?php foreach ($pestanas as $clave => $v): ?>
             <a href="?ver=<?= escDetalle($clave) ?>" class="<?= $clave === $ver ? "cr-vista--activa" : "" ?>"<?= $clave === $ver ? ' aria-current="page"' : "" ?>>
                 <?= escDetalle($v["titulo"]) ?>
                 <?php if (isset($conteos[$clave])): ?><span class="cr-vista-num"><?= number_format($conteos[$clave]) ?></span><?php endif; ?>
