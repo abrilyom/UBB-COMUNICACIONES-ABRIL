@@ -1733,14 +1733,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 </div>
 
                 <?php // Abonar adeudos: reparte el monto en todas las mensualidades, de la más antigua a la más nueva. ?>
+                <?php // El botón y el reparto están en la columna derecha (recuadro "Adeudos"). ?>
                 <input type="hidden" id="abonar_adeudos" name="abonar_adeudos" value="">
-                <div class="registro-ui__abonar" id="bloqueAbonar" hidden>
-                    <button type="button" id="botonAbonarAdeudos" class="registro-ui__abonar-boton">
-                        Abonar adeudos
-                    </button>
-                    <small id="avisoAbonar">Reparte el monto en las mensualidades pendientes, de la más antigua a la más nueva.</small>
-                </div>
-                <div class="registro-ui__reparto" id="repartoAbono" hidden></div>
             </div>
 
         </div>
@@ -1805,15 +1799,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ></textarea>
             </div>
 
-            <!-- Adeudos del servicio elegido: lo llena buscar-clientes.js con las mensualidades pendientes. -->
-            <div class="registro-ui__automatizaciones registro-ui__adeudos" id="panelAdeudos" aria-live="polite">
+            <?php // Abonar adeudos: solo se ve cuando el servicio tiene mensualidades pendientes. ?>
+            <div class="registro-ui__automatizaciones registro-ui__panel-abono">
                 <h4>Adeudos</h4>
-                <p class="registro-ui__adeudos-vacio" id="adeudosVacio">Elige un cliente y su servicio para ver lo que debe.</p>
-                <ul class="registro-ui__adeudos-lista" id="adeudosLista" hidden></ul>
-                <div class="registro-ui__adeudos-total" id="adeudosTotal" hidden>
-                    <span>Total adeudado</span>
-                    <strong id="adeudosTotalMonto"></strong>
+
+                <div class="registro-ui__abonar" id="bloqueAbonar" hidden>
+                    <button type="button" id="botonAbonarAdeudos" class="registro-ui__abonar-boton">
+                        Abonar adeudos
+                    </button>
+                    <small id="avisoAbonar">Reparte el monto en las mensualidades pendientes, de la más antigua a la más nueva.</small>
                 </div>
+                <div class="registro-ui__reparto" id="repartoAbono" hidden></div>
             </div>
         </div>
 
