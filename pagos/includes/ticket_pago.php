@@ -393,7 +393,7 @@ function construirHtmlTicket(array $t): string
                 <td class="celda-marca">
                     <div class="marca">UBB COMUNICACIONES</div>
                     <div class="lema">UNIENDO TU MUNDO</div>
-                    <div class="servicios-ubb">Internet · Telefonía · Conectividad</div>
+                    <div class="servicios-ubb">Internet</div>
                 </td>
             </tr>
         </table>

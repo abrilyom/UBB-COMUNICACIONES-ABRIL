@@ -582,11 +582,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif ($id_cliente === "" || $montoTexto === "" || $fechaTexto === "") {
         $error = "Completa los campos obligatorios.";
 
-    } elseif ($metodo_pago === "TARJETA" && $referencia === "") {
-        // Sin el folio de la terminal no hay cómo rastrear el cobro en una aclaración.
-        $error = "Con tarjeta / terminal captura el folio de autorización o el número de ticket.";
-
-    } elseif ($metodo_pago === "TARJETA" && ($folioUsado = pagoConFolioTerminal($referencia)) !== null) {
+    // El folio de la terminal es opcional (pedido de la oficina, 10/12/2026); si se captura, no se puede repetir.
+    } elseif ($metodo_pago === "TARJETA" && $referencia !== "" && ($folioUsado = pagoConFolioTerminal($referencia)) !== null) {
         $error = "El folio de terminal \"$referencia\" ya se registró en el pago $folioUsado. "
             . "Revisa que no sea el mismo cobro; si es otro, captura su propio folio.";
 
