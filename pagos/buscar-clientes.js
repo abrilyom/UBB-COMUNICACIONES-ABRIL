@@ -196,8 +196,75 @@
     radio.addEventListener('change', revisarMetodoAbono)
   );
 
+  /* ---------- Recuadro "Adeudos" (columna derecha) ---------- */
+  const adeudosVacio = document.getElementById('adeudosVacio');
+  const adeudosLista = document.getElementById('adeudosLista');
+  const adeudosTotal = document.getElementById('adeudosTotal');
+  const adeudosTotalMonto = document.getElementById('adeudosTotalMonto');
+
+  // "2026-12-05" → "05/12/2026"
+  const fechaCorta = texto => {
+    const partes = String(texto || '').slice(0, 10).split('-');
+    return partes.length === 3 ? partes[2] + '/' + partes[1] + '/' + partes[0] : '';
+  };
+
+  /*
+   * lista = mensualidades pendientes del servicio (o null para el mensaje inicial);
+   * mensaje = texto cuando no hay lista (consultando, sin adeudos, error).
+   */
+  function pintarAdeudos(lista, mensaje) {
+    if (!adeudosVacio || !adeudosLista || !adeudosTotal) return;
+
+    adeudosLista.replaceChildren();
+
+    if (!lista || lista.length === 0) {
+      adeudosVacio.textContent = mensaje || 'Elige un cliente y su servicio para ver lo que debe.';
+      adeudosVacio.classList.toggle('al-corriente', Array.isArray(lista));
+      adeudosVacio.hidden = false;
+      adeudosLista.hidden = true;
+      adeudosTotal.hidden = true;
+      return;
+    }
+
+    const hoy = new Date().toISOString().slice(0, 10);
+    let total = 0;
+
+    lista.forEach(o => {
+      const saldo = Number(o.saldo) || 0;
+      const aplicado = Number(o.aplicado) || 0;
+      total += saldo;
+
+      const vence = String(o.fecha_vencimiento || '').slice(0, 10);
+      const vencida = vence !== '' && vence < hoy;
+
+      const renglon = document.createElement('li');
+      if (vencida) renglon.className = 'vencida';
+
+      const datos = elemento('div', 'registro-ui__adeudo-datos');
+      datos.append(
+        elemento('strong', '', (o.concepto || 'Mensualidad') + ' · ' + (o.periodo || 'Sin periodo')),
+        elemento('span', '',
+          (vence ? (vencida ? 'Vencida desde el ' : 'Vence el ') + fechaCorta(vence) : 'Sin fecha de vencimiento') +
+          (o.factura ? ' · ' + o.factura : ''))
+      );
+
+      const monto = elemento('div', 'registro-ui__adeudo-monto');
+      monto.append(elemento('strong', '', dineroMx(saldo)));
+      if (aplicado > 0) monto.append(elemento('span', '', 'de ' + dineroMx(o.monto)));
+
+      renglon.append(datos, monto);
+      adeudosLista.appendChild(renglon);
+    });
+
+    if (adeudosTotalMonto) adeudosTotalMonto.textContent = dineroMx(total);
+    adeudosVacio.hidden = true;
+    adeudosLista.hidden = false;
+    adeudosTotal.hidden = false;
+  }
+
   function limpiarObligaciones() {
     solicitudObligaciones++;
+    pintarAdeudos(null);
     desactivarAbono();
     if (bloqueAbonar) bloqueAbonar.hidden = true;
     if (avisoAdelantado) avisoAdelantado.hidden = true;
@@ -253,6 +320,7 @@
 
     contenedorObligaciones.hidden = false;
     estadoObligaciones.textContent = 'Consultando mensualidades pendientes...';
+    pintarAdeudos(null, 'Consultando adeudos...');
 
     try {
       const parametros = new URLSearchParams({
@@ -314,6 +382,8 @@
        * el pago se registra igual como pago adelantado. Va a UISP como crédito y, cuando
        * aparece la mensualidad, se le aplica solo. No hay nada que seleccionar.
        */
+      pintarAdeudos(datos.obligaciones || [], 'Al corriente: no tiene mensualidades pendientes.');
+
       const sinMensualidad = datos.obligaciones.length === 0;
       campoObligacion.hidden = sinMensualidad;
       if (avisoAdelantado) avisoAdelantado.hidden = !sinMensualidad;
@@ -328,6 +398,7 @@
     } catch (error) {
       if (consulta !== solicitudObligaciones) return;
       estadoObligaciones.textContent = error.message || 'No se pudieron consultar las mensualidades.';
+      pintarAdeudos(null, 'No se pudieron consultar los adeudos.');
     }
   }
 

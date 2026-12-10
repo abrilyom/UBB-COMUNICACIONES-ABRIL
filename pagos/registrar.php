@@ -1805,25 +1805,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 ></textarea>
             </div>
 
-            <div class="registro-ui__automatizaciones">
-                <h4>Automatizaciones</h4>
-
-                <div class="registro-ui__automatizacion">
-                    <span class="registro-ui__auto-icono">⌁</span>
-                    <div>
-                        <strong>Reactivación de servicio</strong>
-                        <p>Integración con MikroTik / RADIUS</p>
-                    </div>
-                    <span class="registro-ui__estado-pendiente">Pendiente</span>
-                </div>
-
-                <div class="registro-ui__automatizacion">
-                    <span class="registro-ui__auto-icono">▤</span>
-                    <div>
-                        <strong>Generar comprobante PDF</strong>
-                        <p>Se genera al registrar el pago</p>
-                    </div>
-                    <span class="registro-ui__estado-activo">Activo</span>
+            <!-- Adeudos del servicio elegido: lo llena buscar-clientes.js con las mensualidades pendientes. -->
+            <div class="registro-ui__automatizaciones registro-ui__adeudos" id="panelAdeudos" aria-live="polite">
+                <h4>Adeudos</h4>
+                <p class="registro-ui__adeudos-vacio" id="adeudosVacio">Elige un cliente y su servicio para ver lo que debe.</p>
+                <ul class="registro-ui__adeudos-lista" id="adeudosLista" hidden></ul>
+                <div class="registro-ui__adeudos-total" id="adeudosTotal" hidden>
+                    <span>Total adeudado</span>
+                    <strong id="adeudosTotalMonto"></strong>
                 </div>
             </div>
         </div>
