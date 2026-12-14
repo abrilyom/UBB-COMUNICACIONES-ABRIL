@@ -13,7 +13,7 @@ main.cc {
     --cc-borde: #EEE4F1;
     --cc-texto: #28182E;
     --cc-texto-suave: #746779;
-    --pl-degradado: linear-gradient(135deg, #9D55A3, #7B3F98);
+    --pl-degradado: linear-gradient(90deg, #824589, #9D55A3);
 }
 
 /* Ícono del título de cada página */
@@ -126,4 +126,18 @@ main.cc .leyenda-ubb .punto-leyenda.pendiente {
 
 main.cc .leyenda-ubb .punto-leyenda.cancelado {
     background: #9CA3AF !important;
+}
+
+/* Pestañas (Reportes: Por periodo / Mensual; Historial: UBB / UISP):
+   la elegida con el mismo morado que la opción activa del panel. */
+main.cc .rep-vistas a[aria-current="page"],
+main.cc .hist-pestanas a[aria-current="page"] {
+    background: linear-gradient(90deg, #824589, #9D55A3) !important;
+    color: #fff !important;
+    box-shadow: 0 6px 15px rgba(130, 69, 137, .22) !important;
+}
+
+main.cc .rep-vistas a:not([aria-current="page"]),
+main.cc .hist-pestanas a:not([aria-current="page"]) {
+    color: #5B2868 !important;
 }

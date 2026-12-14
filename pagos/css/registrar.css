@@ -485,7 +485,7 @@ main.reg {
     --rp-borde: #E3D9E7;
     --rp-lila: #F3E8F6;
     --rp-lila-suave: #F7F1F9;
-    --rp-degradado: linear-gradient(135deg, #9D55A3, #7B3F98);
+    --rp-degradado: linear-gradient(90deg, #824589, #9D55A3);
 }
 
 /* Cabecera */
@@ -859,7 +859,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones .registro-ui__co
     min-height: 42px !important;
     border: 0 !important;
     border-radius: 13px !important;
-    background: linear-gradient(135deg, #8A4A92, #6B2C77) !important;
+    background: linear-gradient(90deg, #824589, #9D55A3) !important;
     color: #fff !important;
     font-size: 15px !important;
     font-weight: 700 !important;

@@ -11,7 +11,7 @@ main.mensualidades {
     --cc-borde: #EEE4F1;
     --cc-texto: #28182E;
     --cc-texto-suave: #746779;
-    --mn-degradado: linear-gradient(135deg, #9D55A3, #7B3F98);
+    --mn-degradado: linear-gradient(90deg, #824589, #9D55A3);
 }
 
 /* Cabecera */
