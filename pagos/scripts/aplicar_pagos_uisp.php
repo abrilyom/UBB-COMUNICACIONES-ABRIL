@@ -23,6 +23,11 @@ declare(strict_types=1);
  *     solo a la siguiente mensualidad del servicio (cada ejecución lo revisa).
  *     Solo si UISP también registró ese sobrante como saldo a favor del pago;
  *     si no, es una diferencia de precio o cargo entre UISP y UBB: revisión.
+ *   - Si UISP aplicó el pago a la factura de un mes que UBB canceló por corte
+ *     (meses_sin_servicio.php: MES_DEL_CORTE o SERVICIO_CORTADO) porque esa
+ *     factura siguió abierta en UISP, ese dinero se pasa a lo que el servicio
+ *     sí debe, de la mensualidad más antigua a la más nueva. Ya no va a
+ *     revisión. (La factura vieja hay que anularla en UISP a mano.)
  *   - Si el servicio tiene un pago PENDIENTE en UBB (transferencia sin
  *     confirmar) o un pago PAGADO igual en ±3 días: revisión, para no contar
  *     el mismo dinero dos veces.
@@ -201,6 +206,8 @@ try {
      * en la vista vw_estado_facturas (db/migraciones/2026-12-11_…).
      */
     $tieneIdFactura = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'id_factura'")->num_rows > 0;
+    // Motivo con que meses_sin_servicio.php canceló una mensualidad (migración 2026-12-05).
+    $tieneNoCobro = $conexion->query("SHOW COLUMNS FROM obligaciones_pago LIKE 'no_cobro_motivo'")->num_rows > 0;
 
     $estados = $reintentar
         ? "(estado_aplicacion IS NULL OR estado_aplicacion = 'REVISION')"
@@ -327,6 +334,8 @@ try {
 
             /* ===== Por factura: el pago va a la mensualidad de la factura de UISP que cubrió ===== */
             $porFactura = null;
+            $centavosMesCortado = 0;
+            $mesesCortados = [];
             $coberturas = array_values(array_filter(
                 json_decode((string)($p['facturas_uisp_json'] ?? ''), true) ?: [],
                 fn($c) => !empty($c['factura'])
@@ -336,7 +345,8 @@ try {
                 $idsFacturas = implode(',', array_map(fn($c) => (int)$c['factura'], $coberturas));
                 $ligadas = [];
                 $r = $conexion->query("
-                    SELECT uisp_invoice_id, id_obligacion, id_servicio, periodo, monto, estado
+                    SELECT uisp_invoice_id, id_obligacion, id_servicio, periodo, monto, estado"
+                    . ($tieneNoCobro ? ', no_cobro_motivo' : ', NULL AS no_cobro_motivo') . "
                     FROM obligaciones_pago
                     WHERE uisp_invoice_id IN ($idsFacturas) AND id_cliente = $idCliente
                     FOR UPDATE
@@ -359,7 +369,8 @@ try {
                 if ($tieneIdFactura) {
                     $usadas = array_column($ligadas, 'id_obligacion');
                     $stmtMes = $conexion->prepare("
-                        SELECT uisp_invoice_id, id_obligacion, id_servicio, periodo, monto, estado
+                        SELECT uisp_invoice_id, id_obligacion, id_servicio, periodo, monto, estado"
+                        . ($tieneNoCobro ? ', no_cobro_motivo' : ', NULL AS no_cobro_motivo') . "
                         FROM obligaciones_pago
                         WHERE id_cliente = ? AND periodo = ? AND concepto = 'MENSUALIDAD'
                           AND id_factura IS NOT NULL
@@ -423,6 +434,14 @@ try {
                         $o['saldo'] = max(0, $o['estado'] === 'CANCELADA' ? 0 : $saldo);
                         $o['cubre'] = min(centavos($c['monto'] ?? 0), $o['saldo']);
                         $porFactura[] = $o;
+
+                        // Mes que UBB no cobra porque el servicio estuvo cortado, pero cuya
+                        // factura siguió abierta en UISP: UISP le mandó el dinero a ese mes.
+                        if ($o['estado'] === 'CANCELADA'
+                            && in_array($o['no_cobro_motivo'] ?? null, ['MES_DEL_CORTE', 'SERVICIO_CORTADO'], true)) {
+                            $centavosMesCortado += centavos($c['monto'] ?? 0);
+                            $mesesCortados[] = (string)$o['periodo'];
+                        }
                     }
                 }
             }
@@ -436,6 +455,31 @@ try {
                     );
                 }
                 $idServicio = $serviciosFactura[0];
+
+                /*
+                 * Lo que UISP aplicó a un mes que UBB canceló por corte se pasa a lo que el
+                 * servicio sí debe, de la mensualidad más antigua a la más nueva (lo mismo que
+                 * haría el personal con "Abonar como saldo a favor"). Si después de eso sobra,
+                 * sigue la regla normal del sobrante.
+                 */
+                if ($centavosMesCortado > 0) {
+                    $porRedirigir = $centavosMesCortado;
+                    $yaUsadas = array_map(fn($o) => (int)$o['id_obligacion'], $porFactura);
+
+                    foreach ($pendientes as $o) {
+                        if ($porRedirigir <= 0) {
+                            break;
+                        }
+                        if ((int)$o['id_servicio'] !== $idServicio
+                            || in_array((int)$o['id_obligacion'], $yaUsadas, true)) {
+                            continue;
+                        }
+                        $o['cubre'] = min($porRedirigir, $o['saldo']);
+                        $o['redirigido'] = true;
+                        $porFactura[] = $o;
+                        $porRedirigir -= $o['cubre'];
+                    }
+                }
             }
 
             // ¿El pago es de antes de que existieran mensualidades en UBB para este cliente?
@@ -602,6 +646,7 @@ try {
                     'periodo' => $o['periodo'],
                     'centavos' => $monto,
                     'liquida' => $monto === $o['saldo'],
+                    'redirigido' => !empty($o['redirigido']),
                 ];
                 $restante -= $monto;
             }
@@ -624,7 +669,10 @@ try {
             $restante = max(0, $restante - $centavosHistoricos);
 
             $partes = array_map(
-                fn($a) => $a['periodo'] . ' $' . pesos($a['centavos']) . ($a['liquida'] ? ' (pagada)' : ' (parcial)'),
+                fn($a) => $a['periodo'] . ' $' . pesos($a['centavos']) . ($a['liquida'] ? ' (pagada)' : ' (parcial)')
+                    . (!empty($a['redirigido'])
+                        ? ' (UISP lo aplicó a ' . implode(', ', array_unique($mesesCortados)) . ', mes no cobrado por corte)'
+                        : ''),
                 $aplicaciones
             );
             if ($restante > 0 && $sobrantePorConfirmar !== null) {
