@@ -1450,7 +1450,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     <header class="cc-cabecera">
         <div class="cc-cabecera-texto">
             <span class="cc-cabecera-icono" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+                <svg viewBox="0 0 24 24"><ellipse cx="9" cy="6.5" rx="5.5" ry="2.5"/><path d="M3.5 6.5v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4"/><path d="M3.5 10.5v4c0 1.4 2.5 2.5 5.5 2.5"/><ellipse cx="15" cy="13.5" rx="5.5" ry="2.5"/><path d="M9.5 13.5v4c0 1.4 2.5 2.5 5.5 2.5s5.5-1.1 5.5-2.5v-4"/></svg>
             </span>
             <div>
                 <h1>Registrar pago</h1>
@@ -1583,20 +1583,20 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <div class="registro-ui__pasos">
             <div class="registro-ui__paso registro-ui__paso-activo">
-                <span>1</span> Identificación
+                <span>01</span> Identificación
             </div>
             <i></i>
             <div class="registro-ui__paso">
-                <span>2</span> Detalles del pago
+                <span>02</span> Detalles del pago
             </div>
             <i></i>
             <div class="registro-ui__paso">
-                <span>3</span> Confirmación
+                <span>03</span> Confirmación
             </div>
         </div>
 
         <fieldset class="registro-ui__metodos">
-            <legend>Selector de método de pago</legend>
+            <legend><span class="registro-ui__legend-icono" aria-hidden="true"></span>Selecciona el método de pago</legend>
 
             <label class="registro-ui__metodo-opcion">
                 <input type="radio" name="metodo_pago" value="EFECTIVO" checked>
@@ -1621,10 +1621,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <div class="registro-ui__seccion">
             <div class="registro-ui__titulo-seccion">
-                <span class="registro-ui__numero">01</span>
+                <span class="registro-ui__numero registro-ui__numero--cliente" aria-hidden="true"></span>
                 <div>
-                    <h4>Identificación del cliente</h4>
-                    <p>Busca al cliente y selecciona el resultado para asociar su servicio al pago.</p>
+                    <h4>01. Identificación del cliente</h4>
+                    <p>Busca al cliente y selecciona el servicio asociado.</p>
                 </div>
             </div>
 
@@ -1644,7 +1644,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 <div class="registro-ui__avatar" aria-hidden="true">♙</div>
                 <div>
                     <strong>Sin cliente seleccionado</strong>
-                    <p>Busca un cliente y selecciona uno de los resultados.</p>
+                    <p>Busca un cliente y selecciona uno de los resultados para continuar con el registro.</p>
                 </div>
             </div>
 
@@ -1738,9 +1738,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
         <div class="registro-ui__seccion">
             <div class="registro-ui__titulo-seccion">
-                <span class="registro-ui__numero">02</span>
+                <span class="registro-ui__numero registro-ui__numero--detalles" aria-hidden="true"></span>
                 <div>
-                    <h4>Detalles del pago</h4>
+                    <h4>02. Detalles del pago</h4>
                     <p>Verifica el importe y la fecha antes de confirmar.</p>
                 </div>
             </div>
@@ -1792,7 +1792,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     name="observaciones"
                     maxlength="2000"
                     rows="3"
-                    placeholder="Información adicional sobre el pago..."
+                    placeholder="Escribe alguna observación (folio, referencia, etc.)..."
                 ></textarea>
             </div>
 
@@ -1813,9 +1813,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 
         <div class="registro-ui__acciones">
-            <a href="index.php" class="registro-ui__cancelar">Cancelar</a>
+            <a href="index.php" class="registro-ui__cancelar"><span aria-hidden="true">✕</span> Cancelar</a>
             <button type="submit" class="btn-registrar registro-ui__confirmar">
-                Confirmar y registrar pago <span aria-hidden="true">→</span>
+                Continuar <span aria-hidden="true">→</span>
             </button>
         </div>
 

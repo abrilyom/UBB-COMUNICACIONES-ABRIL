@@ -365,7 +365,7 @@
 
             const circulo = paso.querySelector('span');
             if (circulo) {
-                circulo.textContent = numero < etapa ? '✓' : String(numero);
+                circulo.textContent = numero < etapa ? '✓' : String(numero).padStart(2, '0');
             }
         });
 
