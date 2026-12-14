@@ -490,17 +490,17 @@ main.reg {
 
 /* Cabecera */
 main.reg .cc-cabecera-icono {
-    width: 56px !important;
-    height: 56px !important;
-    flex-basis: 56px !important;
+    width: 46px !important;
+    height: 46px !important;
+    flex-basis: 46px !important;
     border-radius: 14px !important;
     background: var(--rp-degradado) !important;
     box-shadow: 0 6px 16px rgba(123, 63, 152, .25) !important;
 }
 
 main.reg .cc-cabecera-icono svg {
-    width: 28px !important;
-    height: 28px !important;
+    width: 22px !important;
+    height: 22px !important;
 }
 
 /* Tarjeta grande */
@@ -515,8 +515,8 @@ main.reg .tarjeta-formulario.registro-ui {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__pasos {
     display: flex !important;
     align-items: center !important;
-    gap: 14px !important;
-    padding: 6px 0 22px !important;
+    gap: 10px !important;
+    padding: 4px 0 16px !important;
     border: 0 !important;
     border-bottom: 1px solid #EEE4F1 !important;
     border-radius: 0 !important;
@@ -527,13 +527,13 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__pasos {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__paso {
     display: inline-flex !important;
     align-items: center !important;
-    gap: 14px !important;
-    padding: 4px 26px 4px 4px !important;
+    gap: 10px !important;
+    padding: 3px 20px 3px 3px !important;
     border: 1px solid #EEE4F1 !important;
     border-radius: 999px !important;
     background: #fff !important;
     color: var(--rp-texto) !important;
-    font-size: 15px !important;
+    font-size: 13.5px !important;
     font-weight: 600 !important;
     white-space: nowrap !important;
 }
@@ -541,13 +541,13 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__paso {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__paso span {
     display: grid !important;
     place-items: center !important;
-    width: 44px !important;
-    height: 44px !important;
+    width: 34px !important;
+    height: 34px !important;
     border: 1px solid var(--rp-borde) !important;
     border-radius: 50% !important;
     background: #fff !important;
     color: var(--rp-texto) !important;
-    font-size: 15px !important;
+    font-size: 13.5px !important;
     font-weight: 700 !important;
     box-shadow: none !important;
 }
@@ -561,7 +561,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__paso-completado {
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__paso-activo {
-    padding-right: 120px !important;
+    padding-right: 70px !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__paso-activo span,
@@ -593,7 +593,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__metodos legend {
     gap: 12px !important;
     margin: 4px 0 14px !important;
     color: var(--rp-texto) !important;
-    font-size: 19px !important;
+    font-size: 16px !important;
     font-weight: 700 !important;
     letter-spacing: 0 !important;
     text-transform: none !important;
@@ -601,8 +601,8 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__metodos legend {
 
 main.reg .registro-ui__legend-icono {
     display: inline-block;
-    width: 28px;
-    height: 28px;
+    width: 22px;
+    height: 22px;
     background-color: var(--rp-morado);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='19' height='14' rx='2'/%3E%3Cpath d='M2.5 10h19M6 15h4'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2.5' y='5' width='19' height='14' rx='2'/%3E%3Cpath d='M2.5 10h19M6 15h4'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -611,21 +611,21 @@ main.reg .registro-ui__legend-icono {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion {
     flex-direction: column !important;
     gap: 10px !important;
-    min-height: 112px !important;
-    padding: 16px 12px !important;
+    min-height: 82px !important;
+    padding: 12px 10px !important;
     border: 1.5px solid var(--rp-borde) !important;
     border-radius: 14px !important;
     background: #fff !important;
     color: var(--rp-texto) !important;
-    font-size: 17px !important;
+    font-size: 15px !important;
     font-weight: 700 !important;
     box-shadow: 0 3px 10px rgba(91, 40, 104, .06) !important;
     transition: border-color .15s ease, background .15s ease !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion > span {
-    width: 40px !important;
-    height: 40px !important;
+    width: 28px !important;
+    height: 28px !important;
     color: #5B2868 !important;
 }
 
@@ -652,10 +652,10 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion:has(input:c
     position: absolute !important;
     top: 10px !important;
     right: 10px !important;
-    width: 26px !important;
-    height: 26px !important;
+    width: 21px !important;
+    height: 21px !important;
     border-radius: 50% !important;
-    background: var(--rp-morado) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 16px no-repeat !important;
+    background: var(--rp-morado) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 13px no-repeat !important;
     display: block !important;
 }
 
@@ -674,7 +674,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__seccion {
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__titulo-seccion h4 {
     color: var(--rp-texto) !important;
-    font-size: 20px !important;
+    font-size: 17px !important;
     font-weight: 700 !important;
 }
 
@@ -684,9 +684,9 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__titulo-seccion p {
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__numero {
     display: inline-block !important;
-    flex: 0 0 52px !important;
-    width: 52px !important;
-    height: 52px !important;
+    flex: 0 0 42px !important;
+    width: 42px !important;
+    height: 42px !important;
     border-radius: 13px !important;
     background: var(--rp-degradado) !important;
     box-shadow: 0 6px 14px rgba(123, 63, 152, .22) !important;
@@ -697,7 +697,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__numero {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__numero::before {
     content: "" !important;
     position: absolute !important;
-    inset: 13px !important;
+    inset: 11px !important;
     background-color: #fff !important;
     -webkit-mask: var(--rp-icono) center / contain no-repeat;
     mask: var(--rp-icono) center / contain no-repeat;
@@ -733,7 +733,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio {
     align-items: center !important;
     justify-content: center !important;
     gap: 10px !important;
-    padding: 26px 20px !important;
+    padding: 20px 18px !important;
     border: 0 !important;
     border-radius: 16px !important;
     background: var(--rp-lila-suave) !important;
@@ -742,7 +742,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio {
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio strong {
     color: var(--rp-texto) !important;
-    font-size: 18px !important;
+    font-size: 16px !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio p {
@@ -753,9 +753,9 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio p {
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio .registro-ui__avatar {
     position: relative !important;
-    flex: 0 0 70px !important;
-    width: 70px !important;
-    height: 70px !important;
+    flex: 0 0 56px !important;
+    width: 56px !important;
+    height: 56px !important;
     border-radius: 50% !important;
     background: #EADCEF !important;
     box-shadow: none !important;
@@ -765,7 +765,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio .registro-u
 main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio .registro-ui__avatar::after {
     content: "" !important;
     position: absolute !important;
-    inset: 18px !important;
+    inset: 15px !important;
     border: 0 !important;
     border-radius: 0 !important;
     background: var(--rp-morado) !important;
@@ -838,13 +838,13 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar {
     align-items: center !important;
     justify-content: center !important;
     gap: 10px !important;
-    min-width: 180px !important;
-    min-height: 52px !important;
+    min-width: 150px !important;
+    min-height: 42px !important;
     border: 1.5px solid var(--rp-morado-medio) !important;
     border-radius: 13px !important;
     background: #fff !important;
     color: var(--rp-morado) !important;
-    font-size: 17px !important;
+    font-size: 15px !important;
     font-weight: 700 !important;
     text-decoration: none !important;
 }
@@ -854,13 +854,13 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones .registro-ui__confirmar {
-    min-width: 220px !important;
-    min-height: 52px !important;
+    min-width: 180px !important;
+    min-height: 42px !important;
     border: 0 !important;
     border-radius: 13px !important;
     background: linear-gradient(135deg, #8A4A92, #6B2C77) !important;
     color: #fff !important;
-    font-size: 17px !important;
+    font-size: 15px !important;
     font-weight: 700 !important;
     box-shadow: 0 8px 18px rgba(107, 44, 119, .28) !important;
 }
