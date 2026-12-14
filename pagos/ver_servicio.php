@@ -285,7 +285,7 @@ $regresar = $servicio
                         <?php endif; ?>
                         <span class="exp-badge <?= vs_clase((string)$servicio["estado"]) ?>"><?= vs_h($servicio["estado"]) ?></span>
                         <?php if ((int)$servicio["sin_cobro"] === 1): ?>
-                            <span class="exp-badge" style="background:#D7EFF0;color:#357F86">SIN COBRO</span>
+                            <span class="exp-badge" style="background:#e8f3ff;color:#1f5fa8">SIN COBRO</span>
                         <?php endif; ?>
                     </p>
                 <?php else: ?>

@@ -6,10 +6,10 @@
 ========================================================= */
 
 .reporte {
-    --rep-serie: #A85AAE;
-    --rep-serie-curso: #DCCFE2;
-    --rep-rejilla: #EFE6F2;
-    --rep-eje-base: #DCCFE2;
+    --rep-serie: #9a5aa6;
+    --rep-serie-curso: #cfaed6;
+    --rep-rejilla: #efe6f1;
+    --rep-eje-base: #cdbfd1;
 }
 
 /* ---------- Pestañas Por periodo / Mensual ---------- */
@@ -134,7 +134,7 @@
 .rep-zona { fill: transparent; }
 .rep-columna { outline: none; }
 .rep-columna--activa .rep-zona,
-.rep-columna:focus-visible .rep-zona { fill: rgba(168, 90, 174, .07); }
+.rep-columna:focus-visible .rep-zona { fill: rgba(154, 90, 166, .07); }
 
 .rep-tooltip {
     position: absolute;
@@ -147,7 +147,7 @@
     border: 1px solid var(--cc-borde);
     border-radius: 10px;
     background: #fff;
-    box-shadow: 0 8px 22px rgba(55, 33, 62, .16);
+    box-shadow: 0 8px 22px rgba(73, 42, 79, .16);
     pointer-events: none;
     transform: translateY(-100%);
 }

@@ -180,9 +180,9 @@ function urlPagina(int $pagina, string $busqueda, string $estado): string {
             letter-spacing: .3px;
             white-space: nowrap;
         }
-        .cliente-estado.activo { color: #35704E; background: #E2F1E8; }
-        .cliente-estado.inactivo { color: #963A47; background: #F7E0E4; }
-        .cliente-estado.revisar { color: #A9671E; background: #FFF0D9; }
+        .cliente-estado.activo { color: #166534; background: #dcfce7; }
+        .cliente-estado.inactivo { color: #991b1b; background: #fee2e2; }
+        .cliente-estado.revisar { color: #92400e; background: #fef3c7; }
 
         /* Tarjetas que filtran por estado */
         .clientes-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -208,7 +208,7 @@ function urlPagina(int $pagina, string $busqueda, string $estado): string {
             gap: 10px;
             padding: 13px 16px;
             border-top: 1px solid var(--cc-borde);
-            background: #FAF6FB;
+            background: #fcf8fd;
             color: var(--cc-texto-suave);
             font-size: 13px;
         }

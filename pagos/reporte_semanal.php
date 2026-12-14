@@ -263,7 +263,7 @@ $porcentaje = $ingresosAnterior > 0
         .reporte .hist-campo input[type="date"]:focus {
             outline: none;
             border-color: var(--cc-morado-medio);
-            box-shadow: 0 0 0 3px rgba(168, 90, 174, .15);
+            box-shadow: 0 0 0 3px rgba(154, 90, 166, .15);
         }
         .rep-acciones-filtro {
             display: flex;
@@ -291,21 +291,21 @@ $porcentaje = $ingresosAnterior > 0
             min-width: 140px;
             height: 8px;
             border-radius: 999px;
-            background: #EFE6F2;
+            background: #f3eaf5;
             overflow: hidden;
         }
         .rep-barra span {
             position: absolute;
             inset: 0 auto 0 0;
             border-radius: 999px;
-            background: linear-gradient(90deg, #B878B4, #8A4A92);
+            background: linear-gradient(90deg, #c08fca, #8a4a98);
         }
         .rep-porcentaje { color: var(--cc-texto-suave); font-size: 12px; margin-top: 4px; }
 
         .rep-pie {
             padding: 13px 16px;
             border-top: 1px solid var(--cc-borde);
-            background: #FAF6FB;
+            background: #fcf8fd;
             color: var(--cc-texto-suave);
             font-size: 12.5px;
             line-height: 1.5;

@@ -10,10 +10,10 @@
 .cs-panel {
     min-width: 0;
     padding: 26px !important;
-    border: 1px solid #EEE4F1 !important;
+    border: 1px solid #efe3f1 !important;
     border-radius: 18px !important;
     background: #fff !important;
-    box-shadow: 0 5px 20px rgba(113, 58, 125,.055) !important;
+    box-shadow: 0 5px 20px rgba(111,59,121,.055) !important;
 }
 
 .cs-encabezado {
@@ -39,9 +39,9 @@
     width: 58px;
     height: 58px;
     color: #fff;
-    background: #B878B4;
+    background: #bd91c6;
     border-radius: 16px;
-    box-shadow: 0 5px 13px rgba(184, 120, 180,.2);
+    box-shadow: 0 5px 13px rgba(170,115,181,.2);
 }
 
 .cs-icono-principal svg {
@@ -52,7 +52,7 @@
 .cs-eyebrow {
     display: block;
     margin-bottom: 5px;
-    color: #B878B4;
+    color: #a279aa;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: 1.5px;
@@ -60,7 +60,7 @@
 
 .cs-titulo-bloque h1 {
     margin: 0;
-    color: #37213E;
+    color: #482d4d;
     font-size: clamp(21px, 2.2vw, 27px);
     font-weight: 750;
     line-height: 1.25;
@@ -79,9 +79,9 @@
     align-items: flex-end;
     gap: 5px;
     padding: 13px 19px;
-    border: 1px solid #F6E1E4;
+    border: 1px solid #f2dedd;
     border-radius: 13px;
-    background: #F7E0E4;
+    background: #fff5f4;
 }
 
 .cs-total span {
@@ -91,7 +91,7 @@
 }
 
 .cs-total strong {
-    color: #963A47;
+    color: #c64f55;
     font-size: 27px;
     line-height: 1.1;
     font-weight: 800;
@@ -113,22 +113,22 @@
     min-width: 200px;
     height: 44px;
     padding: 0 13px;
-    border: 1px solid #E8DFEA;
+    border: 1px solid #eae0ec;
     border-radius: 10px;
     background: #fff;
     transition: border-color .2s, box-shadow .2s;
 }
 
 .cs-busqueda:focus-within {
-    border-color: #DCCFE2;
-    box-shadow: 0 0 0 3px rgba(184, 120, 180,.09);
+    border-color: #c5a8cb;
+    box-shadow: 0 0 0 3px rgba(189,145,198,.09);
 }
 
 .cs-busqueda svg {
     width: 18px;
     height: 18px;
     flex: 0 0 auto;
-    color: #817583;
+    color: #a186a6;
 }
 
 .cs-busqueda input {
@@ -137,23 +137,23 @@
     border: 0;
     outline: 0;
     background: transparent;
-    color: #7A4778;
+    color: #5a455e;
     font: inherit;
     font-size: 12px;
 }
 
 .cs-busqueda input::placeholder {
-    color: #817583;
+    color: #aaa1b3;
 }
 
 .cs-select,
 .cs-paginas-form select {
     height: 44px;
     padding: 0 34px 0 12px;
-    border: 1px solid #E8DFEA;
+    border: 1px solid #eae0ec;
     border-radius: 10px;
     background: #fff;
-    color: #746779;
+    color: #725e76;
     font: inherit;
     font-size: 12px;
     outline: none;
@@ -161,7 +161,7 @@
 
 .cs-select:focus,
 .cs-paginas-form select:focus {
-    border-color: #DCCFE2;
+    border-color: #c5a8cb;
 }
 
 .cs-btn {
@@ -178,19 +178,19 @@
 }
 
 .cs-btn-secundario {
-    border: 1px solid #E8DFEA;
-    background: #FAF7FB;
-    color: #A85AAE;
+    border: 1px solid #e9ddeb;
+    background: #f9f5fa;
+    color: #95639f;
 }
 
 .cs-btn-secundario:hover {
-    background: #EFE6F2;
+    background: #f3e6f6;
 }
 
 .cs-tabla-contenedor {
     width: 100%;
     overflow-x: auto;
-    border: 1px solid #EFE6F2;
+    border: 1px solid #f0e9f1;
     border-radius: 12px;
 }
 
@@ -204,9 +204,9 @@
 
 .cs-tabla thead th {
     padding: 15px 14px;
-    border-bottom: 1px solid #EEE4F1;
-    background: #FAF6FB;
-    color: #746779;
+    border-bottom: 1px solid #eee6f0;
+    background: #faf5fb;
+    color: #786783;
     font-size: 10px;
     font-weight: 800;
     letter-spacing: .65px;
@@ -216,7 +216,7 @@
 .cs-tabla tbody td {
     padding: 15px 14px;
     border-bottom: 1px solid #f1edf2;
-    color: #7A4778;
+    color: #51465d;
     font-size: 12px;
     vertical-align: middle;
 }
@@ -237,7 +237,7 @@
 }
 
 .cs-cliente strong {
-    color: #7A4778;
+    color: #5a455e;
     font-size: 12px;
     font-weight: 700;
 }
@@ -245,7 +245,7 @@
 .cs-sin-datos {
     display: block;
     margin-top: 2px;
-    color: #A9671E;
+    color: #a0681a;
     font-size: 11px;
     font-weight: 600;
 }
@@ -261,9 +261,9 @@
     line-height: 1.35;
 }
 
-.cs-adeudo-con { color: #963A47; background: #F7E0E4; }
-.cs-adeudo-sin { color: #35704E; background: #E2F1E8; }
-.cs-adeudo-pendiente { color: #A9671E; background: #FFF0D9; }
+.cs-adeudo-con { color: #a32929; background: #fde8e8; }
+.cs-adeudo-sin { color: #1e6b3a; background: #e3f5e9; }
+.cs-adeudo-pendiente { color: #7a5200; background: #fff3d6; }
 .cs-adeudo-nd { color: #666; background: #eee; }
 
 .cs-avatar {
@@ -273,8 +273,8 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: #F7E0E4;
-    color: #963A47;
+    background: #fcebed;
+    color: #c45b68;
 }
 
 .cs-avatar svg {
@@ -286,10 +286,10 @@
     display: inline-flex;
     align-items: center;
     padding: 6px 10px;
-    border: 1px solid #F7E0E4;
+    border: 1px solid #f4d7dc;
     border-radius: 20px;
-    background: #F7E0E4;
-    color: #963A47;
+    background: #fff0f2;
+    color: #bd4658;
     font-size: 10px;
     font-weight: 800;
     white-space: nowrap;
@@ -306,10 +306,10 @@
     gap: 7px;
     min-height: 34px;
     padding: 0 11px;
-    border: 1px solid #EADCEF;
+    border: 1px solid #eadbed;
     border-radius: 8px;
-    background: #FAF7FB;
-    color: #A85AAE;
+    background: #f9f5fa;
+    color: #95629f;
     font-size: 11px;
     font-weight: 700;
     cursor: pointer;
@@ -317,8 +317,8 @@
 }
 
 .cs-btn-ver:hover {
-    border-color: #DCCFE2;
-    background: #EFE6F2;
+    border-color: #d5b5dc;
+    background: #f3e7f5;
 }
 
 .cs-btn-ver svg {
@@ -334,10 +334,10 @@
 
 .cs-alerta {
     padding: 16px;
-    border: 1px solid #F6E1E4;
+    border: 1px solid #f2d5d9;
     border-radius: 10px;
-    background: #F7E0E4;
-    color: #963A47;
+    background: #fff3f4;
+    color: #a83e4e;
     font-size: 13px;
 }
 
@@ -367,10 +367,10 @@
     min-width: 31px;
     height: 31px;
     padding: 0 7px;
-    border: 1px solid #EEE4F1;
+    border: 1px solid #ece2ee;
     border-radius: 8px;
     background: #fff;
-    color: #817583;
+    color: #906d97;
     font-size: 11px;
     text-decoration: none;
     transition: .2s;
@@ -378,13 +378,13 @@
 
 .cs-pagina:hover,
 .cs-pagina.activa {
-    border-color: #B878B4;
-    background: #B878B4;
+    border-color: #a777b1;
+    background: #a777b1;
     color: #fff;
 }
 
 .cs-puntos {
-    color: #817583;
+    color: #998ca5;
     font-size: 12px;
 }
 
@@ -420,7 +420,7 @@
 .cs-modal-fondo {
     position: absolute;
     inset: 0;
-    background: rgba(40, 24, 46,.58);
+    background: rgba(39,20,43,.58);
     backdrop-filter: blur(3px);
 }
 
@@ -431,10 +431,10 @@
     max-height: 90vh;
     overflow-y: auto;
     padding: 24px;
-    border: 1px solid #EEE4F1;
+    border: 1px solid #ece1ee;
     border-radius: 17px;
     background: #fff;
-    box-shadow: 0 20px 65px rgba(40, 24, 46,.22);
+    box-shadow: 0 20px 65px rgba(40,15,45,.22);
 }
 
 .cs-modal-encabezado {
@@ -443,11 +443,11 @@
     justify-content: space-between;
     gap: 15px;
     padding-bottom: 18px;
-    border-bottom: 1px solid #EFE6F2;
+    border-bottom: 1px solid #f0e9f1;
 }
 
 .cs-modal-etiqueta {
-    color: #817583;
+    color: #a985b0;
     font-size: 9px;
     font-weight: 800;
     letter-spacing: 1.3px;
@@ -455,7 +455,7 @@
 
 .cs-modal-encabezado h2 {
     margin: 5px 0 0;
-    color: #7A4778;
+    color: #553b5a;
     font-size: 19px;
 }
 
@@ -466,8 +466,8 @@
     height: 34px;
     border: 0;
     border-radius: 9px;
-    background: #F6F2F8;
-    color: #817583;
+    background: #f6f1f7;
+    color: #8f6c96;
     font-size: 23px;
     cursor: pointer;
 }
@@ -485,7 +485,7 @@
     gap: 6px;
     min-width: 0;
     padding: 12px;
-    border: 1px solid #EFE6F2;
+    border: 1px solid #f0e9f1;
     border-radius: 10px;
     background: #fefaff;
 }
@@ -495,14 +495,14 @@
 }
 
 .cs-modal-dato span {
-    color: #817583;
+    color: #8b7d98;
     font-size: 10px;
     font-weight: 650;
 }
 
 .cs-modal-dato strong {
     overflow-wrap: anywhere;
-    color: #7A4778;
+    color: #644f68;
     font-size: 12px;
     font-weight: 700;
 }
@@ -511,7 +511,7 @@
     display: flex;
     justify-content: flex-end;
     padding-top: 15px;
-    border-top: 1px solid #EFE6F2;
+    border-top: 1px solid #f0e9f1;
 }
 
 .cs-btn-modal-cerrar {
@@ -519,7 +519,7 @@
     padding: 0 20px;
     border: 0;
     border-radius: 9px;
-    background: #B878B4;
+    background: #a778b0;
     color: #fff;
     font-size: 12px;
     font-weight: 700;
@@ -595,13 +595,13 @@
 
 /* Ajuste de color del botón Limpiar */
 .cs-btn-secundario {
-    border: 1px solid #B878B4;
-    background: #B878B4;
+    border: 1px solid #a778b0;
+    background: #a778b0;
     color: #FFFFFF;
 }
 
 .cs-btn-secundario:hover {
-    border-color: #B878B4;
-    background: #B878B4;
+    border-color: #a777b1;
+    background: #a777b1;
     color: #FFFFFF;
 }

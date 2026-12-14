@@ -3,8 +3,8 @@
 .cr-aviso {
     padding: 12px 16px;
     font-size: 13px;
-    color: #A9671E;
-    background: #FFF0D9;
+    color: #765000;
+    background: #fff8e1;
 }
 
 .cr-titulo {
@@ -28,7 +28,7 @@
     display: block;
     font-size: 11px;
     font-weight: 600;
-    color: #963A47;
+    color: #a32929;
 }
 
 .cr-estado {
@@ -40,19 +40,19 @@
     white-space: nowrap;
 }
 
-.cr-estado--completada { color: #35704E; background: #E2F1E8; }
-.cr-estado--simulada   { color: #7A4778; background: #EFE6F2; }
-.cr-estado--pendiente  { color: #A9671E; background: #FFF0D9; }
-.cr-estado--rechazada  { color: #963A47; background: #F7E0E4; }
-.cr-estado--manual     { color: #357F86; background: #D7EFF0; }
+.cr-estado--completada { color: #1f6b3a; background: #e3f5e9; }
+.cr-estado--simulada   { color: #5b5470; background: #eeebf3; }
+.cr-estado--pendiente  { color: #765000; background: #fff3cf; }
+.cr-estado--rechazada  { color: #a32929; background: #fde8e8; }
+.cr-estado--manual     { color: #245d91; background: #e5f1fc; }
 
 /* Cortes por aprobar */
-.cr-estado--por_aprobar  { color: #A9671E; background: #FFF0D9; }
-.cr-estado--aprobado     { color: #357F86; background: #D7EFF0; }
-.cr-estado--descartado   { color: #7A4778; background: #EFE6F2; }
-.cr-estado--enviado      { color: #35704E; background: #E2F1E8; }
-.cr-estado--ya_no_aplica { color: #7A4778; background: #EFE6F2; }
-.cr-estado--vencido      { color: #7A4778; background: #EFE6F2; }
+.cr-estado--por_aprobar  { color: #765000; background: #fff3cf; }
+.cr-estado--aprobado     { color: #245d91; background: #e5f1fc; }
+.cr-estado--descartado   { color: #5b5470; background: #eeebf3; }
+.cr-estado--enviado      { color: #1f6b3a; background: #e3f5e9; }
+.cr-estado--ya_no_aplica { color: #5b5470; background: #eeebf3; }
+.cr-estado--vencido      { color: #5b5470; background: #eeebf3; }
 
 .cr-quien {
     display: block;
@@ -73,7 +73,7 @@
 .cr-motivo summary {
     cursor: pointer;
     font-weight: 600;
-    color: #875583;
+    color: #7a4d86;
 }
 
 .cr-acciones {
@@ -87,7 +87,7 @@
 .cr-nota {
     flex: 1 1 260px;
     padding: 8px 10px;
-    border: 1px solid #DCCFE2;
+    border: 1px solid #ddd3e2;
     border-radius: 8px;
     font: inherit;
     font-size: 13px;
@@ -100,23 +100,23 @@
     font-size: 13px;
 }
 
-.cr-mensaje--ok    { color: #35704E; background: #E2F1E8; }
-.cr-mensaje--error { color: #963A47; background: #F7E0E4; }
+.cr-mensaje--ok    { color: #1f6b3a; background: #e3f5e9; }
+.cr-mensaje--error { color: #a32929; background: #fde8e8; }
 
 /* Tarjetas que abren su lista (cortes_detalle.php) */
 a.cr-kpi { text-decoration: none; color: inherit; cursor: pointer; }
-.cr-kpi-ver { display: block; margin-top: 6px; font-size: .82rem; font-weight: 600; color: #7B3F98; }
+.cr-kpi-ver { display: block; margin-top: 6px; font-size: .82rem; font-weight: 600; color: #7b3fa0; }
 
 /* Página de detalle */
-.cr-volver { display: inline-block; margin-bottom: 10px; color: #7B3F98; font-weight: 600; text-decoration: none; }
+.cr-volver { display: inline-block; margin-bottom: 10px; color: #7b3fa0; font-weight: 600; text-decoration: none; }
 .cr-volver:hover { text-decoration: underline; }
 .cr-vistas { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
 .cr-vistas a {
-    padding: 6px 14px; border-radius: 999px; border: 1px solid #DCCFE2;
-    background: #fff; color: #6B2C77; font-size: .88rem; text-decoration: none;
+    padding: 6px 14px; border-radius: 999px; border: 1px solid #d9c6e6;
+    background: #fff; color: #5b2d7a; font-size: .88rem; text-decoration: none;
 }
-.cr-vistas a:hover { background: #FAF6FB; }
-.cr-vistas a.cr-vista--activa { background: #7B3F98; border-color: #7B3F98; color: #fff; }
+.cr-vistas a:hover { background: #f4ecf9; }
+.cr-vistas a.cr-vista--activa { background: #7b3fa0; border-color: #7b3fa0; color: #fff; }
 
 /* Título y ayuda dentro del panel de tabla: con margen, como en los demás listados */
 .hist-tabla > .cr-titulo {
@@ -148,12 +148,12 @@ a.cr-kpi { text-decoration: none; color: inherit; cursor: pointer; }
 }
 
 .cr-pestanas .cr-kpi--activo {
-    box-shadow: 0 0 0 2px #A85AAE, 0 8px 20px rgba(123, 63, 152, .18);
+    box-shadow: 0 0 0 2px #9b55a9, 0 8px 20px rgba(122, 63, 160, .18);
     transform: translateY(-2px);
 }
 
 .cr-pestanas .cr-kpi--activo .cr-kpi-ver {
-    color: #2F2430;
+    color: #2b2433;
 }
 
 /* Detalle de cortes (cortes_detalle.php): pestañas en un panel, con su conteo */
@@ -161,30 +161,30 @@ a.cr-kpi { text-decoration: none; color: inherit; cursor: pointer; }
 .cr-vistas--panel a {
     display: inline-flex; align-items: center; gap: 8px;
     padding: 8px 14px; border: 1px solid transparent; border-radius: 10px;
-    color: #7A4778; font-weight: 600;
+    color: #5b5470; font-weight: 600;
 }
-.cr-vistas--panel a:hover { background: #FAF6FB; color: #6B2C77; }
-.cr-vistas--panel a.cr-vista--activa { background: #7B3F98; border-color: #7B3F98; color: #fff; }
+.cr-vistas--panel a:hover { background: #f4ecf9; color: #5b2d7a; }
+.cr-vistas--panel a.cr-vista--activa { background: #7b3fa0; border-color: #7b3fa0; color: #fff; }
 .cr-vista-num {
     min-width: 22px; padding: 1px 7px; border-radius: 999px;
-    background: #EFE6F2; color: #6B2C77; font-size: .75rem; font-weight: 700; text-align: center;
+    background: #f1ebf5; color: #5b2d7a; font-size: .75rem; font-weight: 700; text-align: center;
 }
 .cr-vista--activa .cr-vista-num { background: rgba(255, 255, 255, .22); color: #fff; }
 
 /* Enlaces de la tabla con el estilo de la plataforma, no el azul del navegador */
-.hist-tabla a.cr-enlace-cliente { color: var(--cc-texto, #2F2430); text-decoration: none; }
-.hist-tabla a.cr-enlace-cliente:hover { color: #7B3F98; text-decoration: underline; }
-.hist-tabla a.cr-enlace-servicio { color: #7B3F98; font-weight: 600; text-decoration: none; }
+.hist-tabla a.cr-enlace-cliente { color: var(--cc-texto, #2b2433); text-decoration: none; }
+.hist-tabla a.cr-enlace-cliente:hover { color: #7b3fa0; text-decoration: underline; }
+.hist-tabla a.cr-enlace-servicio { color: #7b3fa0; font-weight: 600; text-decoration: none; }
 .hist-tabla a.cr-enlace-servicio:hover { text-decoration: underline; }
 .cr-referencia { display: block; margin-top: 4px; color: #8a8295; font-size: 11px; }
 
 /* Lista vacía */
 .cr-vacio { padding: 44px 16px !important; }
-.cr-vacio strong { display: block; margin-bottom: 4px; color: var(--cc-texto, #2F2430); font-size: 15px; }
+.cr-vacio strong { display: block; margin-bottom: 4px; color: var(--cc-texto, #2b2433); font-size: 15px; }
 .cr-vacio > span:not(.cr-vacio-icono) { display: block; font-size: 13px; }
 .cr-vacio-icono {
     display: inline-flex; align-items: center; justify-content: center;
     width: 46px; height: 46px; margin-bottom: 10px; border-radius: 50%;
-    background: #FAF6FB; color: #7B3F98;
+    background: #f4ecf9; color: #7b3fa0;
 }
 .cr-vacio-icono svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

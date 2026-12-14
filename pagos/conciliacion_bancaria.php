@@ -274,16 +274,16 @@ function etiquetaEstado(string $estado): string {
             letter-spacing: .3px;
         }
         .conciliacion-estado.pendiente {
-            background: #FFF0D9;
-            color: #A9671E;
+            background: #fff3d9;
+            color: #946000;
         }
         .conciliacion-estado.revision {
-            background: #FAF6FB;
-            color: #7B3F98;
+            background: #fce8ef;
+            color: #a52c56;
         }
         .conciliacion-estado.conciliado {
-            background: #E2F1E8;
-            color: #35704E;
+            background: #e4f6eb;
+            color: #247044;
         }
         .conciliacion-estado.ignorado {
             background: #eeeef2;
