@@ -119,3 +119,48 @@ main.adeudos .hist-tabla th:last-child,
 main.adeudos .hist-tabla td:last-child {
     padding-right: 18px;
 }
+
+/* Tabla más angosta para que la columna Acciones quepa completa */
+main.adeudos .hist-tabla thead th {
+    padding: 13px 10px !important;
+    white-space: normal !important;
+    line-height: 1.3 !important;
+}
+
+main.adeudos .hist-tabla tbody td {
+    padding: 13px 10px !important;
+}
+
+main.adeudos .hist-tabla thead th:first-child,
+main.adeudos .hist-tabla tbody td:first-child {
+    padding-left: 18px !important;
+}
+
+main.adeudos .adeudos-col-cliente {
+    min-width: 170px !important;
+}
+
+main.adeudos .adeudos-col-servicio {
+    min-width: 140px !important;
+}
+
+main.adeudos .hist-tabla th:last-child,
+main.adeudos .hist-tabla td:last-child {
+    width: 140px !important;
+    padding-right: 18px !important;
+}
+
+main.adeudos .adeudos-acciones {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+}
+
+main.adeudos .adeudos-acciones .hist-boton {
+    justify-content: center !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    padding: 6px 8px !important;
+    font-size: 12px !important;
+}
