@@ -505,6 +505,7 @@ main.reg .cc-cabecera-icono svg {
 
 /* Tarjeta grande */
 main.reg .tarjeta-formulario.registro-ui {
+    padding: 28px 34px 30px !important;
     border: 1px solid #EEE4F1 !important;
     border-radius: 20px !important;
     background: #fff !important;
@@ -875,3 +876,9 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones .registro-ui__co
     }
 }
 /* FIN REGISTRAR PAGO: DISEÑO NUEVO */
+
+@media (max-width: 760px) {
+    main.reg .tarjeta-formulario.registro-ui {
+        padding: 18px 14px 20px !important;
+    }
+}
