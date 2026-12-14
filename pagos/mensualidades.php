@@ -380,6 +380,7 @@ $verTarjeta = fn(string $v) => $vista === $v ? "Viendo esta lista" : "Ver lista 
     <link rel="stylesheet" href="css/vencidos.css?v=<?php echo filemtime(__DIR__ . '/css/vencidos.css'); ?>">
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
     <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
+    <link rel="stylesheet" href="css/mensualidades.css?v=<?php echo filemtime(__DIR__ . '/css/mensualidades.css'); ?>">
 </head>
 
 <body>
