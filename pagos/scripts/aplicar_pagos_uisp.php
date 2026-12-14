@@ -43,6 +43,8 @@ declare(strict_types=1);
  *   php aplicar_pagos_uisp.php --confirmar             (guarda)
  *   php aplicar_pagos_uisp.php --reintentar-revision   (vuelve a evaluar los que están en REVISION)
  *   php aplicar_pagos_uisp.php --desde=2026-11-01      (solo pagos desde esa fecha)
+ *   php aplicar_pagos_uisp.php --reintentar-revision --pagos=23201,23692
+ *                                                      (solo esos pagos de UISP, cada uno en pantalla)
  *
  * Entorno de pruebas:
  *   UBB_PAGOS_ENTORNO=pruebas php aplicar_pagos_uisp.php
@@ -82,6 +84,8 @@ final class HistoricoPagoUisp extends RevisionPagoUisp
 $confirmar = false;
 $reintentar = false;
 $desde = null;
+/** Solo estos pagos de UISP (--pagos=23201,23692); también muestra cada uno en pantalla. */
+$soloPagos = [];
 
 foreach (array_slice($argv, 1) as $opcion) {
     if ($opcion === '--confirmar') {
@@ -90,6 +94,8 @@ foreach (array_slice($argv, 1) as $opcion) {
         $reintentar = true;
     } elseif (preg_match('/^--desde=(\d{4}-\d{2}-\d{2})$/', $opcion, $m)) {
         $desde = $m[1];
+    } elseif (preg_match('/^--pagos=(\d+(?:,\d+)*)$/', $opcion, $m)) {
+        $soloPagos = array_map('intval', explode(',', $m[1]));
     } else {
         fwrite(STDERR, "Opción desconocida: $opcion\n");
         exit(1);
@@ -216,6 +222,9 @@ try {
     $filtroFecha = $desde !== null
         ? "AND LEFT(fecha_original_uisp, 10) >= '" . $conexion->real_escape_string($desde) . "'"
         : '';
+    if ($soloPagos) {
+        $filtroFecha .= ' AND uisp_payment_id IN (' . implode(',', $soloPagos) . ')';
+    }
 
     $pagosUisp = $conexion->query("
         SELECT id_importacion, uisp_payment_id, uisp_client_id, monto, moneda, credito_uisp,
@@ -696,7 +705,7 @@ try {
             }
             $detalle = implode(', ', $partes);
 
-            if ($mostradosAplicados++ < 20) {
+            if ($mostradosAplicados++ < 20 || $soloPagos) {
                 echo "  ✔ UISP $idPagoUisp | $fechaPago | cliente $idCliente servicio $idServicio | "
                     . "$montoTexto $metodo → $detalle\n";
             }
@@ -785,7 +794,7 @@ try {
                 $tipo = preg_replace('/[0-9]+|\(.*?\)|"[^"]*"/', '#', $motivo);
                 $motivos[$tipo] = ($motivos[$tipo] ?? 0) + 1;
 
-                if ($mostradosRevision++ < 30) {
+                if ($mostradosRevision++ < 30 || $soloPagos) {
                     echo "  ⚠ UISP $idPagoUisp | {$p['fecha_original_uisp']} | {$p['monto']} | REVISIÓN: $motivo\n";
                 }
             }
