@@ -113,3 +113,17 @@ main.cc .cs-pagina.activa {
 main.cc .rep-barra span {
     background: linear-gradient(90deg, #B878B4, #7B3F98) !important;
 }
+
+/* Dona "Distribución de servicios" con los colores de la plataforma:
+   activos turquesa, suspendidos lila, sin estado gris. */
+main.cc .leyenda-ubb .punto-leyenda.pagado {
+    background: #5AB9C1 !important;
+}
+
+main.cc .leyenda-ubb .punto-leyenda.pendiente {
+    background: #B878B4 !important;
+}
+
+main.cc .leyenda-ubb .punto-leyenda.cancelado {
+    background: #9CA3AF !important;
+}

@@ -734,9 +734,9 @@ function e_tablero($valor): string
                          role="img"
                          aria-label="Distribución de <?= $total_estados ?> servicios DHCP y PPPoE: <?= $servicios_estado["ACTIVO"] ?> activos, <?= $servicios_estado["SUSPENDIDO"] ?> suspendidos y <?= $servicios_estado["SIN_DATOS"] ?> sin estado."
                          style="background: conic-gradient(
-                            #16a34a 0% <?= number_format($porcentaje_activo, 2, '.', '') ?>%,
-                            #f0b429 <?= number_format($porcentaje_activo, 2, '.', '') ?>% <?= number_format($porcentaje_acumulado, 2, '.', '') ?>%,
-                            #94a3b8 <?= number_format($porcentaje_acumulado, 2, '.', '') ?>% 100%
+                            #5AB9C1 0% <?= number_format($porcentaje_activo, 2, '.', '') ?>%,
+                            #B878B4 <?= number_format($porcentaje_activo, 2, '.', '') ?>% <?= number_format($porcentaje_acumulado, 2, '.', '') ?>%,
+                            #9CA3AF <?= number_format($porcentaje_acumulado, 2, '.', '') ?>% 100%
                          );">
                         <div class="dona-ubb-centro">
                             <strong><?= number_format($total_estados) ?></strong>
