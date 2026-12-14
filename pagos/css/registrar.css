@@ -518,3 +518,29 @@ main.reg .tarjeta-formulario.registro-ui textarea:focus {
     border-color: #A85AAE !important;
     box-shadow: 0 0 0 3px rgba(138, 74, 146, .15) !important;
 }
+
+/* Mismo morado oscuro que el panel lateral (#351049 a #230A34) */
+main.reg .cc-cabecera-icono,
+main.reg .tarjeta-formulario.registro-ui .registro-ui__numero,
+main.reg .tarjeta-formulario.registro-ui .registro-ui__avatar-iniciales,
+main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion:has(input:checked),
+main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones .registro-ui__confirmar {
+    background: linear-gradient(180deg, #351049 0%, #2D0D41 55%, #230A34 100%) !important;
+    box-shadow: 0 6px 15px rgba(48, 13, 69, .22) !important;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__paso-activo span {
+    border-color: #351049 !important;
+    background: #351049 !important;
+    box-shadow: 0 5px 13px rgba(48, 13, 69, .22) !important;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion,
+main.reg .tarjeta-formulario.registro-ui .registro-ui__requerido,
+main.reg .registro-ui__seccion .registro-ui__requerido {
+    color: #351049 !important;
+}
+
+main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion:has(input:checked) {
+    color: #fff !important;
+}
