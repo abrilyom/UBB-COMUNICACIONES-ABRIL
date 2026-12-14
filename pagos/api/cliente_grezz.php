@@ -210,18 +210,48 @@ const UBB_GREZZ_CACHE_SEGUNDOS = 300;
 /** Si Grezz falló, segundos en que no se le vuelve a preguntar (para no esperar en cada página). */
 const UBB_GREZZ_CACHE_FALLO_SEGUNDOS = 60;
 
-/** Guarda el resultado en la caché (también los fallos) y lo devuelve. */
+/**
+ * Guarda el resultado en la caché (también los fallos) y lo devuelve.
+ * Se escribe en un archivo aparte y luego se cambia de nombre: así quien
+ * lee sin candado nunca ve el archivo a medio escribir.
+ */
 function guardarCacheGrezz(?string $archivoCache, array $resultado): array
 {
     if ($archivoCache !== null) {
-        @file_put_contents(
-            $archivoCache,
-            json_encode($resultado, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
-            LOCK_EX
+        $temporal = $archivoCache . '.' . getmypid() . '.tmp';
+        $escrito = @file_put_contents(
+            $temporal,
+            json_encode($resultado, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
         );
+
+        if ($escrito === false || !@rename($temporal, $archivoCache)) {
+            @unlink($temporal);
+        }
     }
 
     return $resultado;
+}
+
+/** La lista guardada si todavía sirve (5 min; 1 min si fue un fallo), o null. */
+function leerCacheGrezz(?string $archivoCache): ?array
+{
+    if ($archivoCache === null || !is_file($archivoCache)) {
+        return null;
+    }
+
+    clearstatcache(true, $archivoCache);
+    $edad = time() - (int)@filemtime($archivoCache);
+    $cache = json_decode((string)@file_get_contents($archivoCache), true);
+
+    if (!is_array($cache)) {
+        return null;
+    }
+
+    $duracion = ($cache['error'] ?? null) === null
+        ? UBB_GREZZ_CACHE_SEGUNDOS
+        : UBB_GREZZ_CACHE_FALLO_SEGUNDOS;
+
+    return $edad < $duracion ? $cache : null;
 }
 
 /**
@@ -241,6 +271,12 @@ function listarServiciosGrezz(bool $refrescar = false): array
     $archivoCache = sys_get_temp_dir() . '/ubb_grezz_servicios_cache_' . $usuarioSistema . '.json';
     $archivoBloqueo = sys_get_temp_dir() . '/ubb_grezz_servicios_cache_' . $usuarioSistema . '.lock';
 
+    // Si la lista guardada sirve, se usa sin esperar el candado: mientras el
+    // cron la renueva (10-15 s), las páginas siguen con la anterior.
+    if (!$refrescar && ($cache = leerCacheGrezz($archivoCache)) !== null) {
+        return $cache;
+    }
+
     // El archivo de bloqueo puede pertenecer a otro usuario (por ejemplo,
     // www-data desde la web y root desde un script). Si no se puede abrir,
     // se consulta a Grezz directamente sin usar la caché.
@@ -254,23 +290,9 @@ function listarServiciosGrezz(bool $refrescar = false): array
     }
 
     try {
-        if (!$refrescar && $archivoCache !== null && is_file($archivoCache)) {
-            clearstatcache(true, $archivoCache);
-            $edad = time() - (int)filemtime($archivoCache);
-            $cache = json_decode(
-                (string)file_get_contents($archivoCache),
-                true
-            );
-
-            if (is_array($cache)) {
-                $duracion = ($cache['error'] ?? null) === null
-                    ? UBB_GREZZ_CACHE_SEGUNDOS
-                    : UBB_GREZZ_CACHE_FALLO_SEGUNDOS;
-
-                if ($edad < $duracion) {
-                    return $cache;
-                }
-            }
+        // Otra página pudo renovarla mientras se esperaba el candado.
+        if (!$refrescar && ($cache = leerCacheGrezz($archivoCache)) !== null) {
+            return $cache;
         }
 
         if (!is_readable($archivoToken)) {
