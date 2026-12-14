@@ -329,6 +329,7 @@ $porcentaje = $ingresosAnterior > 0
             .rep-acciones-filtro { margin-left: 0; }
         }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 <?php require __DIR__ . "/includes/encabezado.php"; ?>

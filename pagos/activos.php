@@ -248,6 +248,7 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
         .hist-cliente .act-sin-datos { color: #a34a08; font-weight: 700; }
         .act-ip { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 
 <body>

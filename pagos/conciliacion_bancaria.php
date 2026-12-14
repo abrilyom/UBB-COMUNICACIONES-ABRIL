@@ -341,6 +341,7 @@ function etiquetaEstado(string $estado): string {
             min-width: 1050px;
         }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 

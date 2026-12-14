@@ -233,6 +233,7 @@ $visibles = $filtro === ""
             background:var(--cc-atencion-fondo);color:var(--cc-atencion)}
         .rv-vacio{padding:36px;text-align:center;color:var(--cc-texto-suave)}
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 

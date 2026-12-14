@@ -384,6 +384,7 @@ function exp_estado_clase(string $estado): string {
     <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
 
     <link rel="stylesheet" href="css/expediente.css?v=<?php echo filemtime(__DIR__ . '/css/expediente.css'); ?>">
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 

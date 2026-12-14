@@ -1,0 +1,115 @@
+/* ==========================================================
+   PAGOS: MORADOS DE LA PLATAFORMA ADMINISTRATIVA
+   Hoja compartida para los módulos que no tienen la suya
+   (Registrar pago, Adeudos y Mensualidades ya la tienen).
+   Morados: #7B3F98, #8A4A92, #9D55A3; claros #EADCEF, #F7F1F9.
+   Solo cambia lo morado: los colores de estado (verde, rojo,
+   ámbar, azul) no cambian. Va después de las demás hojas.
+   ========================================================== */
+main.cc {
+    --cc-morado: #7B3F98;
+    --cc-morado-medio: #8A4A92;
+    --cc-morado-suave: #F7F1F9;
+    --cc-borde: #EEE4F1;
+    --cc-texto: #28182E;
+    --cc-texto-suave: #746779;
+    --pl-degradado: linear-gradient(135deg, #9D55A3, #7B3F98);
+}
+
+/* Ícono del título de cada página */
+main.cc .cc-cabecera-icono {
+    background: var(--pl-degradado) !important;
+    box-shadow: 0 6px 16px rgba(123, 63, 152, .25) !important;
+}
+
+/* Tarjetas moradas (las de color de estado no cambian) */
+main.cc .cc-kpi--pagos {
+    --cc-acento: #8A4A92;
+    --cc-acento-fondo: #F7F1F9;
+    --cc-acento-borde: #E3D9E7;
+}
+
+main.cc .cc-kpi--pagos .cc-kpi-icono {
+    background: var(--pl-degradado) !important;
+}
+
+/* Filtros y buscadores */
+main.cc .hist-filtros .hist-campo > span,
+main.cc .hist-campo > span {
+    color: #5B2868 !important;
+}
+
+main.cc .hist-filtros select,
+main.cc .hist-filtros .hist-buscador {
+    border: 1.5px solid #DCCFE2 !important;
+    border-radius: 12px !important;
+}
+
+main.cc .hist-filtros select:focus,
+main.cc .hist-filtros .hist-buscador:focus-within {
+    border-color: #8A4A92 !important;
+    outline: none !important;
+    box-shadow: 0 0 0 3px rgba(138, 74, 146, .14) !important;
+}
+
+main.cc .hist-buscador svg {
+    stroke: #8A4A92 !important;
+}
+
+main.cc .hist-buscador button {
+    background: var(--pl-degradado) !important;
+}
+
+/* Botón Exportar */
+main.cc .adeudos-exportar {
+    border: 1.5px solid #8A4A92 !important;
+    border-radius: 12px !important;
+    background: #fff !important;
+    color: #7B3F98 !important;
+    font-weight: 700 !important;
+}
+
+main.cc .adeudos-exportar:hover {
+    background: #F7F1F9 !important;
+}
+
+/* Tablas */
+main.cc .hist-tabla thead th {
+    background: #F7F1F9 !important;
+    color: #5B2868 !important;
+}
+
+main.cc .hist-tabla tbody tr:hover {
+    background: #FCF9FD !important;
+}
+
+/* Botones de las filas */
+main.cc .hist-boton {
+    border-color: #DCCFE2 !important;
+    color: #7B3F98 !important;
+}
+
+main.cc .hist-boton:hover {
+    border-color: #8A4A92 !important;
+    background: #F7F1F9 !important;
+}
+
+main.cc .hist-boton--principal,
+main.cc .hist-boton--principal:hover {
+    border-color: transparent !important;
+    background: var(--pl-degradado) !important;
+    color: #fff !important;
+}
+
+/* Paginación de Activos y Suspendidos */
+main.cc .ca-pagina.activa,
+main.cc .cs-pagina.activa {
+    background: var(--pl-degradado) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+}
+
+/* Barras del reporte semanal */
+main.cc .rep-barra span {
+    background: linear-gradient(90deg, #B878B4, #7B3F98) !important;
+}

@@ -218,6 +218,7 @@ function urlPagina(int $pagina, string $busqueda, string $estado): string {
             .clientes-kpis { grid-template-columns: minmax(0, 1fr); }
         }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 

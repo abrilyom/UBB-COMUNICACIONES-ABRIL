@@ -340,6 +340,7 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
         .hist a.cc-kpi.sus-kpi:hover { transform: translateY(-2px); }
         .hist-cliente .cs-sin-datos { color: #a34a08; font-weight: 700; }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 
 <body>

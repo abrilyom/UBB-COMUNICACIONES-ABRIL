@@ -62,6 +62,7 @@ $h = fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, "UTF-8");
     <link rel="stylesheet" href="css/pagos.css?v=<?php echo filemtime(__DIR__ . '/css/pagos.css'); ?>">
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
     <link rel="stylesheet" href="css/herramientas.css?v=<?php echo filemtime(__DIR__ . '/css/herramientas.css'); ?>">
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 

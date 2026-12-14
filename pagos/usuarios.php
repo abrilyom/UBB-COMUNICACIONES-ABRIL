@@ -153,6 +153,7 @@ $fecha = static fn(?string $f): string => $f ? date('d/m/Y H:i', strtotime($f)) 
         .usr-yo { color: var(--cc-texto-suave); font-size: 12px; font-weight: 600; }
         @media (max-width: 1100px) { .usr-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 

@@ -186,6 +186,7 @@ function urlPagina($numero) {
         .uisp-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         @media (max-width: 900px) { .uisp-kpis { grid-template-columns: minmax(0, 1fr); } }
     </style>
+    <link rel="stylesheet" href="css/plataforma.css?v=<?php echo filemtime(__DIR__ . '/css/plataforma.css'); ?>">
 </head>
 <body>
 
