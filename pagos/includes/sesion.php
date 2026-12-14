@@ -1,14 +1,29 @@
 <?php
 
 /**
- * Sesión de UBB Pagos con usuarios propios (tabla pagos_usuarios).
+ * Sesión de UBB Pagos. Dos formas de entrar:
  *
- * Cada persona entra en login.php con su usuario y contraseña. Pagos ya no
- * usa el pase SSO de la plataforma administrativa: si alguien llega con
- * ?sso=… (el enlace viejo de la plataforma), el pase se ignora y se le pide
- * entrar con su usuario.
+ * 1. Principal: desde la plataforma de Jamileth. Al dar clic en "Pagos"
+ *    allá, el navegador llega con ?sso=<pase> (un solo uso, vence en 2 min).
+ *    Aquí se cambia por los datos del usuario con:
+ *      POST {UBB_PLATAFORMA_SSO_URL}   campo sso=<pase>, encabezado X-API-Key
+ *      200 → {"ok":true,"usuario":{"id_usuario":1,"nombre":"…","correo":"…","rol":"ADMINISTRADOR"}}
+ *      404 → pase usado o vencido
+ *    La llave es la misma de los avisos (/etc/ubb-plataforma-avisos.key).
  *
- * Roles: ADMINISTRADOR (además administra usuarios), OPERADOR, CONSULTA.
+ * 2. Respaldo: usuarios propios de Pagos (tabla pagos_usuarios, ids desde
+ *    1000 para no chocar con los de la plataforma) en login.php, para
+ *    cuando la plataforma no responde.
+ *
+ * Roles: ADMINISTRADOR (además administra los usuarios de respaldo),
+ * OPERADOR, CONSULTA.
+ *
+ * Configuración (opcional):
+ *   UBB_PLATAFORMA_SSO_URL  por defecto, la dirección de los avisos
+ *                           (UBB_PLATAFORMA_AVISOS_URL) con sso.php.
+ *   UBB_PLATAFORMA_URL      la plataforma en el navegador, para "Entrar con
+ *                           la plataforma" y "Salir". Por defecto
+ *                           http://192.168.102.221:8081/
  *
  * Sin sesión no se abre ninguna página: se manda a login.php. Los scripts
  * del cron (CLI) y la API v1 (con su propio token) no pasan por aquí.
@@ -33,7 +48,7 @@ if (PHP_SAPI === 'cli') {
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 
-// Los avisos de la plataforma (campana del encabezado) siguen usando su API.
+// Avisos de la plataforma (campana) y su llave, que también sirve para el pase.
 require_once __DIR__ . '/../api/cliente_avisos_plataforma.php';
 
 const UBB_ROLES_PLATAFORMA = [
@@ -44,6 +59,83 @@ const UBB_ROLES_PLATAFORMA = [
 
 /** Cada cuánto se vuelve a revisar en la base que el usuario sigue activo. */
 const UBB_SESION_REVISAR_SEGUNDOS = 300;
+
+function urlSsoPlataforma(): string
+{
+    $url = trim((string)getenv('UBB_PLATAFORMA_SSO_URL'));
+
+    if ($url !== '') {
+        return $url;
+    }
+
+    // Misma máquina y ruta que la API de avisos, que ya funciona desde el servidor.
+    return preg_replace('#/[^/]*$#', '/sso.php', urlAvisosPlataforma());
+}
+
+/** Dirección de la plataforma de Jamileth en el navegador. */
+function urlPlataformaNavegador(): string
+{
+    return trim((string)(getenv('UBB_PLATAFORMA_URL') ?: 'http://192.168.102.221:8081/'));
+}
+
+/** Cambia el pase de la plataforma por los datos del usuario. Null si el pase ya no sirve. */
+function canjearPaseSso(string $pase): ?array
+{
+    $ch = curl_init(urlSsoPlataforma());
+
+    if ($ch === false) {
+        throw new RuntimeException('No se pudo iniciar la conexión HTTP.');
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_POST => true,
+        CURLOPT_POSTFIELDS => http_build_query(['sso' => $pase]),
+        CURLOPT_HTTPHEADER => [
+            'X-API-Key: ' . llaveAvisosPlataforma(),
+            'Accept: application/json',
+        ],
+        CURLOPT_CONNECTTIMEOUT => 2,
+        CURLOPT_TIMEOUT => 5,
+    ]);
+
+    $respuesta = curl_exec($ch);
+    $codigo = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $error = curl_error($ch);
+
+    if ($respuesta === false) {
+        throw new RuntimeException('La plataforma no respondió: ' . $error);
+    }
+
+    if ($codigo === 404) {
+        return null;
+    }
+
+    $datos = json_decode((string)$respuesta, true);
+    $usuario = is_array($datos) && !empty($datos['ok']) ? ($datos['usuario'] ?? null) : null;
+
+    if ($codigo !== 200 || !is_array($usuario)) {
+        throw new RuntimeException("Respuesta inesperada de la plataforma (HTTP $codigo).");
+    }
+
+    $id = filter_var($usuario['id_usuario'] ?? null, FILTER_VALIDATE_INT);
+    $rol = strtoupper(trim((string)($usuario['rol'] ?? '')));
+
+    if (!$id || $id <= 0 || !isset(UBB_ROLES_PLATAFORMA[$rol])) {
+        throw new RuntimeException('La plataforma devolvió un usuario sin id o con un rol desconocido.');
+    }
+
+    return [
+        'id_usuario' => $id,
+        'usuario' => '',
+        'nombre' => mb_substr(trim((string)($usuario['nombre'] ?? '')), 0, 120, 'UTF-8'),
+        'correo' => mb_substr(trim((string)($usuario['correo'] ?? '')), 0, 150, 'UTF-8'),
+        'rol' => $rol,
+        'origen' => 'plataforma',
+        'debe_cambiar' => false,
+        'inicio' => time(),
+    ];
+}
 
 /** Usuario con sesión iniciada, o null. */
 function usuarioSesion(): ?array
@@ -65,6 +157,14 @@ function textoUsuarioSesion(): string
     $rol = UBB_ROLES_PLATAFORMA[$usuario['rol']] ?? ucfirst(strtolower((string)$usuario['rol']));
 
     return trim($usuario['nombre'] . ($rol !== '' ? ' · ' . $rol : ''));
+}
+
+/** La sesión viene de la plataforma de Jamileth (no de un usuario de respaldo). */
+function esSesionPlataforma(): bool
+{
+    $usuario = usuarioSesion();
+
+    return $usuario !== null && ($usuario['origen'] ?? '') === 'plataforma';
 }
 
 function esAdministrador(): bool
@@ -153,27 +253,59 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 
-/* Salir: borra la sesión y regresa a la pantalla de entrada. */
+/* Salir: borra la sesión; quien vino de la plataforma regresa a ella. */
 if (isset($_GET['salir'])) {
+    $salioDePlataforma = esSesionPlataforma();
     $_SESSION = [];
     session_regenerate_id(true);
-    header('Location: login.php?salio=1');
+    header('Location: ' . ($salioDePlataforma ? urlPlataformaNavegador() : 'login.php?salio=1'));
     exit;
 }
 
-/* Enlace viejo de la plataforma (?sso=…): el pase ya no se usa. */
+/* Llegada desde la plataforma con pase (?sso=…). */
 if (isset($_GET['sso'])) {
-    header('Location: ' . paginaActualSesion());
+    $pase = (string)$_GET['sso'];
+    $destinoPase = paginaActualSesion();
+    $problemaPase = '';
+
+    if (!preg_match('/^[A-Za-z0-9._~-]{8,256}$/', $pase)) {
+        $problemaPase = 'vencido';
+    } else {
+        try {
+            $usuarioPase = canjearPaseSso($pase);
+
+            if ($usuarioPase !== null) {
+                session_regenerate_id(true);
+                $_SESSION = [];
+                $_SESSION['usuario'] = $usuarioPase;
+            } else {
+                error_log('SSO plataforma: pase usado o vencido.');
+                $problemaPase = 'vencido';
+            }
+        } catch (Throwable $e) {
+            error_log('SSO plataforma: ' . $e->getMessage());
+            $problemaPase = 'error';
+        }
+    }
+
+    // Si ya tenía sesión, el pase fallido no importa: sigue a la página.
+    if ($problemaPase !== '' && usuarioSesion() === null) {
+        $destinoPase = 'login.php?' . http_build_query(['pase' => $problemaPase, 'volver' => $destinoPase]);
+    }
+
+    // Quita el pase de la barra de direcciones (y del historial del navegador).
+    header('Location: ' . $destinoPase);
     exit;
 }
 
 /*
- * Cada 5 minutos se revisa en la base que el usuario siga activo y con el
- * mismo rol; si un administrador lo desactivó, la sesión termina. Si la base
- * no responde, la sesión sigue (no se saca a nadie por una falla).
+ * Usuarios de respaldo: cada 5 minutos se revisa en la base que sigan
+ * activos y con el mismo rol; si un administrador lo desactivó, la sesión
+ * termina. Si la base no responde, la sesión sigue (no se saca a nadie por
+ * una falla). Los usuarios de la plataforma se controlan allá.
  */
 $usuarioRevisar = usuarioSesion();
-if ($usuarioRevisar !== null && time() - (int)($usuarioRevisar['verificado'] ?? 0) > UBB_SESION_REVISAR_SEGUNDOS) {
+if ($usuarioRevisar !== null && !esSesionPlataforma() && time() - (int)($usuarioRevisar['verificado'] ?? 0) > UBB_SESION_REVISAR_SEGUNDOS) {
     try {
         require_once __DIR__ . '/../conexion.php';
         require_once __DIR__ . '/cuentas.php';

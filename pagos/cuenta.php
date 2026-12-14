@@ -18,6 +18,35 @@ if ($usuario === null) {
     exit;
 }
 
+// Quien entró por la plataforma cambia su contraseña allá, no aquí.
+if (esSesionPlataforma()) {
+    $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+    ?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Mi cuenta - UBB Pagos</title>
+    <link rel="stylesheet" href="css/acceso.css?v=<?= filemtime(__DIR__ . '/css/acceso.css') ?>">
+</head>
+<body class="acceso">
+<main class="acceso-tarjeta">
+    <h1>Mi cuenta</h1>
+    <p class="acceso-ayuda">
+        <?= $e(textoUsuarioSesion()) ?>. Entraste con tu usuario de la plataforma administrativa:
+        tu contraseña se cambia en la plataforma.
+    </p>
+    <a class="acceso-boton acceso-boton--enlace" href="<?= $e(urlPlataformaNavegador()) ?>">Ir a la plataforma</a>
+    <p class="acceso-pie"><a href="index.php">Volver a Pagos</a> · <a href="?salir=1">Salir</a></p>
+</main>
+</body>
+</html>
+    <?php
+    exit;
+}
+
 $obligado = !empty($usuario['debe_cambiar']);
 $error = '';
 $listo = false;

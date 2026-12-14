@@ -46,7 +46,7 @@ $rolEncabezado = $usuarioEncabezado
 <?php
             // Configuración: el administrador va a Usuarios; los demás, a su cuenta.
             [$urlConfig, $textoConfig] = function_exists('esAdministrador') && esAdministrador()
-                ? ['usuarios.php', 'Configuración: usuarios y permisos']
+                ? ['usuarios.php', 'Configuración: usuarios de respaldo']
                 : ['cuenta.php', 'Configuración: mi cuenta y contraseña'];
             ?>
             <a class="ubb-icono" href="<?php echo $urlConfig; ?>" title="<?php echo $textoConfig; ?>" aria-label="<?php echo $textoConfig; ?>">
@@ -75,7 +75,7 @@ $rolEncabezado = $usuarioEncabezado
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M13 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg>
         </a>
         <?php else: ?>
-        <a class="ubb-salir-visual" href="login.php" title="Entrar con tu usuario" aria-label="Entrar con tu usuario">
+        <a class="ubb-salir-visual" href="login.php" title="Entrar" aria-label="Entrar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 17l5-5-5-5M19 12H7"/><path d="M11 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6"/></svg>
         </a>
         <?php endif; ?>

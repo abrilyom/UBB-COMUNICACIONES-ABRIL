@@ -167,8 +167,8 @@ $fecha = static fn(?string $f): string => $f ? date('d/m/Y H:i', strtotime($f)) 
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
             </span>
             <div>
-                <h1>Usuarios</h1>
-                <p>Quién puede entrar a Pagos y qué puede hacer. Las contraseñas solo las conoce cada persona.</p>
+                <h1>Usuarios de respaldo</h1>
+                <p>La entrada normal a Pagos es desde la plataforma administrativa. Estos usuarios son para entrar cuando la plataforma no esté disponible. Las contraseñas solo las conoce cada persona.</p>
             </div>
         </div>
     </header>

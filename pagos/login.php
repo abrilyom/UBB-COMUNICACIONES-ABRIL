@@ -77,15 +77,25 @@ $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
     </div>
 
     <h1>Entrar</h1>
-    <p class="acceso-ayuda">Escribe tu usuario y contraseña de UBB Pagos.</p>
+    <p class="acceso-ayuda">Entra con tu usuario de la plataforma administrativa y ahí da clic en <strong>Pagos</strong>.</p>
 
     <?php if ($error !== ''): ?>
         <p class="acceso-mensaje acceso-mensaje--error" role="alert"><?= $e($error) ?></p>
+    <?php elseif (($_GET['pase'] ?? '') === 'vencido'): ?>
+        <p class="acceso-mensaje acceso-mensaje--error" role="alert">El enlace de la plataforma ya venció o ya se usó. Vuelve a dar clic en <strong>Pagos</strong> en la plataforma.</p>
+    <?php elseif (($_GET['pase'] ?? '') === 'error'): ?>
+        <p class="acceso-mensaje acceso-mensaje--error" role="alert">La plataforma no respondió. Intenta otra vez o entra con un usuario de respaldo.</p>
     <?php elseif (isset($_GET['salio'])): ?>
         <p class="acceso-mensaje acceso-mensaje--ok">Saliste de Pagos.</p>
     <?php elseif (isset($_GET['volver'])): ?>
-        <p class="acceso-mensaje acceso-mensaje--info">Para continuar, entra con tu usuario.</p>
+        <p class="acceso-mensaje acceso-mensaje--info">Para continuar, entra desde la plataforma.</p>
     <?php endif; ?>
+
+    <a class="acceso-boton acceso-boton--enlace" href="<?= $e(urlPlataformaNavegador()) ?>">Entrar con la plataforma</a>
+
+    <details class="acceso-respaldo"<?= ($error !== '' || $usuarioEscrito !== '' || ($_GET['pase'] ?? '') === 'error') ? ' open' : '' ?>>
+    <summary>Usar un usuario de respaldo de Pagos</summary>
+    <p class="acceso-ayuda">Solo si la plataforma no está disponible.</p>
 
     <form method="post" action="login.php" autocomplete="on">
         <input type="hidden" name="csrf" value="<?= $e(tokenCsrf()) ?>">
@@ -94,8 +104,7 @@ $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
         <div class="acceso-campo">
             <label for="usuario">Usuario</label>
             <input type="text" id="usuario" name="usuario" value="<?= $e($usuarioEscrito) ?>"
-                   autocomplete="username" autocapitalize="none" spellcheck="false" required
-                   <?= $usuarioEscrito === '' ? 'autofocus' : '' ?>>
+                   autocomplete="username" autocapitalize="none" spellcheck="false" required>
         </div>
 
         <div class="acceso-campo">
@@ -105,10 +114,11 @@ $e = static fn($v): string => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
                    <?= $usuarioEscrito !== '' ? 'autofocus' : '' ?>>
         </div>
 
-        <button type="submit" class="acceso-boton">Entrar</button>
+        <button type="submit" class="acceso-boton acceso-boton--secundario">Entrar con usuario de respaldo</button>
     </form>
 
-    <p class="acceso-pie">¿Olvidaste tu contraseña? Pide a un administrador que te dé una nueva.</p>
+    <p class="acceso-pie">¿Olvidaste tu contraseña de respaldo? Pide a un administrador que te dé una nueva.</p>
+    </details>
 </main>
 
 </body>

@@ -116,6 +116,35 @@ body.acceso {
     cursor: pointer;
 }
 
+.acceso-boton--enlace {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    box-sizing: border-box;
+}
+
+.acceso-boton--secundario {
+    background: #fff;
+    color: #7d3f8c;
+    border: 1.5px solid #c79ad0;
+}
+
+.acceso-respaldo {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid #eee3f0;
+}
+
+.acceso-respaldo summary {
+    cursor: pointer;
+    color: #7d3f8c;
+    font-size: 13.5px;
+    font-weight: 600;
+}
+
+.acceso-respaldo[open] summary { margin-bottom: 10px; }
+
 .acceso-boton:hover { filter: brightness(1.06); }
 .acceso-boton:focus-visible { outline: 3px solid #c79ad0; outline-offset: 2px; }
 
