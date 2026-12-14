@@ -316,13 +316,13 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
             gap: 12px;
             padding: 13px 16px;
             border-top: 1px solid var(--cc-borde);
-            background: #fcf8fd;
+            background: #FAF6FB;
             color: var(--cc-texto-suave);
             font-size: 13px;
         }
         .sus-pie .cs-paginacion { margin: 0; }
         .sus-pie .cs-pagina.activa {
-            background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+            background: linear-gradient(135deg, #B878B4, #8A4A92) !important;
             border-color: transparent !important;
             color: #fff !important;
         }
@@ -338,7 +338,7 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
         .sus-acciones button { cursor: pointer; font-family: inherit; }
         .sus-kpi--activa { box-shadow: 0 0 0 2px var(--cc-acento), var(--cc-sombra) !important; }
         .hist a.cc-kpi.sus-kpi:hover { transform: translateY(-2px); }
-        .hist-cliente .cs-sin-datos { color: #a34a08; font-weight: 700; }
+        .hist-cliente .cs-sin-datos { color: #A9671E; font-weight: 700; }
     </style>
 </head>
 

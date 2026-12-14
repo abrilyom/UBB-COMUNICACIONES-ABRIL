@@ -579,7 +579,7 @@ function exp_estado_clase(string $estado): string {
                                     </span>
                                     <?php if ((int)($s["sin_cobro"] ?? 0) === 1): ?>
                                         <?php // Cliente especial: tiene internet pero no paga mensualidad. ?>
-                                        <span class="exp-badge" style="background:#e8f3ff;color:#1f5fa8"
+                                        <span class="exp-badge" style="background:#D7EFF0;color:#357F86"
                                               title="<?= exp_h($s["motivo_sin_cobro"] ?: "Servicio sin cobro") ?>">SIN COBRO</span>
                                         <small><?= exp_h($s["motivo_sin_cobro"] ?: "") ?></small>
                                     <?php endif; ?>

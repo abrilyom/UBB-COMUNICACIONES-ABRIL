@@ -158,7 +158,7 @@ function urlPagina($numero) {
         .uisp .hist-campo input[type="date"]:focus {
             outline: none;
             border-color: var(--cc-morado-medio);
-            box-shadow: 0 0 0 3px rgba(154, 90, 166, .15);
+            box-shadow: 0 0 0 3px rgba(168, 90, 174, .15);
         }
         .uisp-boton-filtro {
             align-self: flex-end;
@@ -178,7 +178,7 @@ function urlPagina($numero) {
             gap: 10px;
             padding: 13px 16px;
             border-top: 1px solid var(--cc-borde);
-            background: #fcf8fd;
+            background: #FAF6FB;
             color: var(--cc-texto-suave);
             font-size: 13px;
         }

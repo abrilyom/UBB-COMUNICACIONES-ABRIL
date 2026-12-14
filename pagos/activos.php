@@ -223,13 +223,13 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
             gap: 12px;
             padding: 13px 16px;
             border-top: 1px solid var(--cc-borde);
-            background: #fcf8fd;
+            background: #FAF6FB;
             color: var(--cc-texto-suave);
             font-size: 13px;
         }
         .act-pie .ca-paginacion { margin: 0; }
         .act-pie .ca-pagina.activa {
-            background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+            background: linear-gradient(135deg, #B878B4, #8A4A92) !important;
             border-color: transparent !important;
             color: #fff !important;
         }
@@ -245,7 +245,7 @@ $hasta = min($inicio + $porPagina, $totalFiltrados);
         .act-acciones button { cursor: pointer; font-family: inherit; }
         .act-kpi--activa { box-shadow: 0 0 0 2px var(--cc-acento), var(--cc-sombra) !important; }
         .hist a.cc-kpi.act-kpi:hover { transform: translateY(-2px); }
-        .hist-cliente .act-sin-datos { color: #a34a08; font-weight: 700; }
+        .hist-cliente .act-sin-datos { color: #A9671E; font-weight: 700; }
         .act-ip { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
     </style>
 </head>

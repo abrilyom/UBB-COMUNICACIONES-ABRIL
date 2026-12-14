@@ -144,7 +144,7 @@ $fecha = static fn(?string $f): string => $f ? date('d/m/Y H:i', strtotime($f)) 
         .usr-mensaje { padding: 13px 16px; margin-bottom: 16px; border-radius: 12px; font-size: 14px; }
         .usr-mensaje--ok { background: var(--cc-ok-fondo); color: var(--cc-ok); }
         .usr-mensaje--error { background: var(--cc-error-fondo); color: var(--cc-error); }
-        .usr-temporal { padding: 18px 20px; margin-bottom: 18px; border: 2px dashed #c79ad0; border-radius: 14px; background: #fcf7fd; }
+        .usr-temporal { padding: 18px 20px; margin-bottom: 18px; border: 2px dashed #B878B4; border-radius: 14px; background: #FAF6FB; }
         .usr-temporal h2 { margin: 0 0 6px; font-size: 16px; }
         .usr-temporal p { margin: 4px 0; color: var(--cc-texto-suave); font-size: 13.5px; }
         .usr-clave { display: inline-block; margin: 8px 0; padding: 8px 14px; border-radius: 10px; background: #fff; border: 1px solid var(--cc-borde);

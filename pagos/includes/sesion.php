@@ -411,10 +411,10 @@ if (esSoloConsulta()) {
         } else {
             header('Content-Type: text/html; charset=utf-8');
             echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Solo consulta</title>'
-                . '<style>body{font-family:system-ui,sans-serif;background:#f7f2f8;color:#3b2f40;display:flex;'
+                . '<style>body{font-family:system-ui,sans-serif;background:#F6F2F8;color:#2F2430;display:flex;'
                 . 'align-items:center;justify-content:center;min-height:100vh;margin:0}'
                 . 'div{background:#fff;padding:32px 36px;border-radius:16px;max-width:440px;text-align:center;'
-                . 'box-shadow:0 8px 30px rgba(90,40,110,.12)}a{color:#8d5998;font-weight:600}</style></head><body><div>'
+                . 'box-shadow:0 8px 30px rgba(91, 40, 104,.12)}a{color:#9851A1;font-weight:600}</style></head><body><div>'
                 . '<h2>Solo consulta</h2><p>' . htmlspecialchars($mensajeConsulta, ENT_QUOTES, 'UTF-8') . '</p>'
                 . '<p><a href="index.php">Volver al centro de control</a></p></div></body></html>';
         }

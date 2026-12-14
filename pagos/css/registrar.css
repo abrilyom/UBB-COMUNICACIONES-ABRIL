@@ -53,15 +53,15 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion {
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion:hover {
-    border-color: #dcc0e2 !important;
+    border-color: #DCCFE2 !important;
     background: var(--cc-morado-suave) !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__metodo-opcion:has(input:checked) {
     border-color: transparent !important;
-    background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+    background: linear-gradient(135deg, #B878B4, #8A4A92) !important;
     color: #fff !important;
-    box-shadow: 0 8px 18px rgba(138, 74, 152, .28) !important;
+    box-shadow: 0 8px 18px rgba(138, 74, 146, .28) !important;
 }
 
 /* Iconos de línea en lugar de los símbolos ✓ ⇄ ▣ ▱ */
@@ -131,9 +131,9 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__seccion {
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__numero {
-    background: linear-gradient(135deg, #9a5aa6, #7d3f8c) !important;
+    background: linear-gradient(135deg, #A85AAE, #7B3F98) !important;
     color: #fff !important;
-    box-shadow: 0 6px 14px rgba(125, 63, 140, .22) !important;
+    box-shadow: 0 6px 14px rgba(123, 63, 152, .22) !important;
 }
 
 /* Tarjetas internas más planas */
@@ -141,8 +141,8 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-seleccionado,
 main.reg .tarjeta-formulario.registro-ui .registro-ui__cliente-vacio,
 main.reg .tarjeta-formulario.registro-ui .registro-ui__ids-editables .campo,
 main.reg .tarjeta-formulario.registro-ui #contenedorObligaciones {
-    border-color: #f0e4f3 !important;
-    background: #fcf8fd !important;
+    border-color: #EFE6F2 !important;
+    background: #FAF6FB !important;
     box-shadow: none !important;
 }
 
@@ -154,7 +154,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__busqueda {
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__busqueda:focus-within {
     border-color: var(--cc-morado-medio) !important;
-    box-shadow: 0 0 0 3px rgba(154, 90, 166, .15) !important;
+    box-shadow: 0 0 0 3px rgba(168, 90, 174, .15) !important;
 }
 
 /* ---------- Campos ---------- */
@@ -178,7 +178,7 @@ main.reg .tarjeta-formulario.registro-ui select:focus,
 main.reg .tarjeta-formulario.registro-ui textarea:focus {
     outline: none !important;
     border-color: var(--cc-morado-medio) !important;
-    box-shadow: 0 0 0 3px rgba(154, 90, 166, .15) !important;
+    box-shadow: 0 0 0 3px rgba(168, 90, 174, .15) !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__busqueda input:focus {
@@ -188,8 +188,8 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__busqueda input:focus {
 /* ---------- Automatizaciones ---------- */
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__automatizaciones {
-    border: 1px solid #f0e4f3 !important;
-    background: #fcf8fd !important;
+    border: 1px solid #EFE6F2 !important;
+    background: #FAF6FB !important;
 }
 
 main.reg .registro-ui__auto-icono {
@@ -233,9 +233,9 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones {
 main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones .registro-ui__confirmar {
     border: 0 !important;
     border-radius: 12px !important;
-    background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+    background: linear-gradient(135deg, #B878B4, #8A4A92) !important;
     color: #fff !important;
-    box-shadow: 0 8px 18px rgba(138, 74, 152, .28) !important;
+    box-shadow: 0 8px 18px rgba(138, 74, 146, .28) !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__acciones .registro-ui__confirmar:hover {
@@ -274,10 +274,10 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
 
 .registro-ui__abonar-boton {
     padding: 9px 16px;
-    border: 1.5px solid #805788;
+    border: 1.5px solid #875583;
     border-radius: 10px;
     background: #ffffff;
-    color: #805788;
+    color: #875583;
     font: inherit;
     font-size: 13px;
     font-weight: 700;
@@ -286,30 +286,30 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
 
 .registro-ui__abonar-boton:hover,
 .registro-ui__abonar-boton.activo {
-    background: #805788;
+    background: #875583;
     color: #ffffff;
 }
 
 .registro-ui__abonar-boton:disabled {
-    border-color: #cfc6d6;
-    background: #f5f2f7;
-    color: #a99db3;
+    border-color: #DCCFE2;
+    background: #F6F2F8;
+    color: #817583;
     cursor: not-allowed;
 }
 
 .registro-ui__reparto {
     margin-top: 12px;
     padding: 12px 14px;
-    border: 1px solid #e4dbe9;
+    border: 1px solid #E3D9E7;
     border-radius: 10px;
-    background: #faf7fc;
+    background: #FAF6FB;
     font-size: 13px;
 }
 
 .registro-ui__reparto-titulo {
     display: block;
     margin-bottom: 6px;
-    color: #513756;
+    color: #7A4778;
 }
 
 .registro-ui__reparto ul {
@@ -323,12 +323,12 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
     justify-content: space-between;
     gap: 12px;
     padding: 4px 0;
-    border-bottom: 1px dashed #e4dbe9;
+    border-bottom: 1px dashed #E3D9E7;
 }
 
-.registro-ui__reparto li.liquida strong { color: #2f7a4a; }
-.registro-ui__reparto li.parcial strong { color: #a86a12; }
-.registro-ui__reparto li.sin-abono { color: #a99db3; }
+.registro-ui__reparto li.liquida strong { color: #35704E; }
+.registro-ui__reparto li.parcial strong { color: #A9671E; }
+.registro-ui__reparto li.sin-abono { color: #817583; }
 
 .registro-ui__reparto-favor,
 .registro-ui__reparto-restante {
@@ -336,20 +336,20 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__cancelar:hover {
     font-weight: 600;
 }
 
-.registro-ui__reparto-favor { color: #2f7a4a; }
-.registro-ui__reparto-restante { color: #a33a3a; }
+.registro-ui__reparto-favor { color: #35704E; }
+.registro-ui__reparto-restante { color: #963A47; }
 
 /* ---------- Cliente: avatar con iniciales ---------- */
 main.reg .tarjeta-formulario.registro-ui .registro-ui__avatar-iniciales {
     display: inline-flex !important;
     align-items: center !important;
     justify-content: center !important;
-    background: linear-gradient(135deg, #a96db5, #8a4a98) !important;
+    background: linear-gradient(135deg, #B878B4, #8A4A92) !important;
     color: #ffffff !important;
     font-size: 17px !important;
     font-weight: 700 !important;
     letter-spacing: 0.04em !important;
-    box-shadow: 0 6px 14px rgba(138, 74, 152, 0.25) !important;
+    box-shadow: 0 6px 14px rgba(138, 74, 146, 0.25) !important;
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__resultado-avatar.registro-ui__avatar-iniciales {
@@ -368,7 +368,7 @@ main.reg .registro-ui__resultado-direccion::before {
     width: 15px;
     height: 15px;
     flex: none;
-    background-color: #9a6aa6;
+    background-color: #A85AAE;
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
@@ -382,9 +382,9 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-servicio:not([h
     align-items: start;
     margin: 2px 0;
     padding: 8px 11px;
-    border: 1px solid #ece2f0;
+    border: 1px solid #EEE4F1;
     border-radius: 10px;
-    background: #f8f3fa;
+    background: #FAF6FB;
 }
 
 main.reg .registro-ui__direccion-servicio:not([hidden])::before {
@@ -393,7 +393,7 @@ main.reg .registro-ui__direccion-servicio:not([hidden])::before {
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-etiqueta {
-    color: #9a8aa6 !important;
+    color: #817583 !important;
     font-size: 10px !important;
     font-weight: 700 !important;
     letter-spacing: 0.06em !important;
@@ -401,7 +401,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-etiqueta {
 }
 
 main.reg .tarjeta-formulario.registro-ui .registro-ui__direccion-texto {
-    color: #4a3a55 !important;
+    color: #7A4778 !important;
     font-size: 12.5px !important;
     font-weight: 500 !important;
     line-height: 1.45 !important;
@@ -412,7 +412,7 @@ main.reg .tarjeta-formulario.registro-ui .registro-ui__resultado-direccion {
     display: flex !important;
     align-items: flex-start !important;
     gap: 6px !important;
-    color: #4a3a55 !important;
+    color: #7A4778 !important;
     font-size: 12.5px !important;
     font-weight: 500 !important;
     line-height: 1.4 !important;
@@ -437,10 +437,10 @@ main.reg .registro-ui__aviso-adelantado {
     margin-top: 8px;
     padding: 12px 14px 12px 44px;
     position: relative;
-    border: 1px solid #cfe6d8;
+    border: 1px solid #E2F1E8;
     border-radius: 12px;
-    background: #f1f9f4;
-    color: #2d4a3a;
+    background: #E2F1E8;
+    color: #35704E;
     font-size: 13px;
     line-height: 1.5;
 }
@@ -452,7 +452,7 @@ main.reg .registro-ui__aviso-adelantado::before {
     top: 13px;
     width: 18px;
     height: 18px;
-    background-color: #2f7a4a;
+    background-color: #35704E;
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat;
 }
@@ -460,7 +460,7 @@ main.reg .registro-ui__aviso-adelantado::before {
 main.reg .registro-ui__aviso-adelantado strong {
     display: block;
     margin-bottom: 3px;
-    color: #1f5a35;
+    color: #35704E;
     font-size: 13.5px;
 }
 
