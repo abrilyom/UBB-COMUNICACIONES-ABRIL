@@ -323,6 +323,7 @@ if (!isset(ADEUDOS_SITUACIONES[$situacionInicial])) {
     <link rel="stylesheet" href="css/vencidos.css?v=<?php echo filemtime(__DIR__ . '/css/vencidos.css'); ?>">
     <link rel="stylesheet" href="css/tablero.css?v=<?php echo filemtime(__DIR__ . '/css/tablero.css'); ?>">
     <link rel="stylesheet" href="css/listados.css?v=<?php echo filemtime(__DIR__ . '/css/listados.css'); ?>">
+    <link rel="stylesheet" href="css/adeudos.css?v=<?php echo filemtime(__DIR__ . '/css/adeudos.css'); ?>">
 </head>
 
 <body>

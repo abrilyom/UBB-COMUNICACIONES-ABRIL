@@ -1,0 +1,121 @@
+/* ==========================================================
+   ADEUDOS: morados de la plataforma administrativa, igual que
+   Registrar pago (#7B3F98, #8A4A92, #9D55A3; claros #EADCEF,
+   #F3E8F6, #F7F1F9). Solo se carga en adeudos.php.
+   Los colores de estado (rojo, ámbar, azul, verde) no cambian.
+   ========================================================== */
+main.adeudos {
+    --cc-morado: #7B3F98;
+    --cc-morado-medio: #8A4A92;
+    --cc-morado-suave: #F7F1F9;
+    --cc-borde: #EEE4F1;
+    --cc-texto: #28182E;
+    --cc-texto-suave: #746779;
+    --ad-degradado: linear-gradient(135deg, #9D55A3, #7B3F98);
+}
+
+/* Cabecera */
+main.adeudos .cc-cabecera-icono {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+    border-radius: 13px;
+    background: var(--ad-degradado);
+    box-shadow: 0 6px 16px rgba(123, 63, 152, .25);
+}
+
+/* Tarjeta "Clientes que deben" con el morado de la plataforma */
+main.adeudos .cc-kpi--pagos {
+    --cc-acento: #8A4A92;
+    --cc-acento-fondo: #F7F1F9;
+    --cc-acento-borde: #E3D9E7;
+}
+
+main.adeudos .cc-kpi--pagos .cc-kpi-icono {
+    background: var(--ad-degradado);
+}
+
+/* Filtros */
+main.adeudos .hist-filtros .hist-campo > span {
+    color: #5B2868;
+}
+
+main.adeudos .hist-filtros select,
+main.adeudos .hist-filtros .hist-buscador {
+    border: 1.5px solid #DCCFE2;
+    border-radius: 12px;
+}
+
+main.adeudos .hist-filtros select:focus,
+main.adeudos .hist-filtros .hist-buscador:focus-within {
+    border-color: #8A4A92;
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(138, 74, 146, .14);
+}
+
+main.adeudos .hist-buscador svg {
+    stroke: #8A4A92;
+}
+
+main.adeudos .adeudos-exportar {
+    border: 1.5px solid #8A4A92;
+    border-radius: 12px;
+    background: #fff;
+    color: #7B3F98;
+    font-weight: 700;
+}
+
+main.adeudos .adeudos-exportar:hover {
+    background: #F7F1F9;
+}
+
+/* Tabla */
+main.adeudos .hist-tabla thead th {
+    background: #F7F1F9;
+    color: #5B2868;
+}
+
+main.adeudos .hist-tabla tbody tr:hover td {
+    background: #FCF9FD;
+}
+
+/* Botones de la fila */
+main.adeudos .hist-boton {
+    border: 1.5px solid #DCCFE2;
+    border-radius: 10px;
+    color: #7B3F98;
+}
+
+main.adeudos .hist-boton:hover {
+    border-color: #8A4A92;
+    background: #F7F1F9;
+}
+
+main.adeudos .hist-boton--principal,
+main.adeudos .hist-boton--principal:hover {
+    border-color: transparent;
+    background: var(--ad-degradado);
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(123, 63, 152, .20);
+}
+
+main.adeudos .hist-boton--principal:hover {
+    filter: brightness(1.07);
+}
+
+/* Columna Acciones: que los botones quepan sin salirse */
+main.adeudos .adeudos-acciones {
+    gap: 6px;
+    min-width: 0;
+}
+
+main.adeudos .adeudos-acciones .hist-boton {
+    padding: 6px 10px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+main.adeudos .hist-tabla th:last-child,
+main.adeudos .hist-tabla td:last-child {
+    padding-right: 18px;
+}
