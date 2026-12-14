@@ -10864,3 +10864,103 @@ header.ubb-encabezado-ref a.ubb-salir-visual {
     color: #4d7a5a;
     font-size: 12px;
 }
+
+
+/* ==========================================================
+   UBB: MISMOS COLORES QUE LA PLATAFORMA ADMINISTRATIVA
+   Tomados de su assets/css/style.css (sección "SIDEBAR MORADO").
+   Va al final para ganar a los ajustes anteriores.
+   ========================================================== */
+body {
+    background: #F6F2F8 !important;
+}
+
+/* Panel lateral morado oscuro, sin franjas decorativas */
+.menu-lateral-ubb {
+    background: linear-gradient(180deg, #351049 0%, #2D0D41 55%, #230A34 100%) !important;
+    box-shadow: 5px 0 22px rgba(48, 13, 69, .12) !important;
+}
+
+.menu-lateral-ubb::before,
+.menu-lateral-ubb::after {
+    display: none !important;
+}
+
+.menu-lateral-ubb nav a {
+    color: rgba(255, 255, 255, .88) !important;
+    border-color: transparent !important;
+    border-radius: 9px !important;
+}
+
+.menu-lateral-ubb nav a .icono-menu {
+    background: transparent !important;
+    border-color: transparent !important;
+}
+
+.menu-lateral-ubb nav a:hover {
+    background: rgba(255, 255, 255, .10) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+}
+
+.menu-lateral-ubb nav a:hover .icono-menu {
+    background: transparent !important;
+}
+
+.menu-lateral-ubb nav a.activo {
+    background: linear-gradient(90deg, #824589, #9D55A3) !important;
+    border-color: transparent !important;
+    color: #fff !important;
+    box-shadow: 0 6px 15px rgba(0, 0, 0, .18) !important;
+}
+
+.menu-lateral-ubb nav a.activo::before {
+    display: none !important;
+}
+
+.menu-lateral-ubb nav a.activo .icono-menu {
+    background: transparent !important;
+}
+
+.menu-lateral-ubb .menu-pie-ubb {
+    border-top-color: rgba(255, 255, 255, .14) !important;
+}
+
+.menu-lateral-ubb::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, .22);
+}
+
+/* Encabezado: el recuadro del logo con el mismo morado del panel */
+header.ubb-encabezado-ref {
+    background: #351049 !important;
+}
+
+@media (min-width: 901px) {
+    header.ubb-encabezado-ref {
+        background: linear-gradient(
+            90deg,
+            #351049 0,
+            #351049 258px,
+            #ffffff 258px,
+            #ffffff 100%
+        ) !important;
+    }
+
+    /* Iconos, perfil y salir en el morado de la plataforma */
+    header.ubb-encabezado-ref .ubb-icono,
+    header.ubb-encabezado-ref .administrador,
+    header.ubb-encabezado-ref .ubb-salir-visual,
+    header.ubb-encabezado-ref .ubb-avatar {
+        color: #8A4A92 !important;
+    }
+
+    header.ubb-encabezado-ref .ubb-icono:hover {
+        background: rgba(138, 74, 146, .10) !important;
+    }
+
+    header.ubb-encabezado-ref .ubb-avatar,
+    header.ubb-encabezado-ref .ubb-salir-visual {
+        border-color: #E3D9E7 !important;
+    }
+}
+/* FIN UBB: MISMOS COLORES QUE LA PLATAFORMA */
